@@ -2,6 +2,24 @@
 
 **2026-11-17 15:36:37 AZT (UTC−07:00) — Three-worker reporting accepted with documented precision correction.** Codex automated gate: all21 full-record comparisons, original inputs/classes, controls and seven census profiles pass. Worker wave80m37s; preparation740.76s; combination358.55s; report-only correction161.66s. Original failed census and303-share defect preserved. Accepted evidence: data/test_evidence/reporting_three_way_20261117/completion/ACCEPTANCE.md. This is an observational multi-factor engineering comparison; fixed-context future runtime is unmeasured. Allocation/basis feedback remains planned; upload deferred.
 
+## 2026-11-28 owner-directed Windows comparison with Intel Mac baseline
+
+Owner directs one Windows full-corpus timing run after the external corpus download is complete
+and verified, using the retained Intel Mac full-corpus baseline as the comparator. Reference
+configuration: FY2003-FY2016, monthly expenditure and PO, four prep lanes, chain width two,
+early `5v`. Historical runs `20261111_014229` and `20261111_064052` took 8,147 and 8,544 wall
+seconds. The later run records an Intel Mac with four CPUs and 16 GB RAM.
+
+**State: `design_only` (planning; no Windows full-corpus run).** The Mac ARM evidence is
+four-row FY03 queue rehearsals, not the comparator. The Intel run manifests omit Java version
+and configuration/rules/input-snapshot hashes, and the current source revision differs from the
+historical revisions. Cheapest falsifier before interpreting timings: recover the old launch
+settings and compare the verified input manifest, source/workload configuration, outputs and
+controls; report any unresolved differences. One Windows run against two historical Intel runs
+is exploratory context, not a replicated cross-host CCP point or speedup claim. The plan is
+separate from the currently selected synthetic-reference workload and does not satisfy launch
+admission.
+
 ## 2026-11-16 resumed derived-baseline preparation
 
 Owner authorized retirement of prior derived corpora and a preparation commit

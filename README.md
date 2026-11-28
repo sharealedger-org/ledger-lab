@@ -129,7 +129,7 @@ by the current runners.
 | Orchestration | **Bash** | Orders bounded processes, moves declared partitions, and handles exits. |
 | Post-run inspection | **Python 3** | May inspect and summarize evidence; must not replace financial processing. |
 | Database infrastructure | **PostgreSQL** | JDBC driver is in the build; the planned Step 5 database execution is not implemented. |
-| Build | **sbt 1.10.10** | Version pinned in the VA subproject. |
+| Build | **sbt 1.10.11** | Version pinned in the VA subproject. |
 
 Spark-dependent sources remain excluded from the default build. A logical layer is not a language,
 process, or pass; see [AGENTS.md](AGENTS.md) for the technology boundaries.
@@ -140,8 +140,9 @@ process, or pass; see [AGENTS.md](AGENTS.md) for the technology boundaries.
 
 ### Prerequisites
 
-- JDK 21 is the locally validated toolchain; Windows validation is pending.
-- sbt 1.10.10 is pinned in `02-foundation/va_pipeline/project/build.properties`.
+- JDK 21 is the locally validated toolchain; the Windows Git Bash fixture passed on 2026-11-28,
+  while full-corpus Windows validation remains pending.
+- sbt 1.10.11 is pinned in `02-foundation/va_pipeline/project/build.properties`.
 - No PostgreSQL server is needed to compile the current VA application. The PostgreSQL-backed
   Step 5 design is not yet implemented.
 

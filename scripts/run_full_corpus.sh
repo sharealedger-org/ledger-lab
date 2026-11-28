@@ -14,7 +14,7 @@
 #  Run-2 orchestration changes against the 2026-11-10 21:07 baseline (serial chain, 5v after chain):
 #    1. chain is a pool (default width 2) instead of one serial loop;
 #    2. 5v starts when all prep_<yy>.ok exist instead of after the chain;
-#    3. caffeinate -i -s -w <this pid> keeps the Mac awake for the run.
+#    3. caffeinate -i -s -w <this pid> inhibits idle sleep on macOS when available.
 #  5v reads only SortedJE* files, opens all of them once at start, and those files are hard links
 #  with one inode in the prep and posting generations (checked for all 14 years), so the FY<yy>
 #  symlink swap at posting commit cannot change what an open 5v reads.
@@ -151,7 +151,7 @@ stamp() {  # event
 }
 echo "event,epoch_s,local_time" > "$WALL"
 stamp corpus_start
-# Keep the Mac awake until this process exits (an idle sleep of ~7 s fell inside the 2026-11-10 baseline).
+# Inhibit idle sleep until this process exits when caffeinate is available (used on macOS).
 CAFFEINATE=off
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINATE=on; fi
 {

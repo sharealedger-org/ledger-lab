@@ -124,10 +124,9 @@ bash "$REPO_ROOT/scripts/run_pipeline.sh" \
   --profile "$PROFILE" \
   --materialization "$MATERIALIZATION"
 
-# On Windows Git Bash, the commit_attempt symlink creation may fail (NTFS symlinks
-# require Developer Mode or admin rights).  Resolve OUTPUT_DIR to the actual
-# generation directory (latest run subdirectory) if it is not already a symlink
-# or a directory containing the expected output file directly.
+# On Windows Git Bash, the committed output may be exposed through a directory
+# junction. Resolve OUTPUT_DIR to the generation directory if expected outputs
+# are not visible through the committed path.
 if [[ ! -f "$OUTPUT_DIR/SortedJEFY03q1exp.csv" ]]; then
   GENERATION_LATEST=$(ls -td "${OUTPUT_DIR}.generations"/run_* 2>/dev/null | head -1)
   if [[ -n "$GENERATION_LATEST" && -d "$GENERATION_LATEST" ]]; then

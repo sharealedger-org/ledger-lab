@@ -5,6 +5,14 @@
 Updated 2026-11-17 (Arizona). Start here, then read the relevant track status.
 The audit register wins any evidence disagreement.
 
+**Owner direction, 2026-11-28:** After the corpus download is complete and verified, prepare
+one Windows full-corpus run for comparison with the retained Intel Mac runs. Use the recorded
+FY2003-FY2016 monthly expense+PO configuration where possible, but verify source/input/config
+parity before calling the timing matched; the historical manifests omit several identity fields.
+This is exploratory, not a replicated cost point or launch admission. See
+[Track D](tracks/D-experiment/STATUS.md) and the
+[full-corpus checklist](docs/FULL_CORPUS_RUN_CHECKLIST.md).
+
 ## Terms used on this path
 
 | Term | Meaning here |

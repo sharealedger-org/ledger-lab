@@ -13,8 +13,10 @@ confirms evidence on OneDrive. This session has not reverified the remote archiv
 
 The next intended workload is the **prepared synthetic-reference corpus**, to
 support the Phase 1 conclusion and prepare data for Phase 2 Q2 development.
-It is not a request to repeat the completed direct-VA baseline. Q2 development,
-formal phase closure and corpus-scale synthetic readiness are separate milestones.
+An owner-directed, one-off Windows timing run against the retained Intel Mac
+direct-VA baseline is also planned after the external download completes. Keep that
+comparison separate from the synthetic-reference workload and its three-run
+authorization; it does not replace the research queue or inherit its admission.
 Later parser, lineage and reporting changes exist in this checkout: do not infer
 that HEAD is byte-identical to a historical measured revision. Preserve the
 historical result and identify the new workload separately.
@@ -48,11 +50,57 @@ below are historical troubleshooting guidance, not an unfinished baseline queue.
       monthly both-family executions are authorized, each with expanded reporting;
       225-GiB/live-first-run allocation gates and a 20-GiB stop remain active.
       Conditional all-three plan is one to two days, not a same-day guarantee.
-- [ ] Only after admission, launch locally in the background with caffeinate and
-      monitoring; record command, PIDs, logs and completion/control markers.
+- [ ] Only after admission, launch locally in the background with monitoring
+      (use caffeinate on macOS if available); record command, PIDs, logs and
+      completion/control markers.
 - [ ] Verify successful outputs and hashes before optional OneDrive archival;
       check destination/capacity and verify copied bytes. Keep active processing local
       and preserve prior evidence and excluded drafts.
+
+## Windows preparation notes
+
+The checked-in FY03 fixture passed on Windows Git Bash on 2026-11-28 (759 source rows,
+1,520 journal rows, 442 ledger rows, amount sum 0.00). This is platform evidence for the
+fixture only; it does not admit a full-corpus workload.
+
+Run Bash commands from Git Bash, not WSL. `run_full_corpus.sh` defaults to Unix-style
+`$HOME/workspace` roots, so a Windows launch must pass the external data root and log root
+explicitly and use `--noDashboard`. The launcher only starts the macOS dashboard on Darwin;
+`caffeinate` is optional and is started only if present. On Windows, configure the power
+settings to prevent sleep for the duration; the script does not change Windows power policy.
+Directory junctions provide the generation-pointer fallback when native symlink privileges
+are unavailable.
+
+Windows leaves OS RSS and memory-footprint fields empty; these are not zero and must not be
+replaced with JVM heap. Before launch, finish and hash-verify the corpus download, select and
+admit the workload per Track D, and recheck output/scratch capacity. The fixture pass alone
+does not satisfy those gates.
+
+## Planned Windows comparison with the Intel Mac baseline
+
+Owner correction, 2026-11-28: the comparator is the retained Intel Mac full-corpus baseline,
+not the Mac ARM fixture. After the external corpus download completes and its manifest is
+hash-verified, prepare one Windows run using the baseline configuration where it can be
+reconstructed: FY2003-FY2016, monthly, expenditure and PO, four prep lanes, chain width two,
+early `5v`. Compare it with Intel runs `20261111_014229` and `20261111_064052`; their wall times
+were 8,147 and 8,544 seconds. The later run records an Intel Mac with four CPUs and 16 GB RAM.
+See the [baseline record](COMPANION_BASELINE_RECORD_2026-11-12.md) and
+[run-4 wall-clock evidence](../data/test_evidence/corpus_runs/run_20261111_064052/corpus_wallclock.csv).
+
+The old run manifest does not supply Java version or configuration, rules and input-snapshot
+hashes. The current source revision also differs from the historical revisions. Before launch,
+recover the legacy settings from retained evidence, record the Windows command, JDK/sbt/Scala,
+host/CPU/RAM, power state and free space, and capture available wall, per-step CPU/JVM, storage,
+and completion/control evidence. Windows OS RSS and memory-footprint fields remain unavailable;
+leave them blank rather than substituting JVM heap.
+
+Treat one Windows run against the two historical Intel runs as exploratory context, not a
+replicated cross-host CCP point or a speedup claim unless workload, source, inputs and controls
+are demonstrated equivalent. The Mac ARM records ([first](../data/test_evidence/corpus_runs/run_20261113_141215/RUN_SUMMARY.md),
+[second](../data/test_evidence/corpus_runs/run_20261113_141607/RUN_SUMMARY.md),
+[third](../data/test_evidence/corpus_runs/run_20261113_141827/RUN_SUMMARY.md)) are FY03 fixture
+rehearsals and are not the comparator. This is a plan, not launch admission; it is separate from
+the selected synthetic-reference workload and its authorization.
 
 **Runbook with dated observations:** This preserves the 2026-11-10/11 launch experience, not a live queue or current capacity receipt. Follow [Track D](../tracks/D-experiment/STATUS.md) for the selected workload and its admission gates; verify current inputs, source hashes, paths and available disk/scratch. Historical completed or pending marks do not authorize a launch or a change to a frozen measurement. No corpus execution is part of documentation consolidation.
 

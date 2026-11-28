@@ -1,5 +1,30 @@
 # Track D: Primary research experiment
 
+**Windows fixture preflight, 2026-11-28:** On Windows Git Bash with JDK 21 and sbt 1.10.11,
+the checked-in FY03 fixture passed: Step 2 read 759 rows and wrote 1,520 journal rows; Step 3
+read 1,520 and wrote 442 ledger rows; ledger amount sum 0.00. The machine lacks native symlink
+privilege, and the generation commit passed using a directory junction. This is fixture-only
+platform evidence, not full-corpus readiness; no full engine run was launched.
+
+**Owner-directed Windows/Intel comparison plan, 2026-11-28:** After the external corpus
+download finishes and its manifest is hash-verified, prepare one Windows full-corpus run against
+the retained Intel Mac runs `20261111_014229` and `20261111_064052`. Those runs covered
+FY2003-FY2016 monthly expenditure and PO processing, with four prep lanes, chain width two and
+early `5v`; the later run took 8,544 wall seconds. The recorded host is Intel Mac, four CPUs and
+16 GB RAM. See the [baseline record](../../docs/COMPANION_BASELINE_RECORD_2026-11-12.md) and
+[run-4 wall-clock evidence](../../data/test_evidence/corpus_runs/run_20261111_064052/corpus_wallclock.csv).
+
+Before interpreting a Windows timing, reconstruct the legacy launch/input settings and verify
+which can be held constant. The historical manifest leaves Java version and several workload,
+rule and input identity hashes blank; the Windows source revision may also differ. Treat one
+Windows run against the two Intel results as exploratory context, not a replicated cross-host
+CCP point or a speedup claim. The Mac ARM records
+([first](../../data/test_evidence/corpus_runs/run_20261113_141215/RUN_SUMMARY.md),
+[second](../../data/test_evidence/corpus_runs/run_20261113_141607/RUN_SUMMARY.md),
+[third](../../data/test_evidence/corpus_runs/run_20261113_141827/RUN_SUMMARY.md)) are fixture
+rehearsals and are not the comparator. This remains a plan, not launch admission; reconcile the
+workload with current selection and pass the applicable gates first.
+
 **2026-11-18 reflection added:** Owner requested an account of what Codex failed
 to apply automatically and learned through the work, rather than an execution
 chronology. The individually timestamped entry in
@@ -240,9 +265,9 @@ is retained as an exploratory footnote candidate, outside the active work path;
 its source-lineage limits and failed locked protocol remain explicit. No footnote
 or conclusion is written by this reorganization.
 
-For a new collaborator, start with the [core terms in root status](../../STATUS.md#terms-used-on-this-path),
-read [the research overview](../../LEDGER_LAB_OVERVIEW.md) once, then this page and
-only the relevant workstream. Returning contributors can skip the overview. The
+For a new collaborator, follow the
+[fresh-checkout path in the contributor guide](../../CONTRIBUTOR_ONBOARDING.md#first-visit-from-a-fresh-checkout).
+Returning contributors can skip the overview. The
 [old project brief](../../docs/archive/PROJECT_BRIEF_PRE_READABILITY_2026-11-15.md) is archived directly; the overview supplies current orientation. The [contributor guide](../../CONTRIBUTOR_ONBOARDING.md) explains the architecture's
 rationale and routes implementation work to its contracts. Read history when a
 specific decision needs explanation; do not reconstruct the current plan from it.

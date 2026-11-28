@@ -1,10 +1,29 @@
 # Contributing to the Ledger Lab research experiment
 
-Start with [STATUS.md](STATUS.md), then [Track D](tracks/D-experiment/STATUS.md)
-and its [CCP](tracks/D-experiment/ccp/STATUS.md) or
-[AIM](tracks/D-experiment/aim/STATUS.md) workstream. Read the
-[plain-English overview](LEDGER_LAB_OVERVIEW.md) once for the research rationale.
-[QUICKSTART.md](QUICKSTART.md) supplies technical setup; it is not the research queue. The [core terms](STATUS.md#terms-used-on-this-path) are introduced before status details; the obsolete [project brief](docs/archive/PROJECT_BRIEF_PRE_READABILITY_2026-11-15.md) is retained directly in the archive.
+Start with the [core terms](STATUS.md#terms-used-on-this-path) and
+[current checkpoint](STATUS.md#current-checkpoint), read the
+[plain-English overview](LEDGER_LAB_OVERVIEW.md) once, then open
+[Track D](tracks/D-experiment/STATUS.md) and only its relevant
+[CCP](tracks/D-experiment/ccp/STATUS.md) or
+[AIM](tracks/D-experiment/aim/STATUS.md) workstream. [QUICKSTART.md](QUICKSTART.md)
+supplies technical setup; it is not the research queue. The obsolete
+[project brief](docs/archive/PROJECT_BRIEF_PRE_READABILITY_2026-11-15.md) is
+retained directly in the archive.
+
+## First visit from a fresh checkout
+
+1. Read the core terms and current checkpoint in root `STATUS.md`; older dated entries preserve
+   history and are not a queue to execute.
+2. Read the overview once, then Track D and only the CCP or AIM status relevant to your task.
+3. Use the task table below to find the next contract or evidence receipt. Do not read the full
+   handoff, audit register, or archive by default.
+4. For a local technical check, follow [QUICKSTART.md](QUICKSTART.md). Its default fixture uses
+   files already in the repository. You do not need to download the historical corpus just to
+   orient yourself or run that fixture; full-corpus tasks use the separate
+   [external data-root instructions](docs/RUNTIME_DATA_LAYOUT.md). Treat full-corpus setup as a
+   long-pole activity: the current archive is 385 files (about 27.84 GB), and transfer time varies;
+   allow time for SHA-256 verification and use an external data root with sufficient free space.
+   Preview the selection with the script's `--dry-run` option before starting the transfer.
 
 ## Why this architecture is being studied
 

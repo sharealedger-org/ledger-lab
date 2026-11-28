@@ -27,8 +27,8 @@ and [the CKB execution model](docs/CKB_LAYER_EXECUTION_MODEL.md).
 
 | Requirement | Version | Notes |
 |---|---|---|
-| JDK | 21 | Current locally validated toolchain; cross-platform validation is pending. |
-| sbt | 1.10.10 | Pinned in `02-foundation/va_pipeline/project/build.properties`. |
+| JDK | 21 | Windows Git Bash fixture smoke test passed 2026-11-28; full-corpus Windows validation is pending. |
+| sbt | 1.10.11 | Pinned in `02-foundation/va_pipeline/project/build.properties`. |
 | Scala | 2.12.18 | Configured by the VA subproject. |
 | Git for Windows | Any recent | Required for Git Bash on Windows. WSL is **not** a substitute. |
 | PostgreSQL | Not required to compile | A JDBC dependency is present; the planned database-backed Step 5 is not implemented. |
@@ -38,10 +38,12 @@ a Scala replacement simply because its source files are written in Scala.
 
 ---
 
-## Windows PowerShell — One-Time Setup (Git Bash, not WSL)
+## Optional Windows PowerShell setup (Git Bash, not WSL)
 
-On Windows, PowerShell's built-in `bash` resolves to WSL, not Git Bash. The pipeline scripts
-require Git Bash. Run this **once** to fix every future PowerShell session in this repo:
+The simplest Windows workflow is to run commands from Git Bash at the repository root; no profile
+change is needed. If you prefer PowerShell, its built-in `bash` may resolve to WSL rather than
+Git Bash. The optional setup below permanently changes your PowerShell profile so the repository's
+Git Bash wrapper is found first:
 
 ```powershell
 # Run once from the repo root — appends the profile line permanently.
@@ -71,6 +73,9 @@ bash -c "echo ok && bash --version | head -1"
 If you see `Windows Subsystem for Linux has no installed distributions`, the profile line
 is not active. Re-run the setup block above.
 
+On Windows, the pipeline uses directory junctions when native symlinks are unavailable, so
+Developer Mode or administrator rights are not required for the fixture's generation commit.
+
 ---
 
 ## Build Check
@@ -86,6 +91,9 @@ Run the checked-in fixture through the no-Spark runtime path:
 ```bash
 bash scripts/run_repo_fixture_smoke_test.sh
 ```
+
+The Windows result validates only the checked-in fixture; it is not full-corpus readiness. On
+Windows, OS RSS and memory-footprint metrics remain empty rather than being estimated from JVM heap.
 
 Run the separate active allocation profile when you want generated allocation results:
 

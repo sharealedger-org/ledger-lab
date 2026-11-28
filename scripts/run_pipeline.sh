@@ -181,11 +181,47 @@ cleanup_failed_attempt() {
 }
 
 # Git Bash (MSYS) makes `ln -s` silently COPY the target unless native symlinks
-# are requested. Native symlinks need Windows Developer Mode (or admin); if they
-# are unavailable, fail rather than copy multi-GB run directories.
+# are requested. When native symlinks are unavailable, Windows directory
+# junctions provide the same generation-pointer behavior without elevation.
 case "$(uname -s 2>/dev/null)" in
   MINGW*|MSYS*|CYGWIN*) export MSYS=winsymlinks:nativestrict ;;
 esac
+
+create_directory_link() {
+  local target="$1"
+  local link="$2"
+  if ln -s "$target" "$link" 2>/dev/null; then
+    [[ -L "$link" ]] && return 0
+  fi
+
+  case "$(uname -s 2>/dev/null)" in
+    MINGW*|MSYS*|CYGWIN*)
+      local junction_dir batch win_link win_target win_batch result
+      junction_dir="$(mktemp -d "$ATTEMPT_ROOT/junction.XXXXXX")" || return 1
+      batch="$junction_dir/create.cmd"
+      win_link="$(cygpath -w "$link")" || { rmdir "$junction_dir"; return 1; }
+      win_target="$(cygpath -w "$target")" || { rmdir "$junction_dir"; return 1; }
+      printf '@echo off\r\nmklink /J "%s" "%s"\r\n' "$win_link" "$win_target" > "$batch"
+      win_batch="$(cygpath -w "$batch")" || { rm -rf "$junction_dir"; return 1; }
+      if cmd.exe //c call "$win_batch" > "$junction_dir/create.log" 2>&1; then
+        result=0
+      else
+        cat "$junction_dir/create.log" >&2
+        result=1
+      fi
+      rm -rf "$junction_dir"
+      if [[ $result -eq 0 && -L "$link" ]]; then
+        return 0
+      fi
+      echo "create_directory_link: could not create a symlink or junction at $link" >&2
+      return 1
+      ;;
+    *)
+      echo "create_directory_link: could not create a symlink at $link" >&2
+      return 1
+      ;;
+  esac
+}
 
 commit_attempt() {
   local final_dir="$1"
@@ -195,13 +231,11 @@ commit_attempt() {
     legacy_dir="$(mktemp -d "$ATTEMPT_ROOT/legacy.XXXXXX")"
     rmdir "$legacy_dir"
     mv "$final_dir" "$legacy_dir"
-    ln -s "$legacy_dir" "$final_dir" || { mv "$legacy_dir" "$final_dir"; return 1; }
+    create_directory_link "$legacy_dir" "$final_dir" || { mv "$legacy_dir" "$final_dir"; return 1; }
   fi
   local next_link="${final_dir}.next.$$"
-  ln -s "$attempt_dir" "$next_link"
-  if [[ ! -L "$next_link" ]]; then
-    echo "commit_attempt: ln -s did not create a symlink at $next_link (enable Windows Developer Mode for native symlinks)" >&2
-    rm -rf "$next_link"
+  if ! create_directory_link "$attempt_dir" "$next_link"; then
+    [[ ! -L "$next_link" ]] || rm -f "$next_link"
     return 1
   fi
   if [[ -L "$final_dir" ]]; then
@@ -613,7 +647,13 @@ run_step() {
     fi
     break
   done
-  [[ $rc -eq 0 ]] || exit $rc
+  if [[ $rc -ne 0 ]]; then
+    if [[ "$_tee_target" != /dev/stderr ]]; then
+      [[ ! -s "$_tee_target" ]] || cat "$_tee_target" >&2
+      rm -f "$_tee_target"
+    fi
+    exit "$rc"
+  fi
   # Clean up temp tee file if we used one (non-stderr path)
   [[ "$_tee_target" != /dev/stderr ]] && rm -f "$_tee_target"
   local end_epoch
