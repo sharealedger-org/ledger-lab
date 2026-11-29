@@ -9,8 +9,18 @@
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
-out=""; inputs=""; options=""; fan_in=16
+out=""; inputs=""; options=""; fan_in=16; direct_options=()
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
+absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
+to_jvm_path() {
+  if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
+to_jvm_paths() {
+  local value="$1" path result="" parts=()
+  IFS=, read -ra parts <<< "$value"
+  for path in "${parts[@]}"; do result+="${result:+,}$(to_jvm_path "$path")"; done
+  printf '%s\n' "$result"
+}
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 1; }
   key="$1"; value="$2"; shift 2
@@ -19,16 +29,21 @@ while [[ $# -gt 0 ]]; do
     --inPaths) inputs="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
     --inputOrder|--vendorMaster|--contractDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
+      case "$key" in
+        --vendorMaster|--contractDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
+        --openingFiles) value="$(to_jvm_paths "$value")" ;;
+      esac
+      direct_options+=("$key" "$value")
       options+=" $key $(quote "$value")" ;;
     *) echo "Unknown option: $key" >&2; exit 1 ;;
   esac
 done
-[[ -n "$out" && -n "$inputs" && "$out" = /* ]] || { echo "Absolute new outPath and committed inPaths required" >&2; exit 1; }
+[[ -n "$out" && -n "$inputs" ]] && absolute "$out" || { echo "Absolute new outPath and committed inPaths required" >&2; exit 1; }
 [[ "$fan_in" =~ ^[0-9]+$ ]] && (( fan_in >= 2 && fan_in <= 128 )) || exit 1
 [[ ! -e "$out" && ! -e "$out.attempt" ]] || { echo "Output/attempt exists; choose a new path" >&2; exit 1; }
 IFS=, read -ra input_dirs <<< "$inputs"
 for path in "${input_dirs[@]}"; do
-  [[ "$path" = /* && -d "$path" ]] || { echo "Missing absolute input directory: $path" >&2; exit 1; }
+  absolute "$path" && [[ -d "$path" ]] || { echo "Missing absolute input directory: $path" >&2; exit 1; }
   [[ -s "$path/metrics/run_manifest.csv" ]] || { echo "Input is not a committed pipeline output: $path" >&2; exit 1; }
   awk -F, '
     NR==1 { for(i=1;i<=NF;i++) if($i=="status") status=i; next }
@@ -40,9 +55,13 @@ mkdir -p "$(dirname "$out")"
 mkdir "$out.attempt"
 attempt="$out.attempt"
 trap 'rc=$?; if [[ $rc -ne 0 ]]; then printf "FAILED rc=%s\n" "$rc" > "$attempt/FAILED"; echo "Failed reporting attempt retained: $attempt" >&2; fi' EXIT
-printf 'git=%s\ninputs=%s\noptions=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" > "$attempt/run_config.txt"
+launch=sbt; [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]] || launch=compiled-java
+printf 'git=%s\ninputs=%s\noptions=%s\nengine_launch=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" "$launch" > "$attempt/run_config.txt"
 git -C "$repo" diff -- scripts/run_reporting.sh 02-foundation/va_pipeline > "$attempt/source_changes.patch"
-shasum -a 256 "$repo/scripts/run_reporting.sh" \
+if command -v shasum >/dev/null 2>&1; then hash_command=(shasum -a 256)
+elif command -v sha256sum >/dev/null 2>&1; then hash_command=(sha256sum)
+else echo "No SHA-256 command available" >&2; exit 1; fi
+"${hash_command[@]}" "$repo/scripts/run_reporting.sh" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingPass.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingSupport.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingSums.scala" \
@@ -51,16 +70,25 @@ shasum -a 256 "$repo/scripts/run_reporting.sh" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/SyntheticReporting.scala" > "$attempt/reporting_source_sha256.txt"
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & fi
 run_stage() {
-  local stage="$1" command="$2"
+  local stage="$1" command="$2"; shift 2
+  local -a engine=(sbt -batch "$command")
+  if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+    engine=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.ledger.LedgerApp "$@")
+  fi
   if [[ "$(uname -s)" == Darwin ]]; then
-    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l sbt -batch "$command") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l "${engine[@]}") > "$attempt/$stage.log" 2>&1
+  elif /usr/bin/time --version >/dev/null 2>&1; then
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -v "${engine[@]}") > "$attempt/$stage.log" 2>&1
   else
-    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -v sbt -batch "$command") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && "${engine[@]}") > "$attempt/$stage.log" 2>&1
   fi
 }
-run_stage extract "run --step 5v --reportProfile expanded --inPaths $(quote "$inputs") --outPath $(quote "$attempt") --mergeFanIn $fan_in$options"
+jvm_inputs="$(to_jvm_paths "$inputs")"; jvm_attempt="$(to_jvm_path "$attempt")"
+run_stage extract "run --step 5v --reportProfile expanded --inPaths $(quote "$jvm_inputs") --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in$options" \
+  --step 5v --reportProfile expanded --inPaths "$jvm_inputs" --outPath "$jvm_attempt" --mergeFanIn "$fan_in" "${direct_options[@]}"
 [[ -s "$attempt/EXTRACT_COMPLETE" ]] || exit 1
-run_stage reduce "run --step 5r --outPath $(quote "$attempt") --mergeFanIn $fan_in"
+run_stage reduce "run --step 5r --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in" \
+  --step 5r --outPath "$jvm_attempt" --mergeFanIn "$fan_in"
 [[ -s "$attempt/REPORT_COMPLETE" ]] || exit 1
 mv "$attempt" "$out"
 trap - EXIT

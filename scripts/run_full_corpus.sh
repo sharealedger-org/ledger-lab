@@ -55,8 +55,9 @@ if [[ "${1:-}" == "--worker" ]]; then
   cd "$REPO" || exit 255
   case "$kind" in
     prep)
-      # Stagger sbt starts so several launchers do not hit project/target at the same moment.
-      sleep $(( (10#$y % LANES) * 20 ))
+      # Only sbt launches need staggering for the shared project boot socket.
+      if [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]]; then sleep $(( (10#$y % LANES) * 20 )); fi
+      if compgen -G "$MARKERS/*.fail" >/dev/null; then say "prep FY20$y: a lane failed; not started"; exit 255; fi
       say "=== FY20$y prep start (ttl,2p,2m) ==="
       master_args=()
       [[ -z "$VENDOR_MASTER" ]] || master_args=(--vendorMaster "$VENDOR_MASTER")

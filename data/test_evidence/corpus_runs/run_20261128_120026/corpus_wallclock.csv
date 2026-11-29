@@ -1,0 +1,11 @@
+event,epoch_s,local_time
+corpus_start,1795892426,2026-11-28 12:00:26
+# years=14 lanes=1 periodGranularity=monthly
+# ttl_type=E vendor_master=G:/ledger-lab/data/VendorMaster.csv
+# chain_width=1 views_early=Y caffeinate=off
+# git=509d89b dirty_files=2
+# host=Quinn-Windows-PC cpus=12
+prep_all_done,1795892436,2026-11-28 12:00:36
+chain_all_done,1795892437,2026-11-28 12:00:37
+views_all_done,1795892437,2026-11-28 12:00:37
+corpus_end_FAILED,1795892437,2026-11-28 12:00:37

@@ -79,14 +79,35 @@ means "not measured".
 
 | Column | Meaning | Source |
 |---|---|---|
-| `peak_rss_bytes` | OS maximum resident set size of the whole `sbt` process tree, under `/usr/bin/time -l` (macOS) or `-v` (Linux). It includes sbt start-up as well as the step's JVM. | `run_pipeline.sh` |
+| `peak_rss_bytes` | OS maximum resident set size reported by `/usr/bin/time -l` (macOS) or `-v` (Linux); for opt-in Windows direct launches, the JVM's peak working set. These are not automatically equivalent across platforms. For sbt launches the timed process includes sbt start-up. | `run_pipeline.sh` |
 | `peak_memory_footprint_bytes` | macOS "peak memory footprint" from `time -l`. Empty on Linux and Windows. | `run_pipeline.sh` |
 | `peak_jvm_heap_bytes` | JVM committed heap (`Runtime.getRuntime.totalMemory()`) at the end of the step. **Not a peak and not RSS.** The column name is kept for compatibility; the Scala RESOURCE field is `jvm_heap_bytes`. | Scala `RESOURCE` line |
 
 The orchestrator log line is
 `RESOURCE step=… year=… peak_rss_bytes=… peak_memory_footprint_bytes=… jvm_heap_bytes=…`.
 `peak_rss_bytes=` stays first with its OS meaning. There is no fallback: on a platform where `time` gives no
-figure (for example Windows) `peak_rss_bytes` stays empty.
+figure `peak_rss_bytes` stays empty unless Windows measurement is explicitly enabled.
+
+`run_pipeline.sh` normally launches each step with sbt. For parallel execution,
+`VA_PIPELINE_CLASSPATH` may contain the classpath exported by
+`sbt -batch 'export Runtime / fullClasspath'` in `02-foundation/va_pipeline`;
+the runner then invokes the compiled `LedgerApp` directly with a 256 MiB initial
+and 1 GiB maximum heap. The launch mode is logged. Freeze and retain the compiled
+classpath and inputs for a run; direct-JVM timings exclude sbt startup and are
+not directly comparable with sbt-launched timings.
+
+On Windows, `VA_WINDOWS_RESOURCE_METRICS=1` additionally requires direct
+launch and a classpath containing the compiled `WindowsMeasuredProcess` and
+JNA. The wrapper invokes the target in the same JVM and samples Windows
+`GetProcessTimes` and `K32GetProcessMemoryInfo` after the target returns.
+It records that JVM's user and kernel CPU and peak working set, including JVM
+startup and instrumentation, but not child processes, final shutdown, or Bash
+orchestration. A successful measured step must produce exactly one valid
+receipt; `System.exit` or unavailable counters therefore fail the measured
+run rather than producing empty metrics. Step `21s` is a separate process row.
+The wrapper has not established end-to-end coverage: reporting, checks, and
+orchestration require their own measured boundaries and overhead evidence.
+Do not treat these opt-in financial rows alone as a complete cost point.
 
 `peak_memory_footprint_bytes` is appended after `status`, so earlier positional reads are unchanged.
 

@@ -494,4 +494,15 @@ for year in "${YEAR_LIST[@]}"; do
   fi
 done
 
+summary_resource="$(grep -E 'RESOURCE step=21s years=' "$LOG_FILE" | tail -1 || true)"
+if [[ -n "$summary_resource" ]]; then
+  append_csv_row "$PROCESS_METRICS" "$RUN_ID" "${RUN_ID}-step21s" "" "02-foundation" \
+    "permutation-summary" "legacy-va" "" "" "" "" "" "" \
+    "$(result_value "$summary_resource" elapsed_s)" \
+    "$(result_value "$summary_resource" cpu_user_seconds)" \
+    "$(result_value "$summary_resource" cpu_system_seconds)" \
+    "$(result_value "$summary_resource" cpu_total_seconds)" \
+    "$(result_value "$summary_resource" peak_rss_bytes)" "" "" "" "" "" "" "" "" "complete" ""
+fi
+
 printf 'Canonical evidence written to %s\n' "$METRICS_ROOT"

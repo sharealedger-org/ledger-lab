@@ -27,6 +27,10 @@ raw product/source records
 
 The ARE is documented in [are/README.md](are/README.md). The current VA implementation combines much of this layer with external sorting in `02-foundation/va_pipeline`; the conceptual boundary is established before implementation is split.
 
+For the VA annual-period profile, abbreviated fiscal-year inputs such as `03`
+produce the four-digit period `2003` for both APA and PO SJEs. Monthly period
+keys retain their existing source-specific form.
+
 ## Non-Responsibilities
 
 - CKB sorting, master-file replacement, and canonical state mechanics belong to `02-foundation`.

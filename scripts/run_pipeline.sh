@@ -21,6 +21,8 @@
 #        --ttlType  E|R|B APA expenditure, revenue, or both (default: E).
 #        --vendorMaster FILE Explicit existing identity/name master for TTL and step 2.
 #                          e.g.  --years 03,04,05
+#        VA_PIPELINE_CLASSPATH  Optional exported sbt runtime classpath. When set,
+#                          launch compiled LedgerApp directly instead of sbt.
 #    -s, --steps    LIST   Comma-separated step numbers to run   (default: 2,3)
 #                          e.g.  --steps 2,3,5,4
 #                          Steps: ttl=APATechnicalTransformLayer,
@@ -155,9 +157,30 @@ while [[ $# -gt 0 ]]; do
 done
 
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
+WINDOWS_RESOURCE_METRICS="${VA_WINDOWS_RESOURCE_METRICS:-0}"
+case "$WINDOWS_RESOURCE_METRICS" in 0|1) ;; *) echo "VA_WINDOWS_RESOURCE_METRICS must be 0 or 1" >&2; exit 1 ;; esac
+if [[ "$WINDOWS_RESOURCE_METRICS" == 1 ]]; then
+  case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) echo "Windows resource metrics require Windows Git Bash" >&2; exit 1 ;; esac
+  [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]] || { echo "Windows resource metrics require direct Scala launch" >&2; exit 1; }
+fi
 if [[ -n "$VENDOR_MASTER" && ! -f "$VENDOR_MASTER" ]]; then
   echo "Vendor master not found: $VENDOR_MASTER" >&2; exit 1
 fi
+
+read_windows_resource() {
+  local output="$1" lines line
+  lines="$(printf '%s\n' "$output" | grep -c '^WINDOWS_PROCESS_RESOURCE ' || true)"
+  [[ "$lines" == 1 ]] || { echo "Expected exactly one Windows process resource receipt; got $lines" >&2; return 1; }
+  line="$(printf '%s\n' "$output" | grep '^WINDOWS_PROCESS_RESOURCE ')"
+  WINDOWS_PID="$(printf '%s\n' "$line" | sed -nE 's/.* pid=([0-9]+).*/\1/p')"
+  WINDOWS_PEAK_RSS="$(printf '%s\n' "$line" | sed -nE 's/.* peak_working_set_bytes=([0-9]+).*/\1/p')"
+  WINDOWS_CPU_USER="$(printf '%s\n' "$line" | sed -nE 's/.* cpu_user_seconds=([0-9.]+).*/\1/p')"
+  WINDOWS_CPU_SYSTEM="$(printf '%s\n' "$line" | sed -nE 's/.* cpu_system_seconds=([0-9.]+).*/\1/p')"
+  [[ "$WINDOWS_PID" =~ ^[0-9]+$ && "$WINDOWS_PEAK_RSS" =~ ^[0-9]+$ && "$WINDOWS_PEAK_RSS" -gt 0 &&
+     "$WINDOWS_CPU_USER" =~ ^[0-9]+(\.[0-9]+)?$ && "$WINDOWS_CPU_SYSTEM" =~ ^[0-9]+(\.[0-9]+)?$ ]] || {
+    echo "Invalid Windows process resource receipt: $line" >&2; return 1;
+  }
+}
 
 # ── derived values ────────────────────────────────────────────────────────────
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -624,20 +647,27 @@ run_step() {
   # before any engine code runs, so relaunching is safe. Only that exact signature is retried; any
   # other non-zero exit (including engine rc 2) stops immediately, as before.
   local rc=0 launch_attempt=0 launch_max=6
+  local run_args="--step $step --inPath $jvm_in_path --outPath $jvm_out_path --year $year --quarter $quarter$jvm_vm_arg$jvm_ref_arg$allocation_rules_arg$fx_args$period_arg"
+  local -a engine_command engine_args
+  if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+    read -r -a engine_args <<< "$run_args"
+    engine_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+    [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || engine_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
+    engine_command+=(org.universalledger.foundation.va.ledger.LedgerApp "${engine_args[@]}")
+  else
+    engine_command=(sbt -batch "run $run_args")
+  fi
   while true; do
     launch_attempt=$((launch_attempt + 1))
     rc=0
     if [[ "$time_mode" == "macos" ]]; then
-      out=$(cd "$SBT_PROJECT" && /usr/bin/time -l sbt -batch \
-        "run --step $step --inPath $jvm_in_path --outPath $jvm_out_path --year $year --quarter $quarter$jvm_vm_arg$jvm_ref_arg$allocation_rules_arg$fx_args$period_arg" \
+      out=$(cd "$SBT_PROJECT" && /usr/bin/time -l "${engine_command[@]}" \
         2>&1 | tee "$_tee_target") || rc=$?
     elif [[ "$time_mode" == "gnu" ]]; then
-      out=$(cd "$SBT_PROJECT" && /usr/bin/time -v sbt -batch \
-        "run --step $step --inPath $jvm_in_path --outPath $jvm_out_path --year $year --quarter $quarter$jvm_vm_arg$jvm_ref_arg$allocation_rules_arg$fx_args$period_arg" \
+      out=$(cd "$SBT_PROJECT" && /usr/bin/time -v "${engine_command[@]}" \
         2>&1 | tee "$_tee_target") || rc=$?
     else
-      out=$(cd "$SBT_PROJECT" && sbt -batch \
-        "run --step $step --inPath $jvm_in_path --outPath $jvm_out_path --year $year --quarter $quarter$jvm_vm_arg$jvm_ref_arg$allocation_rules_arg$fx_args$period_arg" \
+      out=$(cd "$SBT_PROJECT" && "${engine_command[@]}" \
         2>&1 | tee "$_tee_target") || rc=$?
     fi
     if [[ $rc -ne 0 && $launch_attempt -lt $launch_max && "$out" == *"ServerAlreadyBootingException"* ]]; then
@@ -661,24 +691,30 @@ run_step() {
   local elapsed=$(( end_epoch - start_epoch ))
   LAST_ELAPSED=$elapsed  # exported for TOTAL_COMPUTE_S accumulation in main loop
   # Three different measures, kept apart (see docs/MEASUREMENT_AND_LOGGING.md):
-  #   LAST_PEAK_RSS_BYTES        OS maximum resident set size of the `sbt` process tree under
-  #                              /usr/bin/time (includes sbt start-up). Empty when `time` gives none.
+  #   LAST_PEAK_RSS_BYTES        OS maximum resident set size of the launched process tree under
+  #                              /usr/bin/time. Includes sbt start-up when sbt is used.
   #   LAST_PEAK_FOOTPRINT_BYTES  macOS "peak memory footprint" from `time -l`. Empty elsewhere.
   #   LAST_JVM_HEAP_BYTES        JVM committed heap at the end of the step, as printed by the Scala
   #                              RESOURCE line (Runtime.totalMemory). Not a peak and not RSS.
   # No value is ever substituted for another: an empty field means "not measured".
   #   LAST_CPU_USER_S / LAST_CPU_SYSTEM_S / LAST_CPU_TOTAL_S
-  #                              user and system CPU seconds of the `sbt` process tree, from the same
+  #                              user and system CPU seconds of the launched process tree, from the same
   #                              `time` output. Unlike wall seconds they do not grow when lanes run in
   #                              parallel, so they are the comparable compute measure. Includes sbt/JVM
-  #                              start-up. Empty when `time` gives none.
+  #                              start-up when sbt is used. Empty when `time` gives none.
   LAST_PEAK_RSS_BYTES=""
   LAST_PEAK_FOOTPRINT_BYTES=""
   LAST_JVM_HEAP_BYTES=""
   LAST_CPU_USER_S=""
   LAST_CPU_SYSTEM_S=""
   LAST_CPU_TOTAL_S=""
-  if [[ "$time_mode" == "macos" ]]; then
+  if [[ "$WINDOWS_RESOURCE_METRICS" == 1 ]]; then
+    read_windows_resource "$out"
+    LAST_PEAK_RSS_BYTES="$WINDOWS_PEAK_RSS"
+    LAST_CPU_USER_S="$WINDOWS_CPU_USER"
+    LAST_CPU_SYSTEM_S="$WINDOWS_CPU_SYSTEM"
+    log "Windows process resource step=$step year=$year pid=$WINDOWS_PID"
+  elif [[ "$time_mode" == "macos" ]]; then
     LAST_PEAK_RSS_BYTES=$(printf '%s\n' "$out" | awk '/maximum resident set size/ { print $1; exit }')
     LAST_PEAK_FOOTPRINT_BYTES=$(printf '%s\n' "$out" | awk '/peak memory footprint/ { print $1; exit }')
     # macOS: "   12.34 real        10.00 user         2.00 sys"
@@ -696,7 +732,7 @@ run_step() {
   [[ "$LAST_CPU_USER_S"   =~ ^[0-9]+(\.[0-9]+)?$ ]] || LAST_CPU_USER_S=""
   [[ "$LAST_CPU_SYSTEM_S" =~ ^[0-9]+(\.[0-9]+)?$ ]] || LAST_CPU_SYSTEM_S=""
   if [[ -n "$LAST_CPU_USER_S" && -n "$LAST_CPU_SYSTEM_S" ]]; then
-    LAST_CPU_TOTAL_S=$(awk -v u="$LAST_CPU_USER_S" -v s="$LAST_CPU_SYSTEM_S" 'BEGIN { printf "%.2f", u + s }')
+    LAST_CPU_TOTAL_S=$(awk -v u="$LAST_CPU_USER_S" -v s="$LAST_CPU_SYSTEM_S" 'BEGIN { printf "%.6f", u + s }')
   fi
   # JVM heap: parse the Scala-emitted line (available on all platforms).
   LAST_JVM_HEAP_BYTES=$(printf '%s\n' "$out" | grep -E "RESOURCE step=${step} " | \
@@ -940,6 +976,11 @@ log "  config             = $CONFIG_DESC"
 log "  profile            = $WORKLOAD_PROFILE"
 log "  materialization    = $MATERIALIZATION_PROFILE"
 log "  period_granularity = $PERIOD_GRANULARITY"
+if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+  log "  engine_launch      = compiled-java (-Xms256m -Xmx1024m)"
+else
+  log "  engine_launch      = sbt"
+fi
 log "  inPath  = $IN_PATH"
 log "  outPath = $OUT_PATH"
 log "  years   = $YEARS"
@@ -1023,10 +1064,17 @@ if [[ ",$STEPS," == *",21,"* ]]; then
   # permutation_rows/capacity at 0 in the 2026-11-10 baseline cost surface. A failure is now logged
   # with its reason; it stays non-fatal, as before.
   perm_summary_attempt=0; perm_summary_max=6
+  if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+    perm_summary_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+    [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || perm_summary_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
+    perm_summary_command+=(org.universalledger.foundation.va.ledger.LedgerApp --step 21s --outPath "$(to_jvm_path "$OUT_PATH")" --years "$YEARS")
+  else
+    perm_summary_command=(sbt -batch "run --step 21s --outPath $(to_jvm_path "$OUT_PATH") --years $YEARS")
+  fi
+  perm_summary_start=$(date +%s)
   while true; do
     perm_summary_attempt=$((perm_summary_attempt + 1)); perm_summary_rc=0
-    perm_summary_out=$(cd "$SBT_PROJECT" && sbt -batch \
-      "run --step 21s --outPath $(to_jvm_path "$OUT_PATH") --years $YEARS" 2>&1) || perm_summary_rc=$?
+    perm_summary_out=$(cd "$SBT_PROJECT" && "${perm_summary_command[@]}" 2>&1) || perm_summary_rc=$?
     if [[ $perm_summary_rc -ne 0 && $perm_summary_attempt -lt $perm_summary_max && "$perm_summary_out" == *"ServerAlreadyBootingException"* ]]; then
       log "RETRY  step=21s years=$YEARS sbt boot-socket collision (rc=$perm_summary_rc); launch attempt $perm_summary_attempt of $perm_summary_max, retrying"
       sleep $(( 5 + RANDOM % 11 ))
@@ -1034,10 +1082,20 @@ if [[ ",$STEPS," == *",21,"* ]]; then
     fi
     break
   done
+  if [[ "$WINDOWS_RESOURCE_METRICS" == 1 && "$perm_summary_rc" != 0 ]]; then
+    log "ERROR step=21s years=$YEARS failed (rc=$perm_summary_rc): $perm_summary_out"
+    exit "$perm_summary_rc"
+  fi
+  if [[ "$WINDOWS_RESOURCE_METRICS" == 1 && "$perm_summary_rc" == 0 ]]; then
+    read_windows_resource "$perm_summary_out"
+    perm_summary_cpu_total="$(awk -v u="$WINDOWS_CPU_USER" -v s="$WINDOWS_CPU_SYSTEM" 'BEGIN { printf "%.6f", u + s }')"
+    log "RESOURCE step=21s years=$YEARS elapsed_s=$(( $(date +%s) - perm_summary_start )) pid=$WINDOWS_PID peak_rss_bytes=$WINDOWS_PEAK_RSS cpu_user_seconds=$WINDOWS_CPU_USER cpu_system_seconds=$WINDOWS_CPU_SYSTEM cpu_total_seconds=$perm_summary_cpu_total"
+  fi
   perm_summary_line=$(printf '%s\n' "$perm_summary_out" | grep -E "RESULT step=21s " | tail -1 || true)
   if [[ -z "$perm_summary_line" ]]; then
     log "WARNING step=21s years=$YEARS produced no RESULT line (rc=$perm_summary_rc, attempts=$perm_summary_attempt); permutation_rows and permutation_capacity stay 0 in cost_surface. Last output:"
     printf '%s\n' "$perm_summary_out" | tail -8 | while IFS= read -r l; do log "  21s> $l"; done
+    [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || exit 1
   fi
   perm_rows=$(printf '%s\n' "$perm_summary_line" | sed -nE 's/.*vendor_rows=([0-9]+).*/\1/p')
   perm_cap=$(printf '%s\n' "$perm_summary_line" | sed -nE 's/.* capacity=([0-9]+).*/\1/p')

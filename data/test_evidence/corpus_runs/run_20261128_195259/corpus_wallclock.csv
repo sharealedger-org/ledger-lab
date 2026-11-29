@@ -1,0 +1,11 @@
+event,epoch_s,local_time
+corpus_start,1795920779,2026-11-28 19:52:59
+# years=31,32,33,34,35,36,37,38,39,40,41,42,43,44 lanes=12 periodGranularity=monthly
+# ttl_type=B vendor_master=G:/ledger-lab-runtime-data/phase2-windows-synthetic-20261128-restart/inputs/VendorMaster.csv
+# chain_width=1 views_early=Y caffeinate=off
+# git=509d89b dirty_files=3
+# host=Quinn-Windows-PC cpus=12
+prep_all_done,1795921148,2026-11-28 19:59:08
+chain_all_done,1795921148,2026-11-28 19:59:08
+views_all_done,1795921148,2026-11-28 19:59:08
+corpus_end_FAILED,1795921148,2026-11-28 19:59:08

@@ -64,7 +64,13 @@ object PhaseTwoCheck {
     }finally {close(checks);close(sm)}
     Files.write(new File(out,"SOURCE_INSPECTION_COMPLETE").toPath,(cutoff+"\n").getBytes("UTF-8"))
   }
-  def financial(input:File,output:File,out:File,chunk:Int):Unit={
+  def expectedPeriod(sourcePeriod:String,granularity:String):String=granularity match {
+    case "monthly" => sourcePeriod
+    case "annual" => fiscalYear(sourcePeriod).toString
+    case _ => throw new IllegalArgumentException(s"Unsupported period granularity: $granularity")
+  }
+  def financial(input:File,output:File,out:File,chunk:Int,granularity:String="monthly"):Unit={
+    require(Set("monthly","annual")(granularity),s"Unsupported period granularity: $granularity")
     val c=PhaseTwoCorpus.config(new File(input,"config.csv"));require(!out.exists() && out.mkdirs())
     val metrics=writer(out,"sort_metrics.csv",CorpusExternalSort.header)
     val expectedRaw=new File(out,"expected.csv");val ep=new PrintWriter(expectedRaw,"UTF-8")
@@ -95,7 +101,7 @@ object PhaseTwoCheck {
         val money=BigDecimal(v(4));require(money==(if(side=="D")BigDecimal(r(6)) else -BigDecimal(r(6))));amount+=money
         val fmt=if(r(3)=="PO")"MM/dd/yyyy" else "MM-dd-yy"
         require(LocalDate.parse(v(3),DateTimeFormatter.ofPattern(fmt)).toString==r(5),"SJE date mismatch")
-        require(v(10)==r(7),"SJE posting period mismatch")
+        require(v(10)==expectedPeriod(r(7),granularity),"SJE posting period mismatch")
         val rule=Map("EXP"->("VA_PUBLIC_EXPENSE","VA_EXPENSE_OBJECT"),"REV"->("VA_PUBLIC_REVENUE","VA_REVENUE_SOURCE"),"PO"->("VA_PO_BUILTIN","PO_QUANTITY_PRICE"))(r(3))
         require(v(7)==rule._1 && v(8)==rule._2 && decode(v(9),"RULE1:")=="1","Rule/version mismatch")
         if(r(3)!="REV")require(decode(v(6),"DOC1:")==r(2),"Source document mismatch")
@@ -107,5 +113,5 @@ object PhaseTwoCheck {
     try {row(p,"source_pairs_balanced_lineage_date_rule",expected,pairs,"PASS");row(p,"sje_rows",expected*2,actual,"PASS")}finally close(p)
     Files.write(new File(out,"FINANCIAL_CHECK_COMPLETE").toPath,"PASS\n".getBytes("UTF-8"))
   }
-  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);if(p.getOrElse("mode","sources")=="financial")financial(new File(p("input")),new File(p("output")),new File(p("out")),p.getOrElse("chunk","100000").toInt)else sources(new File(p("input")),new File(p("out")),p("cutoff"))}
+  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);if(p.getOrElse("mode","sources")=="financial")financial(new File(p("input")),new File(p("output")),new File(p("out")),p.getOrElse("chunk","100000").toInt,p.getOrElse("periodGranularity","monthly"))else sources(new File(p("input")),new File(p("out")),p("cutoff"))}
 }

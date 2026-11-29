@@ -1,5 +1,232 @@
 # Track D: Primary research experiment
 
+**Windows measurement correction, 2026-11-29:** Owner requires complete
+process metrics. The annual attempt is functional evidence, not the
+measured comparison: the Windows runner leaves CPU and peak RSS blank when
+`/usr/bin/time` is unavailable. JVM committed heap is not peak RSS. An opt-in
+Scala-process measurement boundary now captures Windows OS peak working set and
+user/system CPU for opt-in direct financial JVMs, including `21s`. The FY03
+fixture passed with five populated process rows; a missing JNA dependency
+failed before the target ran, and the default unmeasured fixture still passed.
+An independent live Windows process observation was below the same PID's final
+reported peak working set and CPU, as expected. The wrapper's CPU counters
+also passed a JVM process-CPU comparison test. These are preliminary checks,
+not instrumentation-overhead or end-to-end coverage evidence.
+The exploratory annual financial controls and three-worker reporting passed.
+A separate measured FY31 three-worker reporting preflight passed connected
+checks with all 11 JVM process receipts present. Controls, orchestration, cross-process memory,
+measurement overhead and full reporting coverage remain to be established;
+monthly and annual must be rerun under the same measured configuration.
+The measured pair started at 01:34 AZT, monthly first and annual only after
+the monthly financial controls and reporting pass. Twelve monthly prep JVMs
+were observed live, and initial TTL CPU and peak-working-set receipts were
+present. A terminal dashboard is open. The paired driver freezes and hashes
+its runtime jars, requires process receipts and controls, and stops on failure.
+Neither run is accepted until completed and the remaining overhead and
+orchestration evidence is resolved.
+The owner identified the serial posting width as inappropriate for the desired
+parallel configuration and selected 12 posting lanes. The first measured monthly
+attempt exited before the stop request could take effect: its FY36 chain returned
+127 without a diagnostic in its retained chain log. That failed attempt is not a
+cost point. A fresh monthly-then-annual measured pair launched at 01:41 AZT with
+12 prep and 12 posting lanes, retaining the prior attempt. Its terminal dashboard
+shows the new roots. Nine fiscal-year partitions' monthly post steps started at
+01:43:41-01:43:43 before any of those steps logged completion; parallel posting
+is therefore observed. Final controls and reporting remain pending.
+The monthly financial run subsequently completed with exit 0. Its launcher
+then stopped at the metrics gate because that gate compared quoted CSV fields
+as unquoted text. A corrected validator checked the seven expected measured
+process rows for every year and the view process; all passed. Runtime hashes
+also passed. A separate recovery driver resumed the measured financial control
+without rerunning financial processing and will run reporting and then annual
+only after their gates pass. The original failure and recovery are retained.
+The recovered monthly financial control and three-worker reporting completed:
+1,986,820 report reconciliations, 20 synthetic validations, and 160,032
+conservation checks passed. The annual 12/12 financial run also exited 0;
+its measured financial control started at 02:10 AZT and reporting remains
+gated behind that control. The dashboard automatically switches from monthly
+to annual when the annual root appears, so the annual report shows not started
+until the control passes. Both runs have since completed: each financial
+control passed 2,394,936 source pairs and 4,789,872 SJEs; annual reporting
+passed 280,042 reconciliations, 20 synthetic validations, and 160,032
+conservation checks. Both reporting class hash checks and frozen financial
+runtime checks passed. Corpus financial wall time was 339 seconds monthly
+and 302 seconds annual; measured financial controls took 497 and 484 seconds.
+The sums of the separately timed reporting stages were 480 and 209 seconds,
+respectively, counting each concurrent worker wave once. The monthly run's
+original metrics-gate failure is retained, followed by corrected validation
+and a separate recovery. Both archive attempts warned that optional Python
+totals were unavailable. These are exploratory observations, not accepted
+cost points: orchestration/measurement overhead and replay/query costs remain
+unmeasured, the two runs are unreplicated, and the independent prep/post limits
+can oversubscribe. Annual ledger output does not retain monthly answers.
+
+**Annual synthetic configuration, 2026-11-29:** Owner selected the annual
+ledger variation. Use the same published synthetic inputs, FY31-FY44, 12 prep
+lanes, one posting lane and direct Scala launch as the Windows monthly run.
+This tests annual versus monthly output capability on this synthetic workload,
+not the unavailable Intel input or a complete lifecycle cost curve. Annual
+ledger data do not retain monthly answers; any replay needed to recover them
+must be measured separately.
+
+Verification claim: annual SJE and ledger periods produced by the existing
+two-digit-year launcher are consumable by expanded reporting. The FY31 pilot
+completed, but falsified that claim: EXP, REV and PO SJEs and ledger records
+have period `31`, while expanded reporting requires four-digit fiscal periods.
+The existing Phase Two financial checker also assumes monthly source periods.
+The pilot is retained at
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128-restart\annual-pilot-1`.
+Correct the annual record contract and verification before full annual reporting;
+do not call the pilot a cost point. Windows process-level CPU and peak RSS are
+still unavailable in the runner, so a first full run is exploratory.
+Annual APA and PO output now normalize abbreviated fiscal years to four digits;
+the financial checker explicitly supports annual periods while preserving its
+monthly default. Three focused tests passed. A fixed FY31 annual run produced
+342,242 journal and 20,003 ledger rows; every journal period was `2031`.
+Expanded reporting consumed that year and passed 20,003 reconciliations,
+20 synthetic validations and 160,032 conservation rows. The unchanged FY03
+fixture passed (1,520 journal rows, 442 ledger rows, zero sum); a separate
+FY31 monthly rerun matched the earlier monthly journal, ledger, GL and
+permutation-table hashes. The earlier monthly engine jar was frozen and hashed
+before rebuilding.
+The 14-year annual workflow launched at 01:10 AZT in the separate
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128-restart\annual-direct-1`
+attempt; multiple Scala prep JVMs were observed live. Its financial controls
+passed 2,394,936 source pairs and 4,789,872 SJEs. Three-worker reporting
+completed, including 280,042 reconciliation rows, 20 synthetic validations and
+160,032 conservation rows. Sort, extract wave, reduction wave, combination and
+checks took 78, 153, 1, 10 and 3 seconds, respectively; the measured FY31
+preflight ran concurrently, so these timings are not isolated. The optional
+Python archive totals failed. This remains an unmeasured exploratory run; the
+monthly engine jar and output are retained.
+
+**Windows direct financial completion and reporting preparation, 2026-11-28:**
+The direct attempt completed all 14 years of `ttl,2p,2m,3,20,21` and
+legacy `5v` with exit 0 in 541 wall seconds, excluding source generation.
+The optional archive Python totals step failed because Python was unavailable.
+Independent Scala financial controls are still running; expanded reporting and
+acceptance remain pending. A queued serial report was stopped before launch
+after the owner recalled the accepted three-worker Mac configuration. Its
+three-range source was recovered from the supplied Q2 archive as the isolated
+`reporting-source-9bc12a3` snapshot; it is not the current repository build.
+The archived driver requires an existing parent input manifest, which this
+new population does not have. The Windows population is not input-equivalent
+to the accepted Intel workload; no cost comparison is claimed.
+
+**Planned three-range reporting contract:** This is the existing aggregation-only
+reporting workload, not a new SJE engine. Scala reporting-sort materializes
+the 28 committed journal and ledger files in vendor/full-dimension order.
+The proposed parent-manifest preparation will identify those files from the
+sort receipt and scan the declared vendor, assignment, reference and synthetic
+history files using the existing CSV input contract; the existing Scala range
+preparer must independently verify full row counts and hashes. Three bounded
+workers consume disjoint vendor ranges, followed by the existing combiner and
+connected-view checks. A focused serial-versus-three-worker fixture must verify
+the new manifest contract before the full report. Sort, manifest preparation,
+range preparation, workers, combination and checks are separate physical
+stages; output is analytical, not canonical financial state. Source lineage,
+effective dates and reconciliation remain subject to the existing Scala controls.
+Per-process Windows RSS and CPU are not supplied by the existing financial
+runner, so the existing timings alone do not satisfy cost evidence gates.
+The financial control subsequently passed: 2,394,936 balanced source pairs
+with lineage, date and rule identity, and 4,789,872 SJE rows. The isolated
+recovered build compiled on Windows; the focused three-range fixture passed,
+including exact equality between the serial parent manifest and the new
+preparer, range hashes, combined views and connected checks. An initial fixture
+attempt failed because the archived snapshot lacked its temporary parent
+directory; it passed after creating that directory.
+The full three-worker workflow started in the separate
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128-restart\reporting-three-way-1`
+attempt; the Scala reporting sort was observed processing FY31. It uses the
+accepted Mac range cuts `v,v5`, three 2-GiB workers with one active processor
+each, and distinct sort, manifest, range, extract, reduce, combine and check
+stages. Its dashboard is in a separate terminal.
+The reporting sort was one sequential JVM and completed in 86 seconds; the
+parent manifest and range preparation then completed. Three extraction workers
+started together. Worker 0 completed extraction, while workers 1 and 2 were
+observed actively using CPU. Sequential sort is a limitation of this attempt,
+not evidence that the worker stage is serial.
+The workflow subsequently completed with exit 0. Manifest preparation took
+1 second, range preparation 6 seconds, parallel extraction 307 seconds,
+parallel reduction 1 second, combination 32 seconds and connected checks
+9 seconds. Extract workers read 1,024,364, 2,890,769 and 2,876,559 records.
+The combined report passed 1,986,820 reconciliation rows, 20 synthetic
+validations and 160,032 conservation rows; its 6,776,692 financial inputs
+cover 5,001 vendors. The input manifest matched the combined manifest and
+compiled class hashes remained unchanged. This is a standalone synthetic
+functional run, not full-record or precision-equivalence evidence against the
+unavailable Mac baseline; Windows per-process RSS and CPU are not captured.
+
+**Windows FY2014 diagnostic, 2026-11-28:** Owner approved a one-year monthly
+expenditure-plus-PO functional pilot while the corpus download continues. All 12
+expenditure files and the PO file independently matched the catalog hashes; the
+receipt and reference hashes are under `G:\ledger-lab-runtime-data\pilots\windows-fy2014-20261128`.
+The current vendor master differs from the retained expanded Intel preflight
+hash. The pilot stopped in TTL before reading transactions because the real
+agency reference maps "Department of Veterans Services" to keys 160 and 360.
+Posting and views did not run. The download continues; this failed attempt is
+not a timing comparison, full-corpus run, or cost-curve point. Logs and receipts
+are retained in the pilot directory; the automatic repository archive stopped
+after copying the failed wall-clock record. A synthetic reference scenario has
+an existing generator, but would change the workload and requires a separate
+decision. Owner subsequently requested holding the pilot and considering a full
+synthetic Phase 2 test instead. Owner now authorizes one Windows baseline run
+after download completion, subject to input identity, platform and admission
+checks; variations follow separately. The download completed with 383 verified
+files and two placeholders. The supplied Q2 development archive has reports,
+controls and source, but not the large runtime corpus. Prepared historical inputs,
+the v6 generated inputs, wholly-generated subset and retained Phase 1 controls
+are absent here. Windows tests also expose sort byte-conservation failures and
+other platform failures; the Phase 2 launcher includes macOS-only assumptions.
+No Phase 2 execution has been admitted or started. See the
+[audit register](../../docs/VERIFICATION_AUDIT_REGISTER.md).
+
+**Windows synthetic preparation, 2026-11-28:** Owner requests proceeding without
+the unavailable old runtime packages and deferring result validation until after
+the run. Prepare a new standalone synthetic population using the existing
+10,000-component, SY01-SY14 recipe and annual calibration, without the unavailable
+reused-activity selection. This is not the accepted historical-plus-generated
+population and cannot be treated as an identical baseline. Source generation
+is separate from financial processing; required platform and fail-stop gates
+remain in force before launching the financial path. The JVM's LF separator is
+explicitly configured for the declared LF internal-sort contract on Windows.
+Generation launched at 19:23 AZT in the isolated external root
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128`; its JVM was
+observed consuming CPU. At owner direction it was stopped before completion;
+the unpublished partial attempt is retained. The planned 12-lane financial
+launch was never started or queued. No financial processing ran.
+
+**Windows synthetic restart, 2026-11-28:** Owner requested restarting and opening
+a terminal dashboard. A fresh standalone generation ran at
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128-restart`; the
+earlier partial attempt remains untouched. A Bash handoff checked the successful
+generation receipt, published inputs, free disk and memory, then started the
+existing Scala pipeline for monthly `ttl,2p,2m,3,20,21` and scheduled legacy
+`5v`. The requested 12 prep lanes are not a strict 12-process cap: one
+posting worker can overlap, and views can overlap posting after preparation.
+The terminal dashboard displays generation, handoff and worker logs. The
+generation completed and published its inputs, and financial prep started at
+19:53 AZT; FY36 TTL and PO completed successfully. The dashboard now groups
+each year's step timings and row counts under SJE generation and posting.
+FY37 prep subsequently failed after six sbt boot-socket collision attempts;
+six prep years finished and seven failed with the same boot-socket error; FY44
+did not start, and posting and views did not run. The failed attempt and its
+partial evidence remain separate.
+
+**Windows compiled-process restart, 2026-11-28:** A new attempt at
+`G:\ledger-lab-runtime-data\phase2-windows-synthetic-20261128-restart\financial-direct-1`
+uses the published synthetic inputs and runs the same compiled Scala LedgerApp
+directly instead of launching sbt for every step. The unchanged baseline
+fixture passed with 1,520 journal rows, 442 ledger rows and zero ledger sum; a
+direct posting/GL/permutation/summary fixture also passed. A fail-marker probe
+confirmed that a queued preparation worker does not start after a failure.
+Twelve prep workers were observed starting at 20:08 AZT, and eleven TTL steps
+had returned success by 20:09; completion is pending. The classpath and hashes
+of its jars and launch scripts are retained with the new attempt. Direct-JVM
+timings exclude sbt startup and are not comparable to the prior sbt attempt.
+Expanded Phase 2 reporting and validation are not queued. This new synthetic
+population is not the matched Intel baseline.
+
 **Windows fixture preflight, 2026-11-28:** On Windows Git Bash with JDK 21 and sbt 1.10.11,
 the checked-in FY03 fixture passed: Step 2 read 759 rows and wrote 1,520 journal rows; Step 3
 read 1,520 and wrote 442 ledger rows; ledger amount sum 0.00. The machine lacks native symlink

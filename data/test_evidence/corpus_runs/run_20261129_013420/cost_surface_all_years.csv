@@ -1,0 +1,20 @@
+"run_id","run_timestamp","curve","config_description","years","steps",total_compute_s,total_storage_bytes,master_file_count,total_cost_proxy,"capability_layer","period_granularity","materialization_scope",ledger_row_count,ldgr_file_bytes,view_file_bytes,permutation_rows,permutation_capacity
+"run_20261129_013422_733","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy31","31","ttl,2p,2m",44,277675051,0,321.68,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013650_18576","2026-11-29 01:36:56","CCP1","fullcorpus-run2-chain-fy31","31","3,20,21",11,304268346,0,315.27,"CCP1","monthly","unspecified",141996,26569351,0,141996,477727819449498733
+"run_20261129_013422_742","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy32","32","ttl,2p,2m",42,278432505,0,320.43,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013732_22567","2026-11-29 01:37:35","CCP1","fullcorpus-run2-chain-fy32","32","3,20,21",9,305239249,0,314.24,"CCP1","monthly","unspecified",143020,26782805,0,143020,485319117400221947
+"run_20261129_013422_748","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy33","33","ttl,2p,2m",60,277319720,0,337.32,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013805_25255","2026-11-29 01:38:07","CCP1","fullcorpus-run2-chain-fy33","33","3,20,21",8,303792429,0,311.79,"CCP1","monthly","unspecified",141470,26448766,0,141470,474904408717956418
+"run_20261129_013422_753","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy34","34","ttl,2p,2m",59,278072679,0,337.07,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013836_26800","2026-11-29 01:38:38","CCP1","fullcorpus-run2-chain-fy34","34","3,20,21",10,304690403,0,314.69,"CCP1","monthly","unspecified",142180,26593781,0,142180,477087426773578844
+"run_20261129_013422_764","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy35","35","ttl,2p,2m",59,277131757,0,336.13,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013913_28454","2026-11-29 01:39:16","CCP1","fullcorpus-run2-chain-fy35","35","3,20,21",8,303647544,0,311.65,"CCP1","monthly","unspecified",141602,26491850,0,141602,472757802604716748
+"run_20261129_013422_768","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy36","36","ttl,2p,2m",56,278448130,0,334.45,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_780","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy37","37","ttl,2p,2m",59,277876162,0,336.88,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_804","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy38","38","ttl,2p,2m",59,276167616,0,335.17,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_805","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy39","39","ttl,2p,2m",51,277919315,0,328.92,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_814","2026-11-29 01:34:22","CCP2","fullcorpus-prep-B-fy40","40","ttl,2p,2m",55,278682778,0,333.68,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_829","2026-11-29 01:34:23","CCP2","fullcorpus-prep-B-fy41","41","ttl,2p,2m",43,278096273,0,321.10,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013422_850","2026-11-29 01:34:23","CCP2","fullcorpus-prep-B-fy42","42","ttl,2p,2m",51,277358416,0,328.36,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013648_18129","2026-11-29 01:36:48","CCP2","fullcorpus-prep-B-fy43","43","ttl,2p,2m",18,277870423,0,295.87,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261129_013648_18168","2026-11-29 01:36:48","CCP2","fullcorpus-prep-B-fy44","44","ttl,2p,2m",16,276702702,0,292.70,"CCP2","monthly","unspecified",0,0,0,0,0

@@ -358,6 +358,29 @@ class ApaTtlSpec extends AnyFunSuite {
     }
   }
 
+  test("annual TTL emits four-digit fiscal periods for abbreviated years") {
+    withTempDirectory("ttl-annual-period-") { tempDir =>
+      val in = Files.createDirectory(tempDir.resolve("VARawFiles"))
+      val exp = Files.createDirectory(in.resolve("FY 2003 Expenditure"))
+      val rev = Files.createDirectory(in.resolve("FY 2003 Revenue"))
+      val refs = Files.createDirectory(tempDir.resolve("refs"))
+      val out = Files.createDirectory(tempDir.resolve("out"))
+      writeRefTables(refs)
+      writeExpFile(exp, "Jul", expRowJul)
+      Files.write(rev.resolve("Revenues Jul 2002.csv"),
+        (revHeader + "\n" + revRowJul.replace("HIGHER EDUCATION LOCAL FUNDS UNRESTRICTED", "HIGHER EDUCATION OPERATING") + "\n").getBytes("UTF-8"))
+      standardizeAndSort.applyAPA(Map("inPath" -> in.toString, "refPath" -> refs.toString,
+        "outPath" -> out.toString, "year" -> "03", "type" -> "B", "periodGranularity" -> "annual"))
+      val files = out.toFile.listFiles().filter(_.getName.startsWith("SortedJE"))
+      val rows = files.toVector.flatMap { file =>
+        val source = Source.fromFile(file, "UTF-8")
+        try source.getLines().filter(_.nonEmpty).map(_.split(",", -1)).toVector finally source.close()
+      }
+      assert(rows.size == 4 && rows.forall(_(22) == "2003"))
+      assert(rows.groupBy(_(3)).values.forall(_.map(r => BigDecimal(r(25))).sum == 0))
+    }
+  }
+
   // ── Test 7: RESULT and RESOURCE log lines emitted ──────────────────────────
   test("Step ttl: RESULT step=ttl and RESOURCE step=ttl are emitted to stdout") {
     withTempDirectory("ttl-metrics-") { tempDir =>

@@ -153,6 +153,12 @@ import scala.io.Source
 //   sbt "run --step 2p --inPath data/VAPOData/ --outPath data/output/ --year 2003 --quarter 1"
 
 object standardizeAndSort {
+  private def annualFiscalPeriod(year: String): String = {
+    val value = year.toInt
+    val fullYear = if (value >= 0 && value < 100) 2000 + value else value
+    require(fullYear >= 1000 && fullYear <= 9999, s"Invalid fiscal year: $year")
+    fullYear.toString
+  }
 
   // Snapshot-scoped source provenance, encoded for the existing unquoted SJE CSV contract.
   // This identifies an existing input record; it does not allocate a new business entity.
@@ -512,7 +518,7 @@ object standardizeAndSort {
                   if (dateParts.length == 3 && dateParts(2).length == 4)
                     dateParts(2) + "/" + f"${dateParts(0).toInt}%02d"
                   else yearStr
-                } else yearStr
+                } else annualFiscalPeriod(yearStr)
 
                 val debitRow  = makePORow(vendorId, poNumber, jid, "1", "COMMITMENT",
                                           agency, nigpCode, poPeriodKey, acctDate, ordDate,
@@ -1261,7 +1267,7 @@ object standardizeAndSort {
           val filePeriodKey = if (granularity == "monthly")
             f"$yearInt%04d/$calMonth%02d"
           else
-            yearStr
+            annualFiscalPeriod(yearStr)
           val src = Source.fromFile(inFile)(codec)
           val rejectFile = new File(new File(outFile).getParentFile,
             "APARejects_" + new File(outFile).getName + s".${batchFiles.indexWhere(_._1 == inFile)}.rejects.csv")

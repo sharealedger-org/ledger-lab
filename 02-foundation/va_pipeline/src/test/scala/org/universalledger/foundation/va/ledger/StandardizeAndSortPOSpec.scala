@@ -22,6 +22,20 @@ import scala.io.Source
 
 class StandardizeAndSortPOSpec extends AnyFunSuite {
 
+  test("annual PO emits four-digit fiscal periods for abbreviated years") {
+    withTempDirectory("po-annual-period-") { dir =>
+      val in = Files.createDirectory(dir.resolve("in"))
+      val out = Files.createDirectory(dir.resolve("out"))
+      writePOFile(in, poRow1)
+      standardizeAndSort.applyPO(Map("inPath" -> in.toString, "outPath" -> out.toString,
+        "year" -> "03", "quarter" -> "1", "periodGranularity" -> "annual"))
+      val source = Source.fromFile(out.resolve("SortedJEFY03q1PO.csv").toFile, "UTF-8")
+      val rows = try source.getLines().map(_.split(",", -1)).toVector finally source.close()
+      assert(rows.size == 2 && rows.forall(_(22) == "2003"))
+      assert(rows.map(r => BigDecimal(r(25))).sum == 0)
+    }
+  }
+
   test("PO repeated document lines retain distinct source records and built-in rule version") {
     withTempDirectory("po-lineage-") { dir =>
       val in=Files.createDirectory(dir.resolve("in")); val out=Files.createDirectory(dir.resolve("out"))

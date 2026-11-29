@@ -4,6 +4,13 @@ import java.nio.file.Files
 import org.scalatest.funsuite.AnyFunSuite
 import org.universalledger.foundation.va.ledger.ReportingSupport
 class PhaseTwoCorpusSpec extends AnyFunSuite {
+  test("financial period controls preserve monthly periods and map both source forms to fiscal year") {
+    assert(PhaseTwoCheck.expectedPeriod("0031/07","monthly")=="0031/07")
+    assert(PhaseTwoCheck.expectedPeriod("0031/07","annual")=="2031")
+    assert(PhaseTwoCheck.expectedPeriod("2030/12","annual")=="2031")
+    assert(PhaseTwoCheck.expectedPeriod("2031/06","annual")=="2031")
+    intercept[IllegalArgumentException](PhaseTwoCheck.expectedPeriod("0031/07","daily"))
+  }
   val root=new File("../..").getCanonicalFile
   def temp(f:File=>Unit):Unit={
     val d=Files.createTempDirectory("phase2-test-").toFile
