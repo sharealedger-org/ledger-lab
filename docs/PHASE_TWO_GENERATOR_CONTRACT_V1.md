@@ -56,6 +56,58 @@ amount, entity policy, date and rule in source_lineage.csv. Existing TTL/ARE ->
 No employee financial adapter is introduced. Distinct employee/payer namespaces
 remain in source evidence and are not misrepresented as vendor Instrument IDs.
 
+## 2026-11-29 synthetic taxpayer-receipt extension contract
+
+**Status: design-only; default generator and seven-column revenue adapter remain
+unchanged.** Owner requested explicitly fictional taxpayer-level receipt events,
+with some agency-summary and unresolved cases retained. Do not infer taxpayers
+for historical APA agency receipts.
+
+Producer/consumer trace: `PhaseTwoCorpus` currently resolves every REV instruction
+through `RECEIPTS/R_AGENCY_SUMMARY`, emits the seven-column APA revenue schema,
+records financial entity `0000000000`, and exposes `agency_summary` evidence.
+`standardizeAndSort.resolveApaRevRow` accepts exactly seven columns; the APA
+header guard is exact and revenue `SourceRecord` has no document identity.
+`PhaseTwoCheck` consequently exempts REV from document-ID comparison. The
+fictional `payer` IDs used by lifecycle expectations do not identify these
+observed receipts. A source-only payer file cannot change financial partitioning.
+
+An opt-in versioned profile must connect all of these boundaries:
+
+1. Declared generator configuration specifies taxpayer/agency/unresolved
+   allocation and its reproducible seed/population namespace. Existing configs
+   must retain byte-identical financial sources. No unapproved proportions become
+   a silent new default.
+2. A separate declared synthetic receipt schema retains the original seven
+   financial fields and explicitly adds receipt-event ID, payer ID, identity
+   status and synthetic-origin/version. Resolved payer IDs use
+   `StablePartyIdentity`'s distinct fictional payer namespace, not vendor IDs.
+   Agency-summary and unresolved cases carry no invented payer.
+3. The Scala TTL/ARE adapter accepts that schema only under the explicit profile,
+   emits the existing balanced 39-column SJE contract and preserves original
+   source locator, receipt-event document ID, rule/version and effective/posting
+   dates. Identity changes do not change monetary recognition or budget totals.
+4. `source_lineage.csv` declares the actual financial payer identity or the
+   existing zero-key policy. The financial checker verifies both legs, source
+   document identity even for synthetic REV, date/period/rules and exact count/
+   cent conservation. Unknown and agency-summary must remain distinguishable in
+   evidence even when their financial key is zero.
+5. Posting/reporting consumers must preserve party kind. The existing reporting
+   field name `vendor_id` is not permission to call a taxpayer a supplier or infer
+   a vendor-master match. Declare generic financial-party linkage or a compatible
+   typed adapter before admitting the workload.
+
+Minimum falsifier: one taxpayer with multiple receipts across periods, a second
+taxpayer, an agency summary and an unresolved receipt. Run the real Scala TTL,
+posting, streaming financial check and reporting path; verify exact unchanged
+total receipts, distinct complete-key payer partitions, explicit residual zero
+population, retained lineage and a negative missing/duplicate-document case.
+Also run the unchanged seven-column revenue fixture and default generator.
+
+Implementation, profile allocation and downstream party-kind handling remain
+open. No historical corpus, current completed run or measured cost point is
+modified by this contract.
+
 Rich lifecycle evidence initially follows the static inspection schema. Its named
 consumer is the new Scala inspection/cutoff checker, not the financial engine or
 an AIM evaluator. Later output expansion must retain effective/availability/issue/

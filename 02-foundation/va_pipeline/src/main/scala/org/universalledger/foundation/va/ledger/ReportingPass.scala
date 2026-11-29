@@ -11,7 +11,7 @@ object ReportingPass {
   import ReportingSupport._
   case class Financial(vendor: String, dimensions: Vector[String], amount: BigDecimal,
     flag: String, event: String, contract: String, source: Input, ordinal: Long, raw: Vector[String]) {
-    def fy: Int = fiscalYear(dimensions(13))
+    lazy val fy: Int = fiscalYear(dimensions(13))
   }
   case class Bucket(var movement: BigDecimal = 0, var balance: BigDecimal = 0,
     var opening: BigDecimal = 0, var movements: Long = 0, var balances: Long = 0, var openings: Long = 0)
@@ -68,6 +68,17 @@ object ReportingPass {
     val inputOrder = params.getOrElse("inputOrder","indexed")
     require(Set("indexed","presorted")(inputOrder),"Unknown reporting input order")
     val presorted = inputOrder == "presorted"
+    val rangeFile=params.get("vendorRangeIndex").map(new File(_))
+    val rangeHash=rangeFile.map(ReportingRanges.fileHash)
+    val rangeIndex=rangeFile.map(ReportingRanges.load)
+    require(rangeFile.forall(f=>ReportingRanges.fileHash(f)==rangeHash.get),"Range index changed during loading")
+    val worker=params.getOrElse("vendorRangeWorker","0").toInt
+    require(rangeIndex.isEmpty || (presorted && worker>=0 && rangeIndex.get.exists(_.worker == worker)))
+    if(params.getOrElse("compressWorkerViews","false")=="true") { require(rangeIndex.nonEmpty);Files.write(new File(out,"COMPRESSED_WORKER_VIEWS").toPath,Array.emptyByteArray) }
+    val reportFlow = params.getOrElse("reportFlow", "legacy")
+    require(Set("legacy", "ckb")(reportFlow), "Unknown reporting flow")
+    require(reportFlow != "ckb" || presorted, "CKB reporting requires full-key presorted input")
+    var syntheticReady = false
     require(maxFeatureKeys > 0 && maxInputs > 0)
     val dirs = params.getOrElse("inPaths", "").split(",").filter(_.nonEmpty).map(p => new File(p).getCanonicalFile).toVector
     require(dirs.nonEmpty && dirs.forall(_.isDirectory), "Committed input directories required")
@@ -130,10 +141,12 @@ object ReportingPass {
     val spills = new Spills(out, params.getOrElse("spillRows", "50000").toInt)
     val selectedPackets = params.getOrElse("packetVendors", "").split(",").filter(_.nonEmpty).toSet
     var current = ""
-    val buckets = new ReportingSums(new File(out, "bucket_partials"), aggregateKeys, mergeFanIn)
+    def reportSums(name: String) = new ReportingSums(new File(out, name), aggregateKeys, mergeFanIn,
+      reportFlow == "ckb", if (reportFlow == "ckb") params.getOrElse("aggregateBytes", "33554432").toLong else Long.MaxValue)
+    val buckets = reportSums("bucket_partials")
     val mf = mutable.HashMap[Int, Features](); val bf = mutable.HashMap[Int, Features]()
     val dims = mutable.ArrayBuffer[Dimension]()
-    val relationships = new ReportingSums(new File(out, "relationship_partials"), aggregateKeys, mergeFanIn)
+    val relationships = reportSums("relationship_partials")
     val eventAbs = mutable.HashMap[(String, String, String), BigDecimal]()
     val currencies = mutable.HashMap[Int, String]()
     def active(d: Dimension, cutoff: LocalDate): Boolean = {
@@ -161,7 +174,7 @@ object ReportingPass {
     def closeVendor(): Unit = if (current.nonEmpty) {
       vendorCount += 1
       peakVendorKeys = peakVendorKeys.max(buckets.peak + relationships.peak + mf.size + bf.size + dims.size)
-      val cross = new ReportingSums(new File(out, "vendor_cross_partials"), aggregateKeys, mergeFanIn)
+      val cross = reportSums("vendor_cross_partials")
       buckets.foreach { (k, v) =>
         val b = Bucket(v(0), v(1), v(2), v(3).toLongExact, v(4).toLongExact, v(5).toLongExact)
         if (b.movements > 0) movementOut.println(csv(Seq(current) ++ k ++ Seq(b.movement, b.movements)))
@@ -206,7 +219,7 @@ object ReportingPass {
       val assignments = dims.filter(_.kind == "synthetic_assignment")
       require(assignments.size <= 1, s"Ambiguous synthetic assignment: $current")
       synthetic.foreach(_.finishVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id"))))
-      mf.clear(); bf.clear(); dims.clear(); eventAbs.clear(); currencies.clear(); vendorRows = 0
+      mf.clear(); bf.clear(); dims.clear(); eventAbs.clear(); currencies.clear(); vendorRows = 0; syntheticReady = false
     }
     try {
       refFiles.foreach { f =>
@@ -227,7 +240,11 @@ object ReportingPass {
       }
       selected.foreach { case (f, kind) =>
         val orderStart = System.nanoTime()
-        val in = if(presorted) new Input(f,kind,kind != "movement",Set("movement","balance","opening")(kind)) else new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
+        val in = if(rangeIndex.nonEmpty) {
+          val ranges=rangeIndex.get.filter(r=>r.path==f.getCanonicalPath && r.kind==kind && r.worker==worker)
+          require(ranges.size==1,s"Missing/duplicate range $f worker=$worker")
+          new ReportingRanges.RangedInput(f,kind,ranges.head,params.getOrElse("maxRecordBytes","1048576").toInt)
+        } else if(presorted) new Input(f,kind,kind != "movement",Set("movement","balance","opening")(kind)) else new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
           params.getOrElse("maxIndexedBlocks", "100000").toInt,
           params.getOrElse("maxRecordBytes", "1048576").toInt); inputs += in
         orderPreparationNanos += System.nanoTime() - orderStart
@@ -258,20 +275,28 @@ object ReportingPass {
         vendorRows += 1; readRows += 1; peakVendorRows = peakVendorRows.max(vendorRows)
         if (Set("vendor", "contract", "synthetic_assignment")(in.kind)) {
           if (in.kind == "synthetic_assignment") require(attributed(current), "No assignment permitted for an unattributed key")
-          val d = Dimension(in.kind, in.header.zip(r).toMap, in.file.getPath, h.ordinal)
+          val d = Dimension(in.kind, in.header.zip(r).toMap, in.sourcePath, h.ordinal)
           // Validate dates even when no financial row later matches this dimension.
           Seq("instEffectDate", "instEffectEndDate", "effective_from", "effective_to").foreach { field =>
             d.values.get(field).filter(s => s.nonEmpty && s != "9999-99-99").foreach(date)
           }
           dims += d
-          in.header.zip(r).foreach { case (field, value) => row(attrs, current, in.kind, field, value, in.file.getPath, h.ordinal) }
+          in.header.zip(r).foreach { case (field, value) => row(attrs, current, in.kind, field, value, in.sourcePath, h.ordinal) }
         } else {
           val movement = in.kind == "movement"
           val dimsKey = if (movement) r.slice(9, 23) else r.slice(5, 19)
           val amount = BigDecimal(r(if (movement) 25 else 19))
           val flag = r(if (movement) 31 else 22); require(Set("D", "O")(flag), s"Invalid direction $flag")
           val record = Financial(current, dimsKey, amount, flag, if (movement) r(5) else "POSTED", r(1), in, h.ordinal, r)
-          synthetic.foreach(_.add(record, in.kind))
+          synthetic.foreach { s =>
+            if (reportFlow == "ckb" && !syntheticReady) {
+              val assignments = dims.filter(_.kind == "synthetic_assignment")
+              require(assignments.size <= 1, s"Ambiguous synthetic assignment: $current")
+              s.prepareVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id")))
+              syntheticReady = true
+            }
+            s.add(record, in.kind)
+          }
           require(!currencies.contains(record.fy) || currencies(record.fy) == dimsKey(9), "AIM vendor-year mixes currencies; partition inference features by currency before running")
           currencies(record.fy) = dimsKey(9)
           in.kind match {
@@ -284,7 +309,7 @@ object ReportingPass {
             relationships.add(k, amount, 1, amount.abs)
             val ek = (k(0), k(1), k(2)); eventAbs(ek) = eventAbs.getOrElse(ek, BigDecimal(0)) + amount.abs
           }
-          if (selectedPackets(current)) row(packets, current, in.kind, in.file.getPath, h.ordinal, csv(r))
+          if (selectedPackets(current)) row(packets, current, in.kind, in.sourcePath, h.ordinal, csv(r))
         }
         val featureKeys = mf.valuesIterator.map(_.stateKeys).sum + bf.valuesIterator.map(_.stateKeys).sum +
           mf.size + bf.size + currencies.size + dims.size + eventAbs.size
@@ -293,9 +318,10 @@ object ReportingPass {
         advance(h.index)
       }
       closeVendor(); buckets.close(); relationships.close(); spills.flush(); synthetic.foreach(_.close())
-      inputs.foreach(in => row(manifest, in.kind, in.file.getPath, in.count, in.file.length(), in.hash))
+      inputs.foreach(in => row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, in.hash))
       val metrics = output("extract_metrics.csv", Seq("metric", "value"))
       Seq("records_read" -> readRows, "vendors" -> vendorCount, "peak_vendor_rows" -> peakVendorRows,
+        "report_flow" -> reportFlow,
         "peak_vendor_state_keys" -> peakVendorKeys,
         "aggregate_capacity_keys" -> aggregateKeys, "aggregate_merge_fan_in" -> mergeFanIn,
         "aggregate_spill_bytes" -> (buckets.bytes + relationships.bytes + vendorCrossBytes),
@@ -310,6 +336,11 @@ object ReportingPass {
         "elapsed_seconds" -> ((System.nanoTime() - start) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
       writers.foreach(_.flush()); require(!writers.exists(_.checkError()), "Reporting output write failed")
       require(failed == 0, s"Reporting reconciliation failed at $failed posting keys")
+      rangeFile.foreach { f =>
+        require(ReportingRanges.fileHash(f)==rangeHash.get,"Range index changed during extraction")
+        val identity=writer(out,"worker_identity.csv",Seq("worker","range_index_sha256"))
+        try row(identity,worker,rangeHash.get) finally { identity.flush();val bad=identity.checkError();identity.close();require(!bad) }
+      }
       Files.write(new File(out, "EXTRACT_COMPLETE").toPath, s"${spills.chunks}\n".getBytes(StandardCharsets.UTF_8))
       println(s"RESULT step=5v profile=expanded rc=0 records_read=$readRows vendors=$vendorCount spills=${spills.chunks}")
     } finally { inputs.foreach(_.close()); synthetic.foreach(_.abort()); writers.foreach(_.close()) }

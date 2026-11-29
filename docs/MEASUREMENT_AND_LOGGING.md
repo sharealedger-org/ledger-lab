@@ -121,6 +121,53 @@ change writes 27 columns. `--seedFromCommitted` copies the earlier generation's 
 chain step seeded from a generation made before this change would append 27-column rows to a 26-column file.
 Make the prep and chain steps of one run with the same version of the scripts.
 
+### Shared job admission
+
+`scripts/job_admission.sh` provides `initialize_job_admission NEW_DIR`.
+`run_full_corpus.sh` and `run_phase2_validation.sh` use it; participating Scala
+processes acquire atomic leases through `scripts/with_job_slot.sh`. Reporting
+acquires leases per engine stage, not around the orchestrator or a worker wave.
+Independent prep/post lane caps remain, but they no longer add independent
+budgets when they share the same exported admission directory.
+
+A fresh budget uses detected CPUs and available/free memory, capped by detected
+cgroup headroom. Defaults are 2 GiB per job, 4 GiB memory reserve, one CPU reserve
+and one active processor per admitted JVM. `VA_ADMISSION_JOB_MIB`,
+`VA_ADMISSION_RESERVE_MIB`, `VA_ADMISSION_RESERVE_CPUS` and
+`VA_ADMISSION_JOB_CPUS` declare alternatives. The initializer records total,
+available and usable memory separately and supplies the JVM CPU allowance;
+conflicting explicit settings fail rather than being silently overwritten.
+Inherited `VA_ADMISSION_DIR`/`VA_ADMISSION_SLOTS` must match their original
+host/resource record. They reuse that budget, not a second free-memory snapshot.
+
+This is shared process-count admission and a memory **planning allowance**, not
+an RSS limit, reservation of host resources, or coordination with unrelated
+users/jobs. Keep the recorded snapshot and assumptions with the run. Start/end
+lease receipts and failure files are observable; queued work stops on failure.
+Signals do not release a live child's lease early. A dead owner's lease fails
+closed and needs verified manual cleanup; it is never automatically stolen.
+
+### Concurrent independent validation
+
+`scripts/run_phase2_validation.sh` accepts committed financial year directories,
+the corresponding generated source-evidence root, a new output root, declared
+years, reporting worker count and monthly/annual granularity. Export a frozen
+`VA_PIPELINE_CLASSPATH`; prefer immutable runtime jars and explicit reporting
+reference/opening options. Years must cover the configured financial-check range
+in order, so no consumed financial year escapes the hash/manifest gate.
+It overlaps streaming financial checks with reporting,
+then requires both exit statuses and completion markers, connected report
+controls, and unchanged input/runtime/driver hashes before publishing
+`VALIDATION_COMPLETE`. A failed attempt retains logs, stage statuses and `FAILED`,
+without publishing a successful generation.
+
+`stages.csv` includes admission wait and stage wall time. Individual JVM resource
+receipts remain in stage logs; reporting also records its own engine stages.
+Neither these wall times nor sums of concurrent CPU/RSS values measure whole-host
+orchestration overhead. Separate instrumentation calibration, cross-process
+memory overlap and lifecycle-equivalent answer/replay measurements remain
+required before accepting a cost point.
+
 ## Sort Events
 
 `sort_events.csv` contains one row per actual external sort:
@@ -135,6 +182,25 @@ elapsed_seconds,status,sort_reason,input_scope
 This is the authoritative record of physical pass boundaries. `sort_reason` distinguishes at least
 `are_to_ckb`, `extract_overflow_reduce`, and `next_pass_order`; `input_scope` records whether the
 sort covered today's source output, reduced partial aggregates, or another declared partition.
+
+The source/control helper `CorpusExternalSort` retains its original
+`sort_metrics.csv` columns and appends `delivery_mode`,
+`final_materialized_bytes`, `stream_rows`, `stream_bytes`, and `max_open_runs`.
+`PhaseTwoCheck --mode financial --sortDelivery stream` consumes each bounded
+final merge directly; `file` remains the default. The two final control inputs
+each have at most 16 readers, so the comparator may hold 32 readers in total.
+Chunks remain at most 100,000 records/32 MiB of row payload, with 16 KiB record
+limits and required intermediate spills.
+
+Stream `output_bytes` denotes delivered bytes, not a final file. Final
+materialized bytes are zero; cumulative sort bytes count written spills/merges.
+`peak_buffer_bytes` is buffered row payload, not whole-JVM memory.
+`merge_levels` includes a multi-run final streaming merge. Completion requires
+exhaustive consumption and exact row/UTF-8-byte conservation including one LF
+per row. Incomplete/error consumption retains remaining runs and records
+`stream_incomplete`; it does not publish financial acceptance. This is an
+independent control-sort exit, not proof of production CKB placement or a
+GenevaERS runtime capability.
 
 ## Partition Catalog
 

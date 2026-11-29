@@ -1,5 +1,32 @@
 # Track D: Primary research experiment
 
+**Flow readiness, 2026-11-29 (bounded validation complete):** Shared CPU/free-memory admission
+passes its Windows Bash failure/signal/resource tests. The unchanged FY03
+financial fixture passes (1,520 SJE rows, 442 ledger rows, zero ledger amount
+sum). A named two-year, 224-source Scala fixture passes monthly and annual
+posting and exact materialized/streaming financial-control comparisons.
+Both streaming sorts force two merge levels, conserve rows/UTF-8 bytes, retain
+bounded final readers and omit final sorted files. The concurrent validation
+coordinator passes 11 focused shell cases, including child failures, missing
+markers, input/runtime mutation, configured-year coverage and empty classpath
+entries. Final five-suite Scala regression passed 49 tests, including the corrected
+UTF-8 record-byte limit. The frozen runtime passes all six real joint flows:
+monthly/annual, each with serial reporting and 2/4 workers. Financial checks
+and reporting overlap, both succeed, connected controls pass, and input,
+runtime and driver hashes remain unchanged. Each worker report matches all 21
+declared complete-record views and the exact serial input manifest. Report JVM
+receipts number 2/8/12 per configuration, with populated CPU/working-set fields.
+The unchanged FY03 baseline also passes on the frozen final runtime. See the
+[compact evidence](../../data/test_evidence/flow_readiness_20261129/),
+[audit register](../../docs/VERIFICATION_AUDIT_REGISTER.md) and
+[measurement contract](../../docs/MEASUREMENT_AND_LOGGING.md) retain scope/limits.
+Synthetic taxpayer receipts have an
+[opt-in design contract](../../docs/PHASE_TWO_GENERATOR_CONTRACT_V1.md);
+their financial adapter and party-kind consumers are not implemented.
+No new full-corpus run or accepted lifecycle cost point. Execution is paused at
+the owner's request; Q2 and formal Phase 2 entry are under discussion, not frozen
+or authorized by these fixture results.
+
 **Q2 development, 2026-11-29:** The owner identifies the latest discussion as
 Paper 1's Phase 2 progression: separately configured CKB wall/IL points form a
 cost curve at each requirements stage; the uninfluenced control contributes
@@ -11,6 +38,36 @@ Windows implementation/evidence baseline: `b254650`. No lifecycle cost curve
 or minimum is accepted. Next discussion: Paper 2 progression, starting from
 the existing [Q2 exploration](aim/Q2_PROCESS.md), without silently changing its
 scope or exposing CKB-side reasoning to the control.
+The owner has since named the proposed Paper 2 model **QILM
+(Quantity-Informed Language Model)** and identified accounting and
+financial-market reporting as the intended contribution. A
+[targeted xVal/TabDLM reading](Q2_DEVELOPMENT_2026-11-29.md#2026-11-29-031349-azt-utc-0700---qilm-and-the-closest-numerical-language-papers)
+records substantial prior art, exact-amount and missingness cautions, and the
+remaining novelty/evaluation questions. No conversational QILM is implemented;
+the small learned branch-selection mechanism pilot below is now completed.
+Owner correction: QILM's objective is learned financial relationships and
+quantity-informed exploration, not merely inserting numbers into a shared
+transformer or generating SQL. The current three-way encoding comparison is
+prose, text-number financial tuples, and native tuples with an independent
+typed quantity path; architecture remains open. See the
+[Q2 correction record](Q2_DEVELOPMENT_2026-11-29.md).
+The owner's REA/event-accumulation framing led to historical XIF research.
+Archived Geneva 3.3 source exposes typed summaries linked to next-level detail
+and address-based online drill-down. The
+[XIF evidence note](Q2_DEVELOPMENT_2026-11-29.md) records this as a representation
+lead, not current-runtime verification or a QILM implementation decision.
+
+**2026-11-29 03:58:41 AZT (UTC-07:00) - Synthetic QILM mechanism pilot completed.**
+Copilot executed the owner-approved Scala-fixture/local-Python-ML comparison.
+Mean held-out next-branch accuracy across three seeds: prose 83.33%, text tuples
+77.60%, native quantities 99.22%. Native disablement/misalignment scored
+22.66%/14.84%; trained misalignment control 34.11%. Predeclared thresholds,
+eight focused tests, 224 Scala controls, independent scoring of 2,304 predictions
+and exact ordinary-score replay pass. See the
+[evidence and limitations](../../data/test_evidence/qilm_exploration_20261129/README.md)
+and [Q2 process](aim/Q2_PROCESS.md). This is a frozen small language encoder
+with trained selectors, not conversational QILM, full LLM fine-tuning,
+real-world/market reporting, a resident GenevaERS implementation or a cost point.
 
 **Windows measurement correction, 2026-11-29:** Owner requires complete
 process metrics. The annual attempt is functional evidence, not the

@@ -1,0 +1,3 @@
+check,expected,actual,status
+source_pairs_balanced_lineage_date_rule,224,224,PASS
+sje_rows,448,448,PASS

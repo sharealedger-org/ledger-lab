@@ -1,0 +1,7 @@
+"run","stage_rows","report_jvms","control_reporting_overlap","joint_acceptance"
+"joint-monthly-1","3","2","PASS","PASS"
+"joint-monthly-2","3","8","PASS","PASS"
+"joint-monthly-4","3","12","PASS","PASS"
+"joint-annual-1","3","2","PASS","PASS"
+"joint-annual-2","3","8","PASS","PASS"
+"joint-annual-4","3","12","PASS","PASS"

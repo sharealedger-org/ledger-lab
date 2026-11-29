@@ -26,13 +26,16 @@ object ReportingSupport {
     if (s.exists(c => c == ',' || c == '"' || c == '\n' || c == '\r')) "\"" + s.replace("\"", "\"\"") + "\"" else s
   }.mkString(",")
   def writer(dir: File, name: String, header: Seq[String]): PrintWriter = {
-    val p = new PrintWriter(new File(dir, name), "UTF-8"); p.println(csv(header)); p
+    val compressed=new File(dir,"COMPRESSED_WORKER_VIEWS").isFile && Set("movement_history.csv","balance_history.csv","reconciliation.csv","relationships.csv","vendor_temporal_cuts.csv","vendor_attribute_totals.csv")(name)
+    val p = if(compressed)new PrintWriter(new OutputStreamWriter(new java.util.zip.GZIPOutputStream(new FileOutputStream(new File(dir,name+".gz")),65536){this.`def`.setLevel(1)},StandardCharsets.UTF_8)) else new PrintWriter(new File(dir, name), "UTF-8")
+    p.println(csv(header)); p
   }
   def row(p: PrintWriter, values: Any*): Unit = p.println(csv(values))
   def key(values: Seq[String]): String = values.map(v => Base64.getUrlEncoder.withoutPadding.encodeToString(v.getBytes(StandardCharsets.UTF_8))).mkString(".")
   def unkey(s: String): Vector[String] = s.split("\\.", -1).toVector.map(v => new String(Base64.getUrlDecoder.decode(v), StandardCharsets.UTF_8))
+  private val fiscalPeriodPattern = java.util.regex.Pattern.compile("[0-9]{4}(/[0-9]{2})?")
   def fiscalYear(s: String): Int = {
-    require(s.matches("[0-9]{4}(/[0-9]{2})?"), s"Invalid fiscal period: $s")
+    require(fiscalPeriodPattern.matcher(s).matches(), s"Invalid fiscal period: $s")
     val p = s.split("/"); val y = p(0).toInt
     if (p.length == 2) require(p(1).toInt >= 1 && p(1).toInt <= 12, s"Invalid month: $s")
     if (p(0).startsWith("00")) 2000 + y else y + (if (p.length == 2 && p(1).toInt >= 7) 1 else 0)
@@ -46,16 +49,18 @@ object ReportingSupport {
     fields.mkString("\u0000") + "\u0000"
   }
   class Input(val file: File, val kind: String, headerRequired: Boolean,
-      literalCanonical: Boolean = false) extends AutoCloseable {
+      literalCanonical: Boolean = false, maxRecordBytes: Int = 0) extends AutoCloseable {
     val sha = MessageDigest.getInstance("SHA-256")
-    private val stream = new DigestInputStream(new BufferedInputStream(new FileInputStream(file),1048576), sha)
+    private val raw = new BufferedInputStream(new FileInputStream(file),1048576)
+    private val decoded = if(file.getName.endsWith(".gz"))new java.util.zip.GZIPInputStream(raw,65536)else raw
+    private val stream = new DigestInputStream(if(maxRecordBytes>0) ReportingRecordBytes.bounded(decoded,maxRecordBytes,file) else decoded, sha)
     private val literalReader = if(literalCanonical) new BufferedReader(new InputStreamReader(stream,StandardCharsets.UTF_8),1048576) else null
     private val parser = if(literalCanonical) null else new CSVParser(new InputStreamReader(stream, StandardCharsets.UTF_8), CSVFormat.DEFAULT)
     private val records = if(parser == null) null else parser.iterator()
     private def readLiteral(): Option[Vector[String]] = {
       var line=literalReader.readLine()
       while(line != null && line.isEmpty) line=literalReader.readLine()
-      if(line == null) None else { require(line.length <= 1048576,"Canonical record allowance exceeded"); Some(line.split(",",-1).toVector) }
+      if(line == null) None else { require(maxRecordBytes>0 || line.length <= 1048576,"Canonical record allowance exceeded"); Some(line.split(",",-1).toVector) }
     }
     val header: Vector[String] = if (headerRequired) {
       val first = if(literalCanonical) readLiteral() else if(records.hasNext) Some(records.next().iterator().asScala.toVector) else None
@@ -64,6 +69,8 @@ object ReportingSupport {
     } else Vector.empty
     var count = 0L
     def ordinal: Long = count
+    def sourcePath: String = file.getPath
+    def manifestBytes: Long = file.length()
     var previous = ""
     var previousReportingKey = ""
     def next(): Option[Vector[String]] = {

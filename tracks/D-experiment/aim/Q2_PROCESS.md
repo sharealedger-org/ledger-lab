@@ -21,7 +21,9 @@ Start with one small Instrument Ledger-derived slice and encode the same evidenc
 
 1. Verbalized records with numbers as text.
 2. Financial tuples with numbers as text.
-3. The same tuples with typed numeric input and a numerical prediction head alongside token prediction.
+3. The same tuples with an independent typed quantity path that informs
+   relationship/continuation choices. A numerical prediction head is optional,
+   not the definition of success.
 
 Encode measure identity, unit or currency, grain, period, and availability. Keep identifiers categorical, even when written as digits. Preserve sign and distinguish observed zero, unavailable evidence, and values deliberately hidden for a training task. Keep exact ledger values in the engine-produced reference outputs.
 
@@ -163,3 +165,97 @@ processing remains unchanged; a learned consumer does not replace its accounting
 This proposes a concrete pilot; it does not authorize or report a training run.
 The owner also requested committing the OneDrive starter packages so collaborators
 can reproduce the exact-data baseline without access to the original machine.
+
+## 2026-11-29 03:49:20 AZT (UTC-07:00) - Authorized synthetic exploration pilot
+
+**Author:** Copilot. Owner authorized the small synthetic test and explicitly
+approved new local Python ML training/scoring code, dependencies and public
+model-weight downloads. No financial evidence is uploaded. Scala prepares and
+verifies the bounded fixture; Python is solely a post-engine learned consumer.
+
+### Question and falsifier, declared before implementation
+
+Can an independently represented quantity path improve the next exploration
+choice over prose and text-number tuples with identical underlying evidence?
+The cheapest falsifier is a held-out next-branch comparison plus quantity
+disablement/shuffling, not a full conversational model or cost-curve run.
+
+The prototype uses one frozen small pretrained language encoder
+(`prajjwal1/bert-tiny`, revision pinned in the run manifest) and matched
+learned scoring heads. The native variant couples the language representation
+with a small numerical network over linked reference/current child summaries.
+It is a branch-selection mechanism test, not a trained conversational QILM.
+Frozen text features and a small supervised fixture limit any interpretation
+of a difference from the text baselines.
+
+### Workload and contracts
+
+- Logical owner: Track D AIM, fixture preparation and post-engine research.
+  No new 01-05 financial engine/perspective, production CKB placement, SJE
+  generation, canonical-state change or measured financial path is introduced.
+- Scala test fixture creates bounded expense-event populations for reference
+  and current contexts, each with four periods, vendors and agencies. Integer
+  cents and contributing-event counts are accumulated exactly. Original events
+  remain transient fixture data, not duplicated in the exploration file.
+- Both contexts have equal top-level amount/count. Independently change the
+  subordinate composition for amount and count, or leave either unchanged.
+  Ask both measure questions against each population. Candidate branches are
+  period, vendor, agency and no supported difference.
+- Scala exports three renderings and an ordered typed payload with reference/
+  current root and child amounts/counts. Separate references identify the
+  uniquely explanatory branch from actual accumulated evidence, not from
+  wording, an entity ID or an exposed generator label.
+- Fixed train/validation/test populations use disjoint identities and random
+  streams. Paired amount/count questions stay together. Randomize child labels
+  and candidate order. Retain the same evidence and candidates across variants.
+- Memory/materialization: bounded fixture populations; one summary CSV and one
+  reference CSV, no sort/CKB pass and no database/started-task implementation.
+  Python reads only these bounded summaries. Numeric normalization is model
+  preprocessing; exact controls and accumulations are Scala-owned.
+- Required controls: unique event identities, integer-cent/count root
+  conservation, every branch reconciling to its root, identical paired
+  evidence, split isolation, and exactly one reference answer per question.
+
+### Predeclared evaluation
+
+Train on training populations only; select checkpoints with validation loss.
+Evaluate three fixed training seeds on untouched test populations. Report
+first-choice accuracy, per-measure/no-difference accuracy, and a simulated
+ranked expansion count to the supported reference (not actual scan timings).
+An incorrectly chosen no-difference response stops the simulated inquiry.
+There is no event-scan implementation or generated-language correctness score.
+
+Include quantity-disabled and within-question shuffled-payload evaluations,
+and a separately trained shuffled-payload capacity control with the same head.
+Mechanism support requires mean native accuracy at least 75%, an advantage of
+at least 10 percentage points over the better text baseline, and at least
+10-point drops for both disablement and shuffling. Report failure without
+tuning against test outcomes. These exploratory thresholds are not statistical
+significance, real-world utility, scale evidence or novelty proof.
+
+Implementation and run evidence are pending at declaration time. The proposed
+future database-backed resident GenevaERS event scan is design-only; most
+exploration would remain in linked summaries before accessing original events.
+
+## 2026-11-29 03:58:41 AZT (UTC-07:00) - First synthetic mechanism result
+
+**Author:** Copilot, direct local execution. The
+[pilot evidence](../../../data/test_evidence/qilm_exploration_20261129/README.md)
+records 224 Scala-controlled populations, 448 questions and three training
+seeds. On the 64 held-out populations, mean first-choice accuracy was 83.33%
+for prose, 77.60% for text tuples and 99.22% for native quantities. Native
+disablement scored 22.66%; evaluation misalignment 14.84%; a separately trained
+misalignment capacity control 34.11%. All predeclared thresholds passed.
+
+Four Scala tests (including the unchanged explorer) and four Python tests
+passed. Independent scoring checked all 2,304 saved predictions and recorded
+hashes. A fixed-revision rerun reproduced ordinary test scores exactly, without
+changing training conditions or tuning to test outcomes.
+
+This supports the proposed coupling in this small pattern family, not a
+conversational QILM or superiority over fully fine-tuned text LLMs. The text
+backbone was frozen in every variant; only selectors/numerical components were
+trained. Candidates, wording and pattern family were fixed. No original-event
+scan, real-world task, market reporting or cost-curve result was produced.
+Reserve new pattern families, inquiry wording and untouched populations before
+the next evaluation. These cases are now development evidence.

@@ -166,41 +166,69 @@ object SortEngine {
     path
   }
 
-  // ── k-way merge of spill files → output file ─────────────────────────────
-  // Uses a min-heap (priority queue) over open spill file readers.
-  // Reads one line at a time from each spill — O(1) RAM regardless of total size.
-  def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec): Long = {
-    new File(outPath).getParentFile match { case d if d != null => d.mkdirs(); case _ => }
-
-    val readers = spillPaths.map(p => new BufferedReader(new FileReader(p)))
-
-    // (ExtractedKey, readerIndex) — ordered by ascending sort key
-    val pq = new mutable.PriorityQueue[(ExtractedKey, Int)]()(
+  final class MergeCursor private[SortEngine](spillPaths: Seq[String], spec: SortSpec)
+      extends Iterator[String] with AutoCloseable {
+    private val readers = mutable.ArrayBuffer[BufferedReader]()
+    private var closed = false
+    private val pq = new mutable.PriorityQueue[(ExtractedKey, Int)]()(
       Ordering.fromLessThan[(ExtractedKey, Int)] { case ((ka, _), (kb, _)) =>
-        ka.keyStr.compareTo(kb.keyStr) > 0   // reverse: PriorityQueue is a max-heap; we want min
+        ka.keyStr.compareTo(kb.keyStr) > 0
       }
     )
 
-    def advance(idx: Int): Unit = {
+    private def advance(idx: Int): Unit = {
       var line = readers(idx).readLine()
       while (line != null && line.trim.isEmpty) line = readers(idx).readLine()
       if (line != null) pq.enqueue((extractKey(line, spec), idx))
     }
 
-    readers.indices.foreach(advance)
+    private var initialized = false
+    try {
+      spillPaths.foreach(p => readers += new BufferedReader(new FileReader(p)))
+      readers.indices.foreach(advance)
+      initialized = true
+    } finally {
+      if (!initialized) close()
+    }
 
+    override def hasNext: Boolean = !closed && pq.nonEmpty
+    override def next(): String = {
+      if (!hasNext) throw new NoSuchElementException("No more merged sort records")
+      val (key, idx) = pq.dequeue()
+      advance(idx)
+      key.originalRow
+    }
+    override def close(): Unit = if (!closed) {
+      closed = true
+      pq.clear()
+      var failure: java.io.IOException = null
+      readers.foreach { reader =>
+        try reader.close() catch {
+          case error: java.io.IOException =>
+            if (failure == null) failure = error else failure.addSuppressed(error)
+        }
+      }
+      if (failure != null) throw failure
+    }
+  }
+
+  def openMerge(spillPaths: Seq[String], spec: SortSpec): MergeCursor =
+    new MergeCursor(spillPaths, spec)
+
+  // One row per spill remains resident; callers bound the number of open runs.
+  def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec): Long = {
+    new File(outPath).getParentFile match { case d if d != null => d.mkdirs(); case _ => }
     val pw = new PrintWriter(new BufferedWriter(new FileWriter(outPath), 1024 * 1024))
     var rowsWritten = 0L
     try {
-      while (pq.nonEmpty) {
-        val (key, idx) = pq.dequeue()
-        pw.println(key.originalRow)
-        rowsWritten += 1
-        advance(idx)
-      }
+      val cursor = openMerge(spillPaths, spec)
+      try while (cursor.hasNext) {
+          pw.println(cursor.next())
+          rowsWritten += 1
+        } finally cursor.close()
+      if (pw.checkError()) throw new java.io.IOException(s"Failed writing merged sort output: $outPath")
     } finally {
       pw.close()
-      readers.foreach(_.close())
     }
     rowsWritten
   }

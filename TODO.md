@@ -21,16 +21,23 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   series separately, with the control observed rather than directed. Preserve
   source retention, dependency work, shared-pass costs and rejection criteria.
   [Reasoning and readiness gates](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
-- [ ] **Pre-Phase 2 execution configuration:** Implement shared machine-sized
+- [x] 2026-11-29: **Pre-Phase 2 execution configuration (bounded verification):** Implement shared machine-sized
   admission and arbitrary reporting partition counts; stream final control-sort
   merges into financial checks and run checks concurrently with reporting behind
   a joint acceptance gate. Preserve lineage, complete-key partitioning, bounded
   state, conservation, spill/error handling and separate resource receipts.
+  Final 49-test Scala regression, admission/11 joint-gate shell checks and six
+  frozen-runtime monthly/annual serial/2/4-worker joint fixtures pass. All 21
+  report views plus input manifests match. [Evidence](data/test_evidence/flow_readiness_20261129/).
+  This does not admit a full run or establish lifecycle/scale equivalence.
 - [ ] **Pre-Phase 2 inputs and measurement:** Design explicitly synthetic
   taxpayer-level receipts with retained agency/unresolved cases; complete
   orchestration/instrumentation measurement and architecture/control tests;
   freeze identities before replicated comparable full runs. Do not treat the
   completed Windows pair as a lifecycle-cost comparison.
+  The [taxpayer input/adapter contract](docs/PHASE_TWO_GENERATOR_CONTRACT_V1.md)
+  is now design-only documentation; implementation, distribution decisions,
+  instrumentation calibration and lifecycle requirements remain open.
 
 - [ ] **Combined-source archive labels:** `corpus_totals.csv` calls all step-ttl rows/bytes expenditure, even for `ttlType B` (first new archive `run_20261113_155156`). Correct the post-engine summary labels after the frozen queue ends; distinguish combined TTL totals from independently reconciled source-family counts. Do not quote the legacy label as expenditure-only evidence.
 

@@ -149,3 +149,206 @@ Paper 2 exploration excludes allocation and reclass; the Paper 1 process
 progression above does not silently override that scope. Relating evolving
 financial requirements to financial-language learning is the next discussion,
 not a conclusion of this one.
+
+## 2026-11-29 03:13:49 AZT (UTC-07:00) - QILM and the closest numerical-language papers
+
+**Author:** Copilot, current CKB-side session. Direct owner discussion and
+targeted paper reading. The owner selected **QILM: Quantity-Informed Language
+Model**, with labeled financial tuples and independently represented quantities
+informing those tuples. The owner locates the proposed contribution in tying
+this directly to accounting and financial-market reporting, not in inventing
+continuous numerical encoding. These are development hypotheses, not a claim
+that the architecture is implemented or its novelty established.
+
+### Reading scope and sources
+
+Read the main texts of
+[xVal v2](https://arxiv.org/html/2310.02989v2) and
+[TabDLM v3](https://arxiv.org/html/2602.22586v3), plus selected appendices:
+xVal arithmetic, architecture, dataset/training details, categorical
+fine-tuning, encoding leakage and exact lookup; TabDLM dataset/metric excerpts,
+implementation and sampling, privacy/text-consistency excerpts, ablations and
+limitations. This is not an exhaustive reading of every supplementary table,
+a code audit, experimental reproduction or comprehensive novelty search.
+HTML table conversion lost some row/column labels; numerical rankings were
+not reconstructed from those malformed tables.
+
+### What xVal actually does
+
+- Extracts numerical values into a separate list and replaces their textual
+  positions with a number placeholder. Values scale the placeholder embeddings
+  before entering a shared transformer. Multiple magnitude-sensitive embeddings
+  are available for wider dynamic ranges.
+- Uses a token head and a separate scalar number head. Numbers therefore
+  influence the shared representation, not just a numerical output attached
+  after language processing. The paper tests masked learning on structured
+  scientific data, not only ordinary autoregressive text.
+- Reports advantages for numerical interpolation and token efficiency, but
+  does not establish universally superior performance. Uncertain planetary mass
+  inference is a failure case; a scalar MSE output may be unsuitable for
+  multimodal uncertainty.
+- Appendix C.1.3 probes a categorical land/ocean classification from learned
+  representations. Quantity-informed categorical inference therefore already
+  has precedent; it is not automatically a QILM novelty.
+- Appendix C.6 is especially important for accounting: low numerical MSE
+  did not give reliable exact copying in a dictionary lookup. Approximate
+  numerical understanding and reporting exact known facts are separate tasks.
+
+### What TabDLM actually does
+
+- Jointly models numerical, categorical and free-form textual fields.
+  Quantities are continuously noised, while language tokens are masked.
+  Numeric encoders/projectors map quantities into the same bidirectional
+  transformer that processes language. Numeric and text decoders use separate
+  objectives, with a numerical-loss warm-up.
+- Includes a fixed schema prompt describing feature types and meanings.
+  Semantic labels plus separately represented quantities and bidirectional
+  influence are already present here, not merely proposed by QILM.
+- Its task is generating statistically faithful synthetic rows, including
+  cross-field consistency, rather than accounting-grounded financial inquiry.
+  It includes credit-default data, so it must not be described as wholly
+  outside finance. The read experiments do not demonstrate financial-statement
+  reconciliation, event lineage or financial-market reporting inquiry.
+- Its appendix imputes missing numerical values with a column mean and applies
+  per-column quantile transformations. Neither convention can be adopted
+  silently for financial evidence: unknown, observed zero and unavailable
+  amounts must remain distinct, and numerical learning transformations do not
+  establish preservation of additive accounting relationships.
+- A smaller 170M backbone is also evaluated, alongside the 8B model. The paper
+  uses GPU experiments; those results are not evidence that the repository's
+  present Windows machine can train the proposed model at useful scale.
+- Reported generation fidelity and consistency are not guarantees of exact
+  accounting identities. Sampling efficiency and coupled noise schedules are
+  acknowledged limitations.
+
+### Implications for the proposed financial contribution
+
+The credible question is not simply whether numerical values can be separated
+from word tokens. It is whether accounting-grounded quantity/tuple learning
+improves useful financial exploration and interpretation: measure identity,
+currency/unit, period and grain; stock versus flow; observed versus predicted
+values; effective and availability dates; and traceable financial relationships.
+
+For financial-market reporting, distinguish externally reported observations,
+later restatements, forecasts and market outcomes at their actual availability
+times. The Virginia synthetic workload does not itself establish a market-data
+population or validation result.
+
+Neither paper establishes the proposed accounting/reporting contribution, but
+absence from these two papers is not evidence of uniqueness across the field.
+Further targeted finance/accounting literature review is required. A financial
+application, a new representation contract and a new learning mechanism are
+different possible contributions; which QILM supplies remains to be determined.
+
+Important boundaries for subsequent discussion:
+
+- Independent numerical representation does not necessarily require a separate
+  numerical model; both papers couple it through a shared learned trunk.
+- Learned numerical coherence is not a replacement for exact accounting
+  execution or retrieval of known amounts.
+- Bidirectional attention across fields is not proof of modeling the financial
+  event-generation dependency graph. It also does not waive as-known temporal
+  boundaries or authorize training on facts unavailable at the prediction date.
+- Quantities influencing categorical/relationship inference should be tested
+  directly, not inferred from improved amount prediction alone.
+
+No model implementation, training, benchmark launch, Paper 2 scope change or
+control-side exposure occurred during this reading.
+
+## 2026-11-29 03:19:44 AZT (UTC-07:00) - Returning to the three-model question
+
+**Author:** Copilot, current CKB-side session. The owner challenged the emphasis
+on feeding numerical values into a shared transformer: that mechanism is not
+the research objective. The intended contrast is learned financial language
+and quantity-informed relationships versus an assistant translating requests
+into SQL and interpreting the returned records.
+
+Re-read the three-model working plan, current AIM status and Q2 process.
+The older plan compares Posted-FineTune, IL-FineTune and IL-Native; its middle
+model verbalizes IL rather than GL data. The current Q2 encoding comparison
+holds evidence constant and compares prose with text numbers, labeled financial
+tuples with text numbers, and native tuples with a separate typed numerical
+path. Neither comparison has a trained result.
+
+The current middle encoding is **financial tuples with numbers as text**.
+QILM names the proposed native quantity-informed direction, not an already
+chosen transformer/head implementation. The goal is a reusable learned
+representation that can propose relationships, associated quantities and useful
+continuations as inquiry changes. Exact retrieval remains a reference and
+baseline; it is not evidence that the model learned those relationships.
+Learned proposals may generalize from patterns but must not be reported as
+observed facts absent supporting evidence. The paper reading provides possible
+mechanisms and cautions, not a substitute for this objective.
+
+## 2026-11-29 03:33:39 AZT (UTC-07:00) - Historical XIF evidence
+
+**Author:** Copilot, current CKB-side session. The owner redirected the quantity
+discussion toward REA business events and accumulations: corpus-scale roll-ups
+cannot generally be recomputed during online interaction, so balances retain
+selected accumulations. The owner then asked about GenevaERS's historical XIF.
+
+Found archived Geneva 3.3 Executive Information/drill-down source in
+`genevaers/members` at revision `c71147d244ccf34808dd7a9006e56ec07a1a67a3`:
+
+- [STGMR49](https://github.com/genevaers/members/blob/c71147d244ccf34808dd7a9006e56ec07a1a67a3/history/V2%3D3Geveva/ASM.BK001024/STGMR49.ASM)
+  declares view metadata, key/data definitions with field formats and decimal
+  counts, summary rows and detail rows. Summary records include their level,
+  next-level relative byte address and next-level record count alongside keys,
+  descriptions and summary data. Detail records have keys/data and level 99.
+- [STGMR88C](https://github.com/genevaers/members/blob/c71147d244ccf34808dd7a9006e56ec07a1a67a3/history/V2%3D3Geveva/COPYASM.BK001024/STGMR88C.ASM)
+  declares per-break-level relative-address and detail-count work tables.
+- [STGML42](https://github.com/genevaers/members/blob/c71147d244ccf34808dd7a9006e56ec07a1a67a3/history/V2%3D3Geveva/CICSCOB.BK001024/STGML42.COB)
+  describes online retrieval by relative byte address, with no DB2 tables.
+  It browses/decompresses a bounded response and returns a continuation address.
+
+This source supports a linked, typed hierarchy of prepared summaries and
+detail, not merely disconnected balance totals. Its relevance is a possible
+representation of quantities together with the roll-up relationships that
+give them meaning, while avoiding a full-corpus scan for each drill-down.
+That is a conceptual lead for QILM training/evidence design, not a chosen model
+architecture. Source inspection does not prove accounting lineage to raw
+business events, arbitrary new aggregation support, current GenevaERS support,
+runtime behavior, or learned-model capability. No historical code was copied
+into the engine or executed.
+
+## 2026-11-29 03:49:20 AZT (UTC-07:00) - Quantity-informed exploration test authorized
+
+**Author:** Copilot. Owner agrees that quantities should help choose where to
+explore next, not merely supply numbers after retrieval, and authorized a
+small synthetic proof-of-mechanism test. Explicit owner approval covers local
+Python model training/scoring; Scala retains financial fixture preparation and
+verification. No financial data upload or measured-engine substitution.
+
+The owner's proposed event-access architecture does not duplicate original
+business events inside an XIF-like summary file. Authoritative events would
+reside in a database; a resident/started-task GenevaERS service could scan them
+when inquiry reaches below the retained-summary frontier. This could reduce
+fine-detail indexing requirements, not eliminate scan cost or all indexing.
+It is design-only, not verified current-runtime capability.
+
+The quantity path is now framed as learning quantitative structure across
+linked accumulations, coupled to meaningful relationship choices. The first
+test compares prose, text-number tuples and typed-quantity tuples using a
+shared frozen language encoder and learned branch scorers. It is deliberately
+smaller than a conversational QILM. The
+[pilot declaration](aim/Q2_PROCESS.md#2026-11-29-034920-azt-utc-0700---authorized-synthetic-exploration-pilot)
+records contracts, controls, isolation, ablations and thresholds before code.
+
+## 2026-11-29 03:58:41 AZT (UTC-07:00) - First quantity-informed selector result
+
+**Author:** Copilot, direct execution and independent score reconstruction.
+The [synthetic mechanism pilot](../../data/test_evidence/qilm_exploration_20261129/README.md)
+completed with Scala-owned event accumulation/control preparation and locally
+trained post-engine selectors. Mean held-out next-branch accuracy: prose
+83.33%, text tuples 77.60%, native linked quantities 99.22%. Disablement and
+misalignment reduced native accuracy to 22.66% and 14.84%; a trained
+misalignment capacity control scored 34.11%. Predeclared thresholds passed.
+
+This gives a concrete existence example of quantities informing where to
+explore next. It does not settle model architecture, novelty, language
+generation, general financial discovery or Paper 2's broader objectives. The
+language encoder is small and frozen; comparison with fully trained text LLMs
+has not occurred. Pattern family/wording/candidate branches are fixed, and
+all inspected test cases are now development evidence. Eight focused tests,
+224 Scala controls, 2,304 independently rescored predictions and exact
+ordinary-score replay support only the stated fixture/selector result.

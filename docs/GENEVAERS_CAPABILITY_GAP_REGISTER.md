@@ -161,6 +161,33 @@ execution costs. The hash-map implementation must be replaced or the workload ma
 **Required before:** a 14-year `5v` run can be called a CCP3 cost point. Until then `5v` over all 14 years is `blocked_by_engine_capability` (or must run with a declared, larger heap and be labelled as a different configuration).
 
 
+## GERS-004: Resident Database Event Scan for Summary-Led Exploration
+
+**Status:** `design-only requirement; current runtime support unverified`
+
+Owner proposal, 2026-11-29: keep authoritative business events in a database,
+not duplicated inside an XIF-like summary file. After exploration through
+retained linked accumulations, a resident/started-task GenevaERS service could
+scan the relevant event scope rather than relying exclusively on SQL or
+maintaining a fine-detail index for every inquiry path.
+
+Owning implementation repository/runtime is not yet established. Required
+contracts include inquiry scope and authorization, a consistent as-known event
+snapshot, event identity/effective dates, bounded streaming and response
+materialization, cancellation/error/retry behavior and lineage from returned
+detail/accumulations to events. CKB placement, database scan/partition boundaries
+and service admission remain undecided; no unbounded interactive scan is assumed.
+
+Validation must trace an actual resident producer/consumer against a declared
+database event snapshot, reconcile returned results exactly, and measure
+service/scan CPU, elapsed time, memory, I/O and any indexing/materialization
+separately from summary exploration. First verify whether current GenevaERS
+already supplies these capabilities before proposing an enhancement.
+
+This is a future production/research access requirement, not required for the
+current synthetic selector pilot or an accepted cost point. Historical XIF
+address-based retrieval and the Scala/Python pilot do not close this gap.
+
 ## Boundary Rule
 
 **2026-11-13 expanded reporting application (design/construction):** `ReportingPass`/`ReportingReduce` apply GERS-003 to all cross-vendor reporting cuts with a bounded extract buffer and separate bounded-fan-in Scala merge/reduction processes. Input streams (SJEs, actual posted balances, sorted IP/contract dimensions) meet at the vendor boundary. These are explicitly exploratory prototype measurements, not proof of a GenevaERS MR88 sort-exit implementation or a new cost-curve point. The generic ordered entity join in GERS-002 remains a target capability limitation: no whole-population dimension map is used here, and required dimension sorting is an explicit input preparation boundary. Tests must force multiple spills and merge levels and check equivalent final output before promoting fixture status. No target-runtime gap is closed by this implementation.

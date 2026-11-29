@@ -7,6 +7,42 @@ import org.apache.commons.csv.{CSVFormat, CSVParser}
 import scala.collection.JavaConverters._
 import scala.collection.mutable
 
+/** Limits each physical record in UTF-8 bytes, excluding its LF terminator. */
+object ReportingRecordBytes {
+  def check(size: Long, limit: Int, file: File): Unit =
+    require(size <= limit, s"Reporting record byte allowance exceeded: $file")
+
+  def bounded(input: InputStream, limit: Int, file: File): InputStream = {
+    require(limit > 0)
+    new FilterInputStream(input) {
+      private var size = 0L
+      private def accept(b: Int): Unit = if (b == 10) size = 0L else {
+        size += 1
+        check(size, limit, file)
+      }
+      override def read(): Int = {
+        val b = in.read()
+        if (b >= 0) accept(b)
+        b
+      }
+      override def read(bytes: Array[Byte], offset: Int, length: Int): Int = {
+        val n = in.read(bytes, offset, length)
+        var i = offset; var start = offset
+        while (i < offset + n) {
+          if (bytes(i) == 10) {
+            size += i - start
+            check(size, limit, file)
+            size = 0L; start = i + 1
+          }
+          i += 1
+        }
+        if (n > 0) { size += offset + n - start; check(size, limit, file) }
+        n
+      }
+    }
+  }
+}
+
 /** Reporting-only byte-range index. Canonical posting keys and files remain unchanged.
   * Index state is bounded by maxBlocks; rows in a block are never buffered.
   */
@@ -43,7 +79,7 @@ final class ReportingOrder(file: File, kind: String, header: Vector[String], ind
       val bytes = new ByteArrayOutputStream()
       var b = scanner.read()
       while (b != -1 && b != 10) {
-        require(bytes.size() < maxRecordBytes, s"Reporting record byte allowance exceeded: $file")
+        ReportingRecordBytes.check(bytes.size().toLong + 1, maxRecordBytes, file)
         bytes.write(b); position += 1; b = scanner.read()
       }
       if (b == 10) position += 1 else done = true

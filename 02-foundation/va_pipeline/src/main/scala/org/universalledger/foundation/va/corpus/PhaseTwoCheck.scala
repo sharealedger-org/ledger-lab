@@ -69,10 +69,37 @@ object PhaseTwoCheck {
     case "annual" => fiscalYear(sourcePeriod).toString
     case _ => throw new IllegalArgumentException(s"Unsupported period granularity: $granularity")
   }
-  def financial(input:File,output:File,out:File,chunk:Int,granularity:String="monthly"):Unit={
+  def verifyPairs(expected:Iterator[Vector[String]],actual:Iterator[Vector[String]],granularity:String):Long={
+    var pairs=0L;var previous=""
+    def decode(s:String,prefix:String):String={require(s.startsWith(prefix));new String(java.util.Base64.getUrlDecoder.decode(s.substring(prefix.length)),"UTF-8")}
+    while(expected.hasNext){
+      val r=expected.next();require(r.size==8,"Expected control record width")
+      require(r(1)!=previous,"Duplicate expected locator");previous=r(1)
+      var amount=BigDecimal(0);var sides=Set.empty[String]
+      (0 until 2).foreach{_=>
+        require(actual.hasNext,"Missing SJE leg")
+        val v=actual.next();require(v.size==11,"Actual control record width")
+        require(v(1)==r(1) && v(2)==r(4),"SJE source/identity mismatch")
+        val side=v(5);require(Set("D","O")(side) && !sides(side),"Expected canonical debit/offset sides");sides+=side
+        val money=BigDecimal(v(4));require(money==(if(side=="D")BigDecimal(r(6)) else -BigDecimal(r(6))));amount+=money
+        val fmt=if(r(3)=="PO")"MM/dd/yyyy" else "MM-dd-yy"
+        require(LocalDate.parse(v(3),DateTimeFormatter.ofPattern(fmt)).toString==r(5),"SJE date mismatch")
+        require(v(10)==expectedPeriod(r(7),granularity),"SJE posting period mismatch")
+        val rule=Map("EXP"->("VA_PUBLIC_EXPENSE","VA_EXPENSE_OBJECT"),"REV"->("VA_PUBLIC_REVENUE","VA_REVENUE_SOURCE"),"PO"->("VA_PO_BUILTIN","PO_QUANTITY_PRICE"))(r(3))
+        require(v(7)==rule._1 && v(8)==rule._2 && decode(v(9),"RULE1:")=="1","Rule/version mismatch")
+        if(r(3)!="REV")require(decode(v(6),"DOC1:")==r(2),"Source document mismatch")
+      }
+      require(amount==0 && sides==Set("D","O"));pairs+=1
+    }
+    require(!actual.hasNext,"Unexpected SJE output")
+    pairs
+  }
+  def financial(input:File,output:File,out:File,chunk:Int,granularity:String="monthly",sortDelivery:String="file"):Unit={
     require(Set("monthly","annual")(granularity),s"Unsupported period granularity: $granularity")
+    require(Set("file","stream")(sortDelivery),s"Unsupported financial sort delivery: $sortDelivery")
     val c=PhaseTwoCorpus.config(new File(input,"config.csv"));require(!out.exists() && out.mkdirs())
     val metrics=writer(out,"sort_metrics.csv",CorpusExternalSort.header)
+    try {
     val expectedRaw=new File(out,"expected.csv");val ep=new PrintWriter(expectedRaw,"UTF-8")
     var expected=0L
     try ConnectedViewsCheck.scan(new File(input,"source_lineage.csv")){r=>
@@ -88,30 +115,26 @@ object PhaseTwoCheck {
       }}finally in.close()
     } }finally close(ap)
     val es=new File(out,"expected_sorted.csv");val as=new File(out,"actual_sorted.csv")
-    CorpusExternalSort(expectedRaw,es,chunk,metrics);CorpusExternalSort(actualRaw,as,chunk,metrics);close(metrics)
-    val e=new Input(es,"expected",false);val a=new Input(as,"actual",false)
-    var pairs=0L;var previous=""
-    def decode(s:String,prefix:String):String={require(s.startsWith(prefix));new String(java.util.Base64.getUrlDecoder.decode(s.substring(prefix.length)),"UTF-8")}
-    try {var next=e.next();while(next.nonEmpty){
-      val r=next.get;require(r(1)!=previous,"Duplicate expected locator");previous=r(1)
-      var amount=BigDecimal(0);var sides=Set.empty[String]
-      (0 until 2).foreach{_=>val v=a.next().getOrElse(throw new IllegalArgumentException("Missing SJE leg"))
-        require(v(1)==r(1) && v(2)==r(4),"SJE source/identity mismatch")
-        val side=v(5);require(Set("D","O")(side) && !sides(side),"Expected canonical debit/offset sides");sides+=side
-        val money=BigDecimal(v(4));require(money==(if(side=="D")BigDecimal(r(6)) else -BigDecimal(r(6))));amount+=money
-        val fmt=if(r(3)=="PO")"MM/dd/yyyy" else "MM-dd-yy"
-        require(LocalDate.parse(v(3),DateTimeFormatter.ofPattern(fmt)).toString==r(5),"SJE date mismatch")
-        require(v(10)==expectedPeriod(r(7),granularity),"SJE posting period mismatch")
-        val rule=Map("EXP"->("VA_PUBLIC_EXPENSE","VA_EXPENSE_OBJECT"),"REV"->("VA_PUBLIC_REVENUE","VA_REVENUE_SOURCE"),"PO"->("VA_PO_BUILTIN","PO_QUANTITY_PRICE"))(r(3))
-        require(v(7)==rule._1 && v(8)==rule._2 && decode(v(9),"RULE1:")=="1","Rule/version mismatch")
-        if(r(3)!="REV")require(decode(v(6),"DOC1:")==r(2),"Source document mismatch")
-      }
-      require(amount==0 && sides==Set("D","O"));pairs+=1;next=e.next()
-    };require(a.next().isEmpty,"Unexpected SJE output")}finally {e.close();a.close()}
+    val pairs=if(sortDelivery=="stream"){
+      val e=CorpusExternalSort.openStream(expectedRaw,es,chunk,metrics)
+      try {
+        val a=CorpusExternalSort.openStream(actualRaw,as,chunk,metrics)
+        try {
+          val checked=verifyPairs(e,a,granularity)
+          e.finish();a.finish();checked
+        }finally a.close()
+      }finally e.close()
+    }else{
+      CorpusExternalSort(expectedRaw,es,chunk,metrics);CorpusExternalSort(actualRaw,as,chunk,metrics)
+      val e=new Input(es,"expected",false);val a=new Input(as,"actual",false)
+      def rows(in:Input):Iterator[Vector[String]]=Iterator.continually(in.next()).takeWhile(_.nonEmpty).map(_.get)
+      try verifyPairs(rows(e),rows(a),granularity)finally {e.close();a.close()}
+    }
     require(pairs==expected && actual==2*expected && expected==cardinality(input,"financial_sources"))
     val p=writer(out,"financial_checks.csv",Seq("check","expected","actual","status"))
     try {row(p,"source_pairs_balanced_lineage_date_rule",expected,pairs,"PASS");row(p,"sje_rows",expected*2,actual,"PASS")}finally close(p)
     Files.write(new File(out,"FINANCIAL_CHECK_COMPLETE").toPath,"PASS\n".getBytes("UTF-8"))
+    }finally close(metrics)
   }
-  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);if(p.getOrElse("mode","sources")=="financial")financial(new File(p("input")),new File(p("output")),new File(p("out")),p.getOrElse("chunk","100000").toInt,p.getOrElse("periodGranularity","monthly"))else sources(new File(p("input")),new File(p("out")),p("cutoff"))}
+  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);if(p.getOrElse("mode","sources")=="financial")financial(new File(p("input")),new File(p("output")),new File(p("out")),p.getOrElse("chunk","100000").toInt,p.getOrElse("periodGranularity","monthly"),p.getOrElse("sortDelivery","file"))else sources(new File(p("input")),new File(p("out")),p("cutoff"))}
 }

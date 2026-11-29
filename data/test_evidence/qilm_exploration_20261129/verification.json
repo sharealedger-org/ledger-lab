@@ -1,0 +1,12 @@
+{
+    "status":  "PASS",
+    "independently_recomputed_predictions":  2304,
+    "evaluations":  18,
+    "questions_per_evaluation":  128,
+    "all_output_hashes_pass":  true,
+    "all_fixture_hashes_pass":  true,
+    "source_hash_pass":  true,
+    "exact_replay_test_scores":  1536,
+    "scala_fixture_sha256":  "be2c056a27d2d072a56aae188f3ea9ff2a6dd92d5148db8a0ab3cc9000a7f371",
+    "bash_launcher_sha256":  "d9a79fa09c4c286091a3fffe0458658c56665e111efb43bf75bd5ff2fe998fab"
+}

@@ -1,0 +1,25 @@
+NOTE: Picked up JDK_JAVA_OPTIONS: -Dline.separator="
+"
+Picked up JAVA_TOOL_OPTIONS: -XX:ActiveProcessorCount=1
+PASS movement_history.csv rows=20 groups=3 exact_record_multiset=true
+PASS balance_history.csv rows=20 groups=3 exact_record_multiset=true
+PASS reconciliation.csv rows=20 groups=3 exact_record_multiset=true
+PASS relationships.csv rows=10 groups=3 exact_record_multiset=true
+PASS vendor_activity.csv rows=16 groups=3 exact_record_multiset=true
+PASS aim_movements.csv rows=6 groups=3 exact_record_multiset=true
+PASS aim_balances.csv rows=6 groups=3 exact_record_multiset=true
+PASS aim_combined.csv rows=6 groups=3 exact_record_multiset=true
+PASS cross_vendor_totals.csv rows=20 groups=1 exact_record_multiset=true
+PASS vendor_temporal_cuts.csv rows=128 groups=3 exact_record_multiset=true
+PASS vendor_temporal_summary.csv rows=100 groups=1 exact_record_multiset=true
+PASS vendor_attribute_totals.csv rows=416 groups=3 exact_record_multiset=true
+PASS vendor_attribute_summary.csv rows=208 groups=1 exact_record_multiset=true
+PASS synthetic_conservation.csv rows=96 groups=3 exact_record_multiset=true
+PASS synthetic_vendor_coverage.csv rows=3 groups=3 exact_record_multiset=true
+PASS synthetic_validation.csv rows=20 groups=1 exact_record_multiset=true
+PASS analysis_packets.csv rows=0 groups=0 exact_record_multiset=true
+PASS coverage.csv rows=36 groups=3 exact_record_multiset=true
+PASS dimension_attributes.csv rows=48 groups=2 exact_record_multiset=true
+PASS reference_attributes.csv rows=25 groups=1 exact_record_multiset=true
+PASS synthetic_view_config.csv rows=8 groups=1 exact_record_multiset=true
+PASS selected_outputs=21 exactly equivalent

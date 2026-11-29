@@ -1,0 +1,3 @@
+partition,rows,input_bytes,output_bytes,spills,merge_levels,fan_in,chunk_rows,cumulative_sort_bytes,elapsed_seconds,peak_buffer_bytes,buffer_byte_cap,delivery_mode,final_materialized_bytes,stream_rows,stream_bytes,max_open_runs
+expected_sorted.csv,224,69578,69578,112,2,16,2,139156,1.0374386,698,33554432,stream,0,224,69578,7
+actual_sorted.csv,448,156788,156788,224,2,16,2,313576,0.687209301,814,33554432,stream,0,448,156788,14

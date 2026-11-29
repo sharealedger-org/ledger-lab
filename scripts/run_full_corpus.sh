@@ -37,6 +37,12 @@
 #                                    [--noDashboard] (macOS opens a dashboard by default)
 #    Defaults: root=$HOME/workspace/va_fresh_root  logs=$HOME/workspace/va_fresh_logs
 #              years=03..16  lanes=4  chainWidth=2  periodGranularity=monthly
+#    Prep, chain and 5v share machine-sized admission. VA_ADMISSION_JOB_MIB
+#    (default 2048), VA_ADMISSION_RESERVE_MIB (4096) and
+#    VA_ADMISSION_RESERVE_CPUS (1) and VA_ADMISSION_JOB_CPUS (1) size the budget.
+#    Memory is a planning allowance, not an RSS limit. The JVM CPU setting is
+#    injected via JAVA_TOOL_OPTIONS; conflicting explicit settings are rejected.
+#    An inherited VA_ADMISSION_DIR and VA_ADMISSION_SLOTS join an existing budget.
 #    The output root ($ROOT/output_full) must hold no FY* entries; move or delete the old output first.
 #
 #  Nothing here selects or computes financial data. Do not edit Scala while this runs (sbt would
@@ -46,6 +52,11 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
+
+any_failure() {
+  compgen -G "$MARKERS/*.fail" >/dev/null ||
+    { [[ -n "${VA_ADMISSION_FAILURE_DIR:-}" ]] && compgen -G "$VA_ADMISSION_FAILURE_DIR/*.fail" >/dev/null; }
+}
 
 # ── worker entry points (re-invocations of this script by xargs) ──
 if [[ "${1:-}" == "--worker" ]]; then
@@ -57,11 +68,11 @@ if [[ "${1:-}" == "--worker" ]]; then
     prep)
       # Only sbt launches need staggering for the shared project boot socket.
       if [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]]; then sleep $(( (10#$y % LANES) * 20 )); fi
-      if compgen -G "$MARKERS/*.fail" >/dev/null; then say "prep FY20$y: a lane failed; not started"; exit 255; fi
+      if any_failure; then say "prep FY20$y: a lane failed; not started"; exit 255; fi
       say "=== FY20$y prep start (ttl,2p,2m) ==="
       master_args=()
       [[ -z "$VENDOR_MASTER" ]] || master_args=(--vendorMaster "$VENDOR_MASTER")
-      bash scripts/run_pipeline.sh \
+      bash "$SCRIPT_DIR/with_job_slot.sh" "prep_fy$y" bash scripts/run_pipeline.sh \
         --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/FY$y" \
         --years "$y" --steps ttl,2p,2m --curve CCP2 \
         --config "fullcorpus-prep-${TTL_TYPE}-fy$y" --periodGranularity "$GRANULARITY" \
@@ -74,13 +85,13 @@ if [[ "${1:-}" == "--worker" ]]; then
       ;;
     chain)
       while [[ ! -f "$MARKERS/prep_$y.ok" ]]; do
-        if compgen -G "$MARKERS/*.fail" >/dev/null; then say "chain FY20$y: a lane failed; not started"; exit 255; fi
+        if any_failure; then say "chain FY20$y: a lane failed; not started"; exit 255; fi
         sleep 10
       done
-      if compgen -G "$MARKERS/*.fail" >/dev/null; then say "chain FY20$y: a lane failed; not started"; exit 255; fi
+      if any_failure; then say "chain FY20$y: a lane failed; not started"; exit 255; fi
       stamp "chain_start_fy$y"
       say "=== FY20$y chain start (3,20,21) ==="
-      bash scripts/run_pipeline.sh \
+      bash "$SCRIPT_DIR/with_job_slot.sh" "chain_fy$y" bash scripts/run_pipeline.sh \
         --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/FY$y" --seedFromCommitted \
         --years "$y" --steps 3,20,21 --curve CCP1 \
         --config "fullcorpus-run2-chain-fy$y" --periodGranularity "$GRANULARITY" \
@@ -124,20 +135,45 @@ done
 
 OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
+for limit in "$LANES" "$CHAIN_WIDTH"; do
+  if [[ ! "$limit" =~ ^[1-9][0-9]{0,3}$ ]]; then
+    echo "--lanes and --chainWidth must be integers in 1..9999" >&2; exit 1
+  fi
+done
 if [[ -n "$VENDOR_MASTER" && ! -f "$VENDOR_MASTER" ]]; then
   echo "Vendor master not found: $VENDOR_MASTER" >&2; exit 1
 fi
+
 STAMP="$(date '+%Y%m%d_%H%M%S')"
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER
 say() { echo "[$(date '+%F %T')] $*"; }
 
-mkdir -p "$LOGS" "$MARKERS" "$OUT_ROOT"
+mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
+LOGS="$(cd "$LOGS" && pwd -P)" || exit 1
+MARKERS="$LOGS/markers_$STAMP"
+WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
   echo "ERROR: $OUT_ROOT already holds FY* entries; move or delete them before a from-scratch run." >&2
   exit 1
 fi
+source "$SCRIPT_DIR/job_admission.sh"
+initialize_job_admission "$LOGS/admission_$STAMP" || exit 1
+if ! mkdir "$MARKERS"; then echo "marker directory already exists: $MARKERS" >&2; exit 1; fi
+if [[ -n "${VA_ADMISSION_FAILURE_DIR+x}" ]]; then
+  if [[ -z "$VA_ADMISSION_FAILURE_DIR" || ! -d "$VA_ADMISSION_FAILURE_DIR" ]]; then
+    echo "invalid inherited admission failure directory" >&2; exit 1
+  fi
+  VA_ADMISSION_FAILURE_DIR="$(cd "$VA_ADMISSION_FAILURE_DIR" && pwd -P)" || exit 1
+else
+  VA_ADMISSION_FAILURE_DIR="$MARKERS"
+fi
+export VA_ADMISSION_DIR VA_ADMISSION_SLOTS VA_ADMISSION_FAILURE_DIR
+# Stop scheduling on a signal, but let already admitted pipelines finish before
+# the coordinator exits. Leases remain held for the lifetime of those commands.
+INTERRUPTED=0
+trap 'INTERRUPTED=1; : > "$MARKERS/interrupted.fail"; : > "$VA_ADMISSION_FAILURE_DIR/corpus_interrupted_$$.fail"' INT TERM HUP
 
 # The dashboard and the evidence archive read run2_*.log by fixed name. A log left from an earlier run
 # would be shown as this run's result, so move any stale ones aside (not deleted) before starting.
@@ -160,7 +196,8 @@ if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINA
   echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery}"
   echo "# chain_width=$CHAIN_WIDTH views_early=Y caffeinate=$CAFFEINATE"
   echo "# git=$(cd "$REPO" && git rev-parse --short HEAD 2>/dev/null) dirty_files=$(cd "$REPO" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
-  echo "# host=$(uname -n) cpus=$(sysctl -n hw.ncpu 2>/dev/null || nproc)"
+  echo "# host=$(uname -n) cpus=$VA_ADMISSION_CPU_COUNT total_kib=$VA_ADMISSION_TOTAL_KIB available_kib=$VA_ADMISSION_AVAILABLE_KIB available_source=$VA_ADMISSION_AVAILABLE_SOURCE usable_kib=$VA_ADMISSION_USABLE_KIB reserve_cpus=$VA_ADMISSION_RESERVE_CPUS job_cpus=$VA_ADMISSION_JOB_CPUS reserve_mib=$VA_ADMISSION_RESERVE_MIB job_allowance_mib=$VA_ADMISSION_JOB_MIB detected_slots=$VA_ADMISSION_DETECTED_SLOTS shared_slots=$VA_ADMISSION_SLOTS admission_dir=$VA_ADMISSION_DIR"
+  echo "# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit"
 } >> "$WALL"
 
 IFS=',' read -ra YEAR_LIST <<< "$YEARS"
@@ -176,16 +213,16 @@ views_pass() {
   local y
   for y in "${YEAR_LIST[@]}"; do
     while [[ ! -f "$MARKERS/prep_$y.ok" ]]; do
-      if compgen -G "$MARKERS/*.fail" >/dev/null; then say "views: a lane failed; 5v not started"; return 255; fi
+      if any_failure; then say "views: a lane failed; 5v not started"; return 255; fi
       sleep 10
     done
   done
-  if compgen -G "$MARKERS/*.fail" >/dev/null; then say "views: a lane failed; 5v not started"; return 255; fi
+  if any_failure; then say "views: a lane failed; 5v not started"; return 255; fi
   local view_paths="" last_year="${YEAR_LIST[${#YEAR_LIST[@]}-1]}" rc
   for y in "${YEAR_LIST[@]}"; do view_paths+="${view_paths:+,}$OUT_ROOT/FY$y"; done
   stamp views_start
   say "=== VIEWS (5v) over ${#YEAR_LIST[@]} years (all prep committed; posting may still be running) ==="
-  ( cd "$REPO" && bash scripts/run_pipeline.sh \
+  ( cd "$REPO" && bash "$SCRIPT_DIR/with_job_slot.sh" views bash scripts/run_pipeline.sh \
       --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/VIEWS" --viewInPaths "$view_paths" \
       --years "$last_year" --steps 5v --curve CCP3 \
       --config "fullcorpus-run2-views" --periodGranularity "$GRANULARITY" \
@@ -211,17 +248,28 @@ CHAIN_PID=$!
 views_pass &
 VIEWS_PID=$!
 
-printf '%s\n' "${YEAR_LIST[@]}" | xargs -n1 -P"$LANES" -I{} bash "$SCRIPT_DIR/run_full_corpus.sh" --worker prep {}
+printf '%s\n' "${YEAR_LIST[@]}" | xargs -n1 -P"$LANES" -I{} bash "$SCRIPT_DIR/run_full_corpus.sh" --worker prep {} &
+PREP_PID=$!
+wait_pool() {
+  local pid="$1" rc
+  while true; do
+    rc=0
+    wait "$pid" || rc=$?
+    if (( rc > 128 )) && kill -0 "$pid" 2>/dev/null; then continue; fi
+    return "$rc"
+  done
+}
+wait_pool "$PREP_PID"
 PREP_RC=$?
 stamp prep_all_done
 say "prep lanes finished rc=$PREP_RC"
 
-wait "$CHAIN_PID"
+wait_pool "$CHAIN_PID"
 CHAIN_RC=$?
 stamp chain_all_done
 say "chain finished rc=$CHAIN_RC"
 
-wait "$VIEWS_PID"
+wait_pool "$VIEWS_PID"
 VIEWS_RC=$?
 stamp views_all_done
 say "views finished rc=$VIEWS_RC"
@@ -235,7 +283,7 @@ archive_evidence() {
     --tag "$STAMP" || say "WARNING: Evidence archiving encountered an error"
 }
 
-if [[ $PREP_RC -ne 0 || $CHAIN_RC -ne 0 || $VIEWS_RC -ne 0 ]]; then
+if [[ $PREP_RC -ne 0 || $CHAIN_RC -ne 0 || $VIEWS_RC -ne 0 || $INTERRUPTED -ne 0 ]]; then
   stamp corpus_end_FAILED
   say "STOPPED: prep rc=$PREP_RC chain rc=$CHAIN_RC views rc=$VIEWS_RC"
   archive_evidence

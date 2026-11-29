@@ -1,5 +1,125 @@
 # Verification Audit Register
 
+## 2026-11-29 Flow continuation: declared before implementation
+
+Owner authorized autonomous continuation of the previously discussed flow
+readiness work. Existing measured outputs remain immutable; no full-corpus or
+lifecycle-cost acceptance is authorized merely by this development work.
+
+Direct trace: `PhaseTwoCheck.financial` writes expected/actual locator records,
+`CorpusExternalSort` materializes each final sorted file and rereads it for
+conservation, then the financial checker rereads both sorted files. It is not
+a final-sort exit. `run_full_corpus.sh` uses independent prep/posting pools and
+an overlapping view process. Mainline `run_reporting.sh` is serial; accepted
+archived reporting has a fixed three-worker boundary.
+
+Falsifiable requirements for this slice:
+
+- Final control merges feed the actual independent financial comparator without
+  final sorted-file materialization. Keep bounded 32 MiB sort chunks, fan-in 16,
+  required intermediate spills, encoded-locator order, exact row/UTF-8 byte
+  conservation, two balanced legs, global duplicate/missing/extra detection,
+  identity, dates, source periods, rules/version and source-document lineage.
+- A shared admission budget bounds overlapping prep/posting/view/control/report
+  work; configuration and resource assumptions are explicit, leases/failures
+  observable, no competing independent budgets or stale success.
+- Configurable reporting partitions retain complete literal entity keys and
+  exact output equivalence; missing/overlapping/duplicate workers fail closed.
+- Independent financial checks and reporting may overlap only on committed
+  immutable inputs. A joint acceptance marker requires both successes and their
+  declared output markers; one child's success must never mask the other's failure.
+
+Financial control output remains analytical verification, not new canonical
+state or SJE generation. Sort preparation and final merge are explicit physical
+boundaries; sharing a JVM is not evidence of production CKB placement. The
+named fixture must compare materialized versus streaming controls, force
+multiple merge levels, inject provenance/conservation failures and preserve the
+unchanged baseline. Full-corpus scale, instrumentation overhead, annual replay,
+wall/IL definitions and target GenevaERS capabilities remain separate gates.
+
+Explicit synthetic taxpayer receipts are a separate opt-in input/adapter design:
+fictional identities must not be attached to historical agency-summary receipts.
+The existing fixture/distribution must stay unchanged by default.
+
+### Completed bounded verification outcome
+
+**Assessment: `verified` for the named bounded functional contracts only;
+scale, lifecycle comparability and target-engine placement remain unverified.**
+Shared admission's
+Windows Git Bash tests pass, including inherited budget/CPU settings, competing
+stage leases, failures, queued cancellation, signals and dead-owner rejection.
+Final five-suite Scala regression passes 49 tests. The unchanged FY03 smoke
+passes with 1,520 SJE rows, 442 ledger rows and zero ledger amount sum.
+
+Real Scala generation/posting of `phase2_generation_v1/fixture.csv` yields
+224 sources/448 SJEs across FY31/FY32. Monthly and annual financial checks pass;
+their materialized and streamed `financial_checks.csv` and completion markers
+are byte-identical. Two-record chunks force two merge levels. Expected/actual
+final streams have 7/14 readers, zero final materialized bytes and exact
+rows/UTF-8 bytes; successful intermediate directories are removed.
+Full evidence and frozen runtime/source/driver identities are retained at
+`G:\ledger-lab-runtime-data\flow-readiness-20261129`.
+The [compact evidence](../data/test_evidence/flow_readiness_20261129/) preserves
+control receipts, per-stage/per-JVM metrics, exact equivalence and runtime hashes.
+
+`test_phase2_validation.sh` passes 11 focused cases: success under one shared
+slot; financial/reporting/connected failure; missing financial/report markers;
+input/runtime mutation; missing process receipt; mismatched configured years;
+and an empty trailing runtime classpath entry. These are orchestration falsifiers
+with mocked processes, complemented by the real joint runs below.
+
+Reporting's origin-preserving 1/2/4-worker fixtures pass, including complete
+record comparisons and negative sidecar/partition cases. A discovered mismatch
+between the new worker reader's fixed character limit and an explicit tighter
+`--maxRecordBytes` was fixed using the shared UTF-8 byte-bound reader across
+serial/worker sort, manifest, ranges, scans and origin/combine validation.
+Sixteen reporting tests pass, including multibyte boundaries and a larger-than-
+1-MiB permitted record. The real serial/two-worker runner rejects 800-byte inputs
+and accepts the same fixture at 1300 bytes with 14 exact complete-record views.
+
+On the frozen final runtime, all six joint configurations pass: monthly/annual,
+each with the serial baseline and 2/4 reporting workers. All three stage statuses
+are zero, financial/reporting intervals overlap, connected controls pass and
+input/runtime/driver hashes verify before `VALIDATION_COMPLETE`. Serial reports
+have two JVM receipts; 2/4-worker reports have 8/12, with populated Windows CPU
+and peak-working-set values. All leases are released. The existing bounded Scala
+`ReportingOutputEquivalence` auditor verifies all 21 declared report views for
+each worker configuration against its same-granularity serial baseline; input
+manifests are byte-identical too. Financial control receipts match the original
+materialized checks. The unchanged FY03 smoke passes again on that exact runtime.
+
+No full-corpus run, instrumentation-overhead calibration, annual answer replay,
+replicated lifecycle comparison or GenevaERS capability verification is implied.
+The owner paused execution before Q2/Phase 2 definition; no formal Q2 scope was
+accepted by the subsequent discussion.
+The taxpayer-receipt contract is design-only; historical agency receipts and
+default generated financial inputs remain unchanged.
+
+## 2026-11-29 QILM synthetic exploration selector
+
+**Assessment:** `verified` for the bounded fixture/learned-selector run only.
+The [predeclared protocol](../tracks/D-experiment/aim/Q2_PROCESS.md#2026-11-29-034920-azt-utc-0700---authorized-synthetic-exploration-pilot)
+and [evidence](../data/test_evidence/qilm_exploration_20261129/README.md) distinguish
+it from a financial engine, conversational QILM and cost-curve measurement.
+Scala test fixture -> paired summary/reference CSVs -> local frozen language
+encoder plus trained branch scorers -> scored held-out choices. Python performs
+no event accounting or financial aggregation. Explicit owner approval covered
+new Python post-engine ML code and public weight/dependency downloads.
+
+Falsifiable claim: independently represented linked quantities improve the
+next-branch choice on this synthetic family and disabling/misaligning them
+removes that advantage. Mean native accuracy 99.22% versus best text 83.33%;
+disablement 22.66%, evaluation misalignment 14.84%, trained misalignment control
+34.11%. All four predeclared exploratory thresholds passed.
+
+Four Scala and four Python tests pass; 224 Scala population controls reconcile;
+all 2,304 stored predictions, simulation scores and recorded hashes independently
+checked. Fixed-revision rerun reproduced all 1,536 ordinary test score vectors.
+No post-outcome training/threshold tuning. Frozen text features, identical
+synthetic pattern family/wording and fixed candidates limit this conclusion.
+No full text-LLM fine-tuning, real-world usefulness, current GenevaERS
+resident/database scan capability, scale or novelty assessment is upgraded.
+
 ## 2026-11-29 Windows process measurement gap
 
 Owner requires complete Windows process measurements. Falsifier: existing

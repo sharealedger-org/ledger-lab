@@ -21,7 +21,7 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
   test("deterministic package content across external merge levels and source chunk sizes") {temp { d=>
     val a=new File(d,"a");val b=new File(d,"b");generate(a,2);generate(b,100)
     def files(dir:File):Vector[File]=dir.listFiles().toVector.flatMap(f=>if(f.isDirectory)files(f) else Vector(f))
-    files(a).filterNot(f=>f.getPath.contains("/generation/")||f.getName=="manifest.csv").foreach { f=>
+    files(a).filterNot(f=>f.getPath.replace('\\','/').contains("/generation/")||f.getName=="manifest.csv").foreach { f=>
       val relative=a.toPath.relativize(f.toPath)
       assert(ComponentPilot.sha(f)==ComponentPilot.sha(b.toPath.resolve(relative).toFile),relative.toString)
     }
@@ -87,4 +87,66 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
     val m=ReportingSupport.writer(d,"metrics.csv",CorpusExternalSort.header)
     try intercept[IllegalArgumentException](CorpusExternalSort(in,new File(d,"sorted.csv"),2,m))finally IdentityAudit.close(m)
   }}
+  test("streamed final merges match materialized rows through multiple levels without final files") {temp {d=>
+    val in=new File(d,"input.csv")
+    val records=(0 until 128).reverse.map(i=>ReportingSupport.csv(Vector(f"$i%04d","quoted, value",s"unicode-\u03b1-$i")))
+    Files.write(in.toPath,(records.mkString("\n")+"\n").getBytes("UTF-8"))
+    val m=ReportingSupport.writer(d,"metrics.csv",CorpusExternalSort.header)
+    val file=new File(d,"file.csv");val label=new File(d,"stream.csv")
+    val stream=CorpusExternalSort.openStream(in,label,1,m)
+    try {
+      CorpusExternalSort(in,file,1,m)
+      val expected=Vector.newBuilder[Vector[String]]
+      PhaseTwoCheck.raw(file)(expected+=_)
+      assert(stream.toVector==expected.result())
+      stream.finish()
+      assert(!label.exists() && !new File(label.getPath+".sort").exists())
+    }finally {stream.close();IdentityAudit.close(m)}
+    val receipts=Vector.newBuilder[Map[String,String]]
+    ConnectedViewsCheck.scan(new File(d,"metrics.csv"))(receipts+=_)
+    val rows=receipts.result()
+    val streamed=rows.find(_("delivery_mode")=="stream").get
+    val materialized=rows.find(_("delivery_mode")=="file").get
+    assert(streamed("stream_rows")=="128" && streamed("stream_bytes").toLong==in.length())
+    assert(streamed("final_materialized_bytes")=="0")
+    assert(streamed("max_open_runs").toInt<=16 && streamed("merge_levels").toInt>=2)
+    assert(streamed("cumulative_sort_bytes").toLong<materialized("cumulative_sort_bytes").toLong)
+  }}
+  test("incomplete or byte-corrupt final streams fail and retain diagnostic sort runs") {temp {d=>
+    Vector("00,payload\n01,payload\n","00,payload").zipWithIndex.foreach {case(text,i)=>
+      val in=new File(d,s"input-$i.csv");Files.write(in.toPath,text.getBytes("UTF-8"))
+      val label=new File(d,s"stream-$i.csv")
+      val m=ReportingSupport.writer(d,s"metrics-$i.csv",CorpusExternalSort.header)
+      val stream=CorpusExternalSort.openStream(in,label,1,m)
+      try {
+        stream.next()
+        intercept[IllegalArgumentException](stream.finish())
+        assert(!label.exists())
+      }finally {stream.close();IdentityAudit.close(m)}
+      assert(new File(label.getPath+".sort").isDirectory)
+      ConnectedViewsCheck.scan(new File(d,s"metrics-$i.csv"))(r=>assert(r("delivery_mode")=="stream_incomplete"))
+    }
+  }}
+  test("financial pair consumer preserves provenance, duplicate and missing-extra detection") {
+    def encoded(prefix:String,value:String):String=prefix+java.util.Base64.getUrlEncoder.withoutPadding()
+      .encodeToString(value.getBytes("UTF-8"))
+    val expected=Vector("00","source-1","event-1","EXP","vendor-1","2030-07-01","-1.25","0031/07")
+    def leg(side:String):Vector[String]=Vector("00","source-1","vendor-1","07-01-30",
+      if(side=="D")"-1.25" else "1.25",side,encoded("DOC1:","event-1"),
+      "VA_PUBLIC_EXPENSE","VA_EXPENSE_OBJECT",encoded("RULE1:","1"),"0031/07")
+    val actual=Vector(leg("D"),leg("O"))
+    assert(PhaseTwoCheck.verifyPairs(Iterator(expected),actual.iterator,"monthly")==1)
+    assert(PhaseTwoCheck.verifyPairs(Iterator(expected),actual.map(_.updated(10,"2031")).iterator,"annual")==1)
+    Vector(
+      actual.take(1),
+      actual :+ leg("D"),
+      Vector(leg("D"),leg("D")),
+      actual.updated(1,leg("O").updated(1,"different-source")),
+      actual.updated(1,leg("O").updated(7,"wrong-rule")),
+      actual.updated(1,leg("O").updated(6,encoded("DOC1:","wrong-event"))),
+      actual.updated(1,leg("O").updated(3,"07-02-30")),
+      actual.updated(1,leg("O").updated(10,"0031/08"))
+    ).foreach(bad=>intercept[IllegalArgumentException](PhaseTwoCheck.verifyPairs(Iterator(expected),bad.iterator,"monthly")))
+    intercept[IllegalArgumentException](PhaseTwoCheck.verifyPairs(Vector(expected,expected).iterator,(actual++actual).iterator,"monthly"))
+  }
 }

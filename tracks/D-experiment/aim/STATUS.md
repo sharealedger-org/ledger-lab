@@ -13,6 +13,16 @@ Earlier "Phase 1b" wording is historical; current synthetic work is Phase 2.
 
 ## Evidence and limits
 
+**2026-11-29 03:58:41 AZT (UTC-07:00) - QILM synthetic selector pilot.**
+Copilot completed the owner-approved test with Scala-controlled summaries and
+local Python model training only. Three-seed mean next-branch accuracy:
+prose 83.33%, text tuples 77.60%, native quantities 99.22%. Ablations and a
+trained misalignment control support quantity-path use on this fixture.
+[Evidence](../../../data/test_evidence/qilm_exploration_20261129/README.md)
+includes exact replay and independently reconstructed scores. This is not a
+conversational QILM or the historical full three-model experiment. Pattern
+family, wording and candidates are fixed; all test cases are now exposed.
+
 2026-11-17: Owner-designated
 [CKB architecture-transfer case](../../../docs/REPORTING_CKB_TRANSFER_STUDY.md)
 records an AI-assisted reporting implementation failing to transfer available
@@ -39,6 +49,7 @@ development examples, with separate held-out evaluation required. No AIM run.
 | AIM5 | Precision 1.0 for its stated agency-name test; data-quality evidence |
 | Three-model experiment | Plan/preparation/Gold checks completed; no trained-model comparison or language-prior effect established |
 | Field-label pilot | 512/128/256 examples prepared; 43 preparation tests passed. Training not run after download/training permission was declined |
+| QILM exploration selector | Small frozen-language-encoder comparison completed; native 99.22%, prose 83.33%, text tuples 77.60%. Synthetic mechanism evidence only; not full LLM training or broad financial discovery |
 | New synthetic inputs | Bounded component reporting completed at `213b20f`; no AI result or corpus-capacity evidence follows |
 
 Sources: [ARM reproduction](../../../data/test_evidence/aim_run_arm64_20261113/),
