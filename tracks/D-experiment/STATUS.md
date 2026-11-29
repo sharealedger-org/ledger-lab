@@ -1,5 +1,17 @@
 # Track D: Primary research experiment
 
+**Q2 development, 2026-11-29:** The owner identifies the latest discussion as
+Paper 1's Phase 2 progression: separately configured CKB wall/IL points form a
+cost curve at each requirements stage; the uninfluenced control contributes
+an observed solution trajectory, not prescribed architectural alternatives.
+Shared-output CKB belongs in the engine/configuration comparison. The
+[reasoning and pre-execution checklist](Q2_DEVELOPMENT_2026-11-29.md) preserve
+the design corrections, hypotheses and remaining measurement gates.
+Windows implementation/evidence baseline: `b254650`. No lifecycle cost curve
+or minimum is accepted. Next discussion: Paper 2 progression, starting from
+the existing [Q2 exploration](aim/Q2_PROCESS.md), without silently changing its
+scope or exposing CKB-side reasoning to the control.
+
 **Windows measurement correction, 2026-11-29:** Owner requires complete
 process metrics. The annual attempt is functional evidence, not the
 measured comparison: the Windows runner leaves CPU and peak RSS blank when

@@ -15,6 +15,23 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **Q2/Paper 1 progression (owner, 2026-11-29):** Freeze lifecycle requirements
+  stages and explicit separate left-wall, IL and right-wall CKB configurations;
+  measure equivalent answers including annual replay. Define engine/configuration
+  series separately, with the control observed rather than directed. Preserve
+  source retention, dependency work, shared-pass costs and rejection criteria.
+  [Reasoning and readiness gates](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+- [ ] **Pre-Phase 2 execution configuration:** Implement shared machine-sized
+  admission and arbitrary reporting partition counts; stream final control-sort
+  merges into financial checks and run checks concurrently with reporting behind
+  a joint acceptance gate. Preserve lineage, complete-key partitioning, bounded
+  state, conservation, spill/error handling and separate resource receipts.
+- [ ] **Pre-Phase 2 inputs and measurement:** Design explicitly synthetic
+  taxpayer-level receipts with retained agency/unresolved cases; complete
+  orchestration/instrumentation measurement and architecture/control tests;
+  freeze identities before replicated comparable full runs. Do not treat the
+  completed Windows pair as a lifecycle-cost comparison.
+
 - [ ] **Combined-source archive labels:** `corpus_totals.csv` calls all step-ttl rows/bytes expenditure, even for `ttlType B` (first new archive `run_20261113_155156`). Correct the post-engine summary labels after the frozen queue ends; distinguish combined TTL totals from independently reconciled source-family counts. Do not quote the legacy label as expenditure-only evidence.
 
 - [x] **Automatic dashboard startup:** integrated 2026-11-14 as `fe591a9`, after all frozen runs ended. Opens the actual run's macOS dashboard, with `--noDashboard` for headless launches. Bash syntax/diff checks and actual external-window execution passed.

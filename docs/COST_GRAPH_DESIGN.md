@@ -4,6 +4,17 @@
 **Purpose:** Capture the agreed graph designs, mathematical formulas, and spreadsheet model specifications so reviewers and other researchers have the exact calculated values and equations.
 **Companion:** [`docs/TEST_DESIGN.md`](TEST_DESIGN.md) — CCP/AIM measurement specs that sit underneath these graphs.
 
+**2026-11-29 development clarification:** The older model and formulations below
+are historical, not accepted lifecycle measurements. The owner now frames
+Phase 2 as successive Paper 1 curves over expanding financial requirements,
+with separately configured CKB wall/IL points. Shared production and the
+control's independently evolving solution belong in a separate
+engine/configuration comparison. See the
+[Q2 reasoning and readiness checklist](../tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+The Windows annual/monthly runs do not measure equivalent subannual answers;
+replay and lifecycle costs remain open. Expected wall costs and an interior
+minimum are hypotheses, not results supplied by the curve's shape.
+
 ---
 
 ## The argument these graphs make
