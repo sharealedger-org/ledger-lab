@@ -1,5 +1,528 @@
 # Verification Audit Register
 
+## 2026-11-29 14:32:13 AZT (UTC-07:00) - Engine-emitted aggregate-evidence view declaration
+
+**Author:** Copilot; owner decision: "Let's do c. That's where we are going to go."
+**Assessment before execution: pending implementation and fixture validation.**
+
+Workload: the shared reporting pass (05-perspective aggregation inside the
+existing vendor-ordered CKB reporting extract) emits two new declared views,
+`aggregate_nodes.csv` and `aggregate_links.csv`, alongside the existing 21.
+They publish, per vendor, the linked-aggregate evidence DAG over the same
+signed relationship cells the `relationships` view reports: verbatim leaf
+cells plus per-(vendor, fiscal year, currency) root, per-event and per-agency
+roll-ups, with `refines_scope` links (leaves carry both event and agency
+parents). Quantities are measure/unit/period-typed (amount in the cell
+currency; rows as count), availability `observed`. Schemas are the approved
+graph reader contract prefixed with `vendor_id` so the existing worker
+partition/combine and full-record auditor contracts apply unchanged.
+
+Boundaries and contracts:
+- Aggregation-only view emission at the existing vendor break, from the same
+  streamed relationship sums; no posting, SJE generation or new pass. Per-vendor
+  roll-up state is bounded by the existing `aggregateKeys` allowance and fails
+  closed when exceeded.
+- Downstream consumer: `AggregateEvidenceGraph` gains a declared `--engine`
+  mode that streams the view, selects one vendor's subgraph under the approved
+  32-KiB/64-node budgets, and performs the same validation/encodings/navigation.
+  The post-engine `ReportEvidenceGraph` roll-up tool remains for comparison but
+  the engine view is now the primary substrate.
+- The report catalog becomes 23 views; the independent auditor's `--catalog`
+  stays authoritative. New runs are not byte-comparable to the 21-view
+  reference reports; a fresh fixture reference is produced and compared
+  serial-versus-worker within this validation, and historical evidence is
+  not relabeled.
+- Producing the DAG view is a materialization choice whose cost is measurable
+  on the same horizon surface; no cost claim is made by this slice.
+
+Falsifiable claims: leaf node quantities equal the relationships rows exactly;
+each vendor/year/currency root equals the exact sum of that scope's cells;
+serial and worker-partitioned runs produce identical complete-record view
+multisets including the two new views; the reader consumes the engine view and
+navigates multi-parent intersections; the unchanged FY03 smoke still passes.
+Evidence root: `G:\ledger-lab-runtime-data\phase2-engine-dag-20261129`.
+
+### Bounded verification on resumption, 2026-11-29
+
+**Author:** Codex. Direct observations from a fresh compilation with cached
+Scala 2.12.20 dependencies and the named FY2031/FY2032 monthly fixture.
+The process reused the fixture's accepted financial outputs and ran fresh
+serial and two-worker joint validation. Both financial, reporting and
+connected checks passed. The independent full-record auditor matched all
+23 views, including 72 aggregate fact rows and 40 links. Input manifests
+and financial controls match exactly (224 source pairs and 448 SJEs). The
+21 prior serial CSVs have identical SHA-256 hashes.
+
+All ten relationship cells reconcile to the amount and row-count facts.
+The engine CLI read the live report files, navigated both parents of the
+selected leaf, and exported three encodings for 8 nodes and 8 links
+(4,958–6,717 bytes each). The focused test also checks exact amount roll-ups.
+The provider's per-process Windows receipts are retained with the joint
+runs. The unchanged FY03 smoke passed with 1,520 SJEs, 442 ledger rows and
+a 0.00 ledger amount sum. The ledger test group passed 107 tests with one
+external identity fixture canceled because its separate output was unavailable.
+The initial Windows newline-setting failures are retained with the successful
+LF run. The smoke's optional Python metric check was skipped.
+
+Evidence: `session-run.tmp/copilot-dag-resume`, including `validate.sh`,
+`equivalence.log`, `graph-fixture-check.log`, `navigation.log`, the
+`accepted-monthly-1` and `accepted-monthly-2` run directories, and the test
+and smoke logs. Assessment: verified on this bounded fixture. Full-corpus
+vendor size, report production cost and model performance remain unmeasured.
+
+## 2026-11-29 14:16:50 AZT (UTC-07:00) - Report-derived evidence graph declaration
+
+**Author:** Copilot. Owner approved developing "the AI model output" today;
+this is its first Scala step. **Assessment before execution: pending.**
+
+Workload: a new post-report Scala producer, `ReportEvidenceGraph`, consumes one
+accepted engine `relationships.csv` (an existing declared report output) for a
+selected fiscal year and emits a bounded aggregate-evidence graph in the
+approved `AggregateEvidenceGraph` schema and budgets (64 nodes/128 links/32 KiB
+per encoding). Leaf nodes carry the engine's exact signed amount and row count
+verbatim; roll-up nodes (fiscal-year root, per-vendor, per-event,
+vendor-x-event) are exact BigDecimal sums computed in Scala and labeled as
+derived roll-ups of accepted report cells, not engine-emitted canonical state.
+The producer verifies each partition axis reconciles to its parent before
+writing, rejects mixed currencies within an amount roll-up, and rejects scopes
+exceeding the node budget rather than truncating. The existing graph reader
+performs loading, validation, matched three-way encoding and navigation; no new
+consumer contract is introduced. This is Track D post-engine research data
+production: no posting, no CKB placement, no new measured financial
+perspective, no model training, and no Python.
+
+Falsifiable claims: leaf quantities equal the report bytes they came from;
+every roll-up equals the exact sum of its partition children; the
+vendor-x-event intersections carry both vendor and event parents; the derived
+graph loads, encodes within budget and navigates through the actual reader.
+Evidence root: `G:\ledger-lab-runtime-data\phase2-report-graph-20261129`.
+
+### 2026-11-29 14:20:58 AZT (UTC-07:00) - Report-derived graphs completed
+
+**Author:** Copilot; direct execution and inspection.
+**Assessment: `verified` for this bounded derivation and interaction only.**
+New `ReportEvidenceGraph` producer and its focused spec pass (12 tests across
+the four research-interface suites), covering exact roll-up reconciliation,
+verbatim leaves, dual-parent intersections, year scoping, mixed-currency
+rejection, duplicate-cell rejection and measured node-budget overflow.
+
+On the frozen runtime (fresh engine jar; other jars identical to the
+graph-budget-final set), both fiscal years derived from the actual reference
+`relationships.csv`: FY2031 = 17 nodes/21 links, 9,824 input bytes, encodings
+9,704/9,364/12,749 bytes, all within budget. Root roll-up 100,000.00 USD/112
+rows equals the exact sum of the five engine cells; the vendor-x-event
+intersection reports both parents; an unsupported vendor scope is rejected;
+reader exports byte-match the producer. Admission leases released; identity
+hashes passed. `GRAPH_SOURCE.txt` labels roll-ups as derived research evidence,
+not engine-emitted canonical state. At this fixture scale the graph is shallow
+(five leaf cells); richer graphs need a larger corpus or more views, and
+cross-view/cross-grain links remain unsupported. No model was trained.
+
+## 2026-11-29 11:41:53 AZT (UTC-07:00) - Read-only horizon measurement declaration
+
+**Author:** Copilot; owner-approved design (see the
+[Q2 three-axis entry](../tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md)).
+**Assessment before execution: pending; no lifecycle price or curve accepted.**
+
+Falsifiable claims for this round, on the unchanged two-year fixture and frozen
+engine runtime:
+
+1. All five configurations deliver the same 21 exact reference reports at every
+   request epoch via their declared routes, with financial controls on every
+   fresh financial execution.
+2. Configuration 5's retained GL/permutation state serves **none** of the 21
+   required reports through the existing declared consumers (the reporting pass
+   consumes SJE and posted-ledger partitions, which configuration 5 does not
+   retain); its request route is measured full replay despite its build cost.
+3. Per-configuration cumulative cost trajectories separate over request epochs:
+   configurations 1, 2 and 5 repay full replay each epoch while 3 pays only the
+   reporting pass and 4 pays only answer serving.
+
+Protocol: build at epoch day 0 per configuration with enforced retention
+(byte-copied caches with receipts, exactly as the approved four-state rehearsal),
+then full-catalog request batches at simulated epochs 0/30/60. Requests reuse
+only declared retained state plus common immutable inputs. Stage elapsed times,
+Windows JVM receipts, cache bytes/hashes, and admission evidence are recorded
+separately per stage. The independent-arrival point is 21x the measured
+per-request replay unit, recorded as arithmetic, not as 21 physical runs.
+Simulated epochs are labels; no wall-clock waiting or OS cache clearing is
+performed, and OS/page-cache warmth across epochs is a recorded limitation.
+All financial work is the existing Scala engine; Bash orchestrates. No new
+Python, no model work, no full-corpus execution, no update workload yet.
+Evidence root: `G:\ledger-lab-runtime-data\phase2-horizon-20261129`.
+
+These bounded Windows measurements are development evidence at a tiny fixture
+scale where fixed process overhead is a visible fraction; they do not establish
+a lifecycle price, a floor position at scale, or publication numbers.
+
+### 2026-11-29 14:16:50 AZT (UTC-07:00) - Read-only horizon round completed
+
+**Author:** Copilot; direct execution and independent receipt inspection.
+**Assessment: `verified` for these bounded functional trajectories only; no
+lifecycle price, scale slope or publication number is accepted.**
+
+A first attempt was externally terminated by a host turn interruption during
+`cfg3_build_32`; it is preserved unmodified with an `ABORTED` marker at
+`G:\ledger-lab-runtime-data\phase2-horizon-20261129-aborted` (its completed
+cfg1/cfg2 stages are consistent with the clean rerun but are not combined with
+it). The clean rerun completed at
+`G:\ledger-lab-runtime-data\phase2-horizon-20261129-v2` with `HORIZON_COMPLETE`,
+final input/runtime/driver hashes passed and all admission leases released.
+
+All three falsifiable claims held:
+
+1. **Equivalence everywhere:** all 15 request batches (5 configurations x 3
+   epochs) matched all 21 complete-record reference views exactly; every fresh
+   financial execution matched the independent 224-source/448-SJE controls.
+2. **Right-wall capability failure, measured:** the cfg5 joint validation from
+   retained GL/permutation state failed outright - the financial checker threw
+   `FileNotFoundException` on the absent `SortedJEFY31merged.csv` and the
+   reporting extract was cancelled after the concurrent failure; the failed
+   attempt is retained inside the evidence root. Its request route was full
+   replay despite its build cost.
+3. **Trajectories separate by retention:** cumulative elapsed seconds
+   (build + request epochs; tiny-fixture, overhead-dominated):
+
+   | Configuration | Build | +epoch 1 | +epoch 2 | +epoch 3 | Request slope |
+   |---|---:|---:|---:|---:|---:|
+   | cfg1 left wall | 0 | 100 | 198 | 298 | ~100 s/epoch |
+   | cfg2 annual | 66 | 166* | 265 | 364 | ~99 s/epoch |
+   | cfg3 monthly IL | 81 | 110 | 138 | 167 | ~29 s/epoch |
+   | cfg4 report catalog | 106 | 107 | 108 | 110 | ~1 s/epoch |
+   | cfg5 GL wall | 96 | 198 | 301 | 403 | ~102 s/epoch |
+
+   *cfg2 epoch 1 excludes its separate one-time 14-second state demonstration:
+   the annual state answered quickly but failed exact monthly movement-history
+   equivalence, so every epoch paid measured full replay.
+
+Read-only ordering after three epochs: catalog < monthly < left wall < annual
+< GL wall. The annual point is strictly worse than the left wall for this
+catalog: it paid a build for retained state that served no required answer.
+The GL wall paid the most and answered the least. The catalog's win is the
+designed read-only artifact; the append-only update round is required before
+any right-side conclusion. Observed crossovers at this scale: monthly IL
+overtakes the left wall during the second request epoch; the catalog overtakes
+monthly immediately. The independent-arrival point is arithmetic on the
+measured unit: mean cfg1 request batch 99.3 s x 21 = ~34.8 minutes per epoch;
+no 21 physical runs were executed.
+
+Caches verified: 0/8/8/21/8 files (0 / 175,332 / 205,794 / 711,234 / 11,016
+bytes); copy receipts and cache hashes passed; cfg5's cache provably contains
+no SJE or ledger stream. Known limitations: simulated epoch labels with OS
+cache warmth uncleared, fixed JVM startup dominating absolute numbers, one
+engine instance (no inter-store drift), no updates, no replication protocol
+yet. The unchanged FY03 baseline passed first.
+
+## 2026-11-29 10:52:01 AZT (UTC-07:00) - Four-state rehearsal and bounded graph verified
+
+**Author:** Copilot; direct execution, receipt inspection and final code review.
+**Assessment: `verified` for these bounded functional retention/query and
+representation contracts only; no accepted lifecycle or learned-model result.**
+
+Successful four-state evidence:
+`G:\ledger-lab-runtime-data\phase2-next-20261129-v2`.
+The newly frozen engine passed the unchanged FY03 baseline, then all four
+independent cold-build/request routes. Every route matches all 21 complete-record
+monthly reference outputs exactly, including multiplicities and empty views.
+All four financial receipts verify 224 source pairs/448 balanced, traceable SJEs;
+the precomputed route's controls are produced during its build, not fabricated
+at query time. The other routes' request controls match the reference receipt
+and completion marker. Every joint validation has three zero-status stages and
+populated reporting JVM CPU/peak-working-set receipts.
+
+Physical reusable state inspected:
+
+| Configuration | Cached files | Bytes, including retained run manifests where applicable |
+|---|---:|---:|
+| Source-replay | 0 | 0 |
+| Annual SJE/GL/LDGR plus completed manifests | 8 | 175,382 |
+| Monthly SJE/GL/LDGR plus completed manifests | 8 | 205,850 |
+| Finite precomputed report catalog | 21 | 711,234 |
+
+These numbers exclude common immutable sources/references and diagnostic build/
+query evidence; they are not total storage costs. Thirty-seven copy receipts
+map producer files to exact retained bytes/hashes. Query reporting manifests
+contain only the declared retained/replay paths and common inputs; precomputed
+answers are copied from its catalog and consumed by the independent Scala auditor.
+No report cache is retained by annual/monthly, and no derived cache by source-only.
+Cache, source, runtime, helper and driver hashes passed; leases were released.
+The retained engine/driver and `stages.csv` identify actual commands and boundaries.
+Copy receipts identify bytes, but cache-copy elapsed/I/O overhead is not separately
+calibrated; stage gaps must not be treated as zero in future lifecycle accounting.
+
+Graph producer and actual reader/navigation consume 47 nodes/78 links and 27,738
+CSV bytes. All variants carry the same 188 quantity records and links:
+prose 22,017 bytes; text tuples 20,137; native text plus typed payload 30,064.
+All fit the approved 32-KiB cap. Real navigation reaches a shared intersection
+through period and agency parents, preserves signed amounts/counts, displays
+observed zero versus unavailable quantities, and explicitly rejects unsupported
+event detail. Reader-exported packets match the producer exports byte-for-byte.
+The graph is an explicitly synthetic development case, not report-derived
+production evidence, held-out learned navigation or a financial execution DAG.
+
+Final review found that an exponent-form decimal could expand far beyond its
+short input text. Added pre-expansion precision/scale bounds and incremental
+UTF-8 packet bounds, without clipping values or dropping evidence.
+Final three-suite regression passed ten tests, including extreme scales,
+independent intersection-reference values, malformed/duplicate/dangling/cyclic
+records, unit incompatibility, quoted categorical IDs, command-file/stdin modes
+and measurable node/link/input/encoding limits.
+
+Fresh graph-only final evidence:
+`G:\ledger-lab-runtime-data\phase2-graph-budget-final-20261129`.
+Its newly frozen hardened reader/generator, actual command-file interaction,
+unchanged FY03 baseline, hashes and released leases pass. All encoded files remain
+byte-identical to the four-state rehearsal. Reader peak working set is 93,741,056
+bytes with populated CPU; this is not resident-aggregate size or model memory.
+All 331 non-graph main classes are byte-identical between the two engine jars,
+so unrelated financial configurations were not rerun for graph-only hardening.
+Keep these runtime identities separate; no cross-version timing comparison is made.
+
+Initial test-registration, over-budget packet and stdin-delivery failures remain
+recorded in earlier entries and the failed attempt; `REHEARSAL_FAILED` is not relabeled
+complete. The final graph uses complete same-source/grain scope refinement only:
+cross-grain/source/derived-measure links and larger external loading frontiers
+are not implemented. Native quantities are an independent typed Scala payload,
+not a trained neural numerical path. Model/tokenizer/context/weight budgets,
+fresh grouped evaluation, quantity/link ablations, useful-continuation scoring,
+update/cadence/cache experiments, movement/measurement overhead, full identity
+fields, target-runtime gaps and Intel Mac publication replication remain open.
+No new Python, full-corpus run, Control handoff or manuscript storage occurred.
+
+## 2026-11-29 10:14:21 AZT (UTC-07:00) - Approved four-state/graph rehearsal declaration
+
+**Author:** Copilot; direct owner approval and consumer trace.
+**Assessment: pending new functional rehearsal; no lifecycle point accepted.**
+The owner explicitly approved both starting contracts in
+[Q2 development](../tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+
+Run one fresh cold build/request batch per source-only, annual, monthly and
+finite-precomputed-report profile on the unchanged two-year source fixture.
+Each request must deliver the existing auditor's 21-view catalog and identical
+monthly source/lineage/rule controls. Query cache reuse and updates are disabled.
+Use a single frozen newly packaged Scala engine/runtime and the updated
+independent auditor; its additive `--catalog` mode is the authoritative view list.
+All financial work stays in the existing Scala engine; private Bash only
+orchestrates processes and declared partition/file movement.
+
+Retention is physical and explicit: source-only retains no derived cache;
+annual/monthly retain only each year's merged 39-column SJE, GL, LDGR and original
+completed run manifest; precomputed retains only the required report catalog.
+Copy canonical partitions byte-for-byte from their immutable committed build
+generations with a receipt mapping producer to retained path/hash. Run manifests
+retain original producer identities, not fabricated new financial runs.
+Incidental permutation/component partitions stay in diagnostic build evidence,
+not reusable cache; their actual production/materialization cost is not erased.
+Query routes get only their declared retained partitions/common immutable
+inputs, or fresh monthly source replay when unavailable. Inspect actual reporting
+input manifests for cache/replay paths, not merely profile labels. The precomputed
+request copies/serves existing complete report files; the Scala auditor consumes
+them. Copying records is file movement, not another financial implementation.
+
+Build and query/controls/equivalence stages, bytes/hashes, per-process memory/CPU,
+sort/materialization boundaries and leases must be identifiable. Common source/
+reference storage excludes the generator's separate preparation provenance tree;
+retained cache bytes and diagnostic evidence remain separate operands.
+No latency ranking, lifecycle pricing, scale or exhaustive-permutation claim
+follows from one batch. Freeze cadence, updates, complete input/rule identity
+fields and publication replication later; the full-corpus pause remains.
+
+The separate graph slice reads the declared bounded CSVs and performs navigation/
+matched encoding only. Fixture reference arithmetic is Scala test-data generation,
+not accounting from production source transactions. Require actual generation,
+reader/export/navigation receipts, all three encoding byte limits, focused tests
+and unchanged FY03 smoke on the fresh engine. Record the rejected oversized
+encoding and any test setup failures rather than relaxing the approved budget.
+Evidence root: `G:\ledger-lab-runtime-data\phase2-next-20261129`.
+
+### 2026-11-29 10:22:45 AZT (UTC-07:00) - Corrected command delivery; fresh attempt
+
+**Author:** Copilot; direct failures and corrections, before financial rehearsal.
+The initial test edit accidentally nested new test registrations inside the
+flat-explorer test; moving them into their own focused graph suite corrected
+that setup failure. The next run correctly rejected a 34,288-byte native packet
+against the approved 32-KiB cap. Shorter stable intersection IDs, shared by all
+three encodings, preserved every node/link/quantity without raising the budget
+or dropping evidence. Final three-suite regression passes all ten tests.
+
+First real attempt `phase2-next-20261129` passed baseline and graph generation/
+loading, but its navigation gate failed: the admitted background command did
+not receive redirected stdin. The reader exited with no navigation transcript;
+the gate did not accept that as a working interaction. No financial profile
+started. Preserve its `REHEARSAL_FAILED`, runtime, executed driver and logs.
+
+The graph consumer now accepts an optional bounded UTF-8 commands file, while
+retaining interactive stdin. Both modes are tested. Fresh corrected attempt:
+`G:\ledger-lab-runtime-data\phase2-next-20261129-v2`; use its newly frozen engine,
+fixture classes/auditor and executed driver, not outputs from the failed attempt.
+This changes command delivery, not the approved state, schema or graph budgets.
+Financial rehearsal omits unrequested step 21 permutations in every profile;
+all use `ttl,2p,2m,3,20`, with exact 21-report equivalence as the capability gate.
+
+## 2026-11-29 09:26:23 AZT (UTC-07:00) - Bounded annual source-replay declaration
+
+**Author:** Copilot; direct producer/consumer trace. **Assessment: pending probe.**
+Owner directed continuation of Phase 2 development; the full-corpus pause remains.
+`standardizeAndSort.processApaFileBatch` assigns APA source-file months only in
+monthly mode; annual assigns the collapsed year. PO monthly mode uses the order
+date. `ReportingPass` consumes these SJE/ledger periods in movement/balance history
+and explicitly distinguishes annual/mixed activity. Retained transaction dates
+alone are not a replacement for source-period, rule and lineage reconstruction.
+`FinancialTupleExplorer` consumes flat relationship cells at existing report grain;
+the old `QilmFixture` scores three fixed branches, not an arbitrary linked DAG.
+
+Falsifiable claim for the next bounded probe: one fresh replay of the unchanged
+two-year source fixture through existing Scala TTL/ARE, sorting, posting and
+reporting recovers all 21 monthly reference reports plus identical independent
+financial controls, while the existing annual report fails exact monthly
+movement-history equivalence. Run the annual-answer falsifier first.
+
+This is a **development recovery contract**, not a wall/lifecycle freeze:
+FY2031-32, one batch of the 21 existing report definitions, same source snapshot,
+rules, vendor/reference/history inputs, as-of/run date, and single-worker reporting.
+Recovery reads retained immutable raw sources/references, not the monthly
+reference outputs or annual journal; only the independent auditor reads the
+monthly reference. Source retention remains a common operand, not free storage.
+Recovery produces monthly `persist-sjes` partitions with the existing real
+`ttl,2p,2m,3,20,21` runner and feeds the existing joint financial/report consumers.
+Temporary recovery state is retained only as experiment evidence, not a reusable
+annual query cache. No new financial engine or Python is introduced.
+
+Record recovery compute, sort/spill and partition/materialization receipts,
+control/report costs, Bash stage elapsed times, Windows process high-water marks,
+shared admission and source/runtime/driver hashes separately. Use at most two
+admission slots/one active CPU per job with the existing memory planning budget.
+Baseline FY03 must still pass. Exact complete-record equivalence preserves
+duplicates; source manifests differ in recovery paths and are not asserted
+byte-identical across attempts.
+
+Evidence root: `G:\ledger-lab-runtime-data\phase2-annual-replay-20261129`.
+Unchanged engine/auditor runtime: initial preflight v2. The private Bash driver
+and exact executed copy are retained with this new attempt. Annual journal-only
+recovery, query cadence/caching, updates, four wall/IL lifecycle points, graph
+budgets and new learned-model evaluation remain open. A successful single replay
+does not measure the total lifecycle, annual-versus-monthly ranking or scale.
+
+### 2026-11-29 09:31:13 AZT (UTC-07:00) - Source-replay recovery passed
+
+**Author:** Copilot; direct execution and independent receipt inspection.
+**Assessment: `verified` for this one bounded source-replay batch only.**
+The annual-answer falsifier failed as expected with an exact
+`Record mismatch: movement_history.csv`; this is a missing common-answer
+capability, not evidence that every annual report differs.
+
+The unchanged FY03 baseline passed. Fresh FY31/FY32 monthly recovery ran only
+from the original raw sources/references with the frozen initial-preflight
+engine. Joint validation passed all three stages, and its independent financial
+checker verified 224 source pairs/448 SJEs with balanced lineage/date/rule
+controls. Both the control receipt and completion marker match the original
+monthly reference byte-for-byte.
+
+The separately compiled complete-record auditor matched all 21 report views,
+preserving multiplicities: 176 movement-history, 176 balance-history and 176
+reconciliation rows; 1,056 temporal-cut rows; and the other declared outputs.
+The analysis-packet view still has zero rows; this is not DAG/model evidence.
+Cross-attempt input-manifest bytes are intentionally not an equivalence claim:
+the recovered financial input paths differ.
+
+Per-year runner elapsed time was 45 seconds each; joint validation was 33 seconds
+(reporting 30, independent financial check 3, connected check 1, plus setup).
+The financial/report intervals overlap. These are **orchestrator stage elapsed
+times**, not isolated engine CPU or accepted lifecycle costs. Reporting's two
+Windows JVM receipts show peak working sets 173,088,768 and 120,598,528 bytes,
+with populated user/system CPU. Per-process, sort, partition and reconciliation
+receipts remain in the recovery generations/report. Runtime, source, input and
+driver final hashes passed; admission leases were released. `REPLAY_COMPLETE`
+records the narrowly scoped result.
+
+Command: Git Bash running the retained `executed_driver.sh` in the evidence root;
+the driver records each actual runner, joint-validator and auditor invocation.
+Two host command-invocation errors preceded this driver, before financial work;
+the successful falsifier and financial execution are in its separate stage logs.
+No repository implementation change or new Python was required. Lifecycle
+query frequency/caching, update costs, profile enforcement, wall definitions,
+replication and aggregate-DAG budgets still need their own contracts and tests.
+
+## 2026-11-29 Phase 2 opening: initial bounded verification declaration
+
+Owner approved [working Q2](../tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md)
+and instructed documentation before the initial tests. Windows is the development
+host; frozen Intel Mac reruns supply intended publication measurements.
+**Assessment before execution: pending new preflight; prior bounded evidence
+is preserved, not upgraded to lifecycle or new-model evidence.**
+
+Falsifiable claim: the unchanged financial baseline and named two-year synthetic
+fixture still traverse the existing producers/consumers with correct contracts.
+`PhaseTwoCorpus` produces the published APA/PO source schemas and private lineage;
+real TTL/ARE emits balanced 39-column SJEs; posting produces declared-period
+ledger state; `PhaseTwoCheck.financial` consumes source locators/SJE lineage via
+bounded final merges; reporting consumes committed movements/ledgers, with
+complete-key worker partitions; `ConnectedViewsCheck` checks the declared views.
+Joint publication requires both child successes, their markers, process receipts
+and unchanged input/runtime/driver hashes.
+
+Run the existing focused Scala tests, admission/joint-gate Bash tests, unchanged
+FY03 smoke and real `phase2_generation_v1/fixture.csv` monthly/annual fixture
+validation. Use new external attempt roots and a frozen runtime. Financial
+processing stays Scala and orchestration Bash. No new Python logic or financial
+engine is introduced by this verification step.
+
+These tests do not implement the four separately declared lifecycle points,
+annual common-answer fallback, new aggregate-DAG representation or a conversational
+QILM. Numeric model budgets, fresh grouped evaluation cases, lifecycle operands,
+wall-state definitions, overhead/replication and actual GenevaERS capabilities
+remain separate gates. The initial step does not release the full-corpus pause.
+
+### 2026-11-29 08:45:41 AZT (UTC-07:00) - Initial preflight completed
+
+**Author:** Copilot; direct execution and receipt inspection.
+**Assessment: `verified` for these existing bounded functional contracts only.**
+The standalone Scala project passed 55 tests across eight suites with test
+parallelism disabled, then packaged the current engine. The command selectors were:
+
+```text
+set Test / parallelExecution := false
+testOnly org.universalledger.foundation.va.ledger.StandardizeAndSortSpec org.universalledger.foundation.va.ledger.StandardizeAndSortPOSpec org.universalledger.foundation.va.corpus.PhaseTwoCorpusSpec org.universalledger.foundation.va.ledger.SortedJEInputsSpec org.universalledger.foundation.va.ledger.ReportingPassSpec org.universalledger.foundation.va.ledger.WindowsMeasuredProcessSpec org.universalledger.foundation.va.ledger.FinancialTupleExplorerSpec org.universalledger.foundation.va.ledger.QilmFixtureSpec
+Compile / packageBin
+```
+
+The sbt launcher used the installed JDK with a 1,536-MiB heap/two active CPUs and
+the established LF setting. Admission tests and all 11 joint-gate Bash cases
+passed. Initial root `G:\ledger-lab-runtime-data\phase2-initial-20261129-0833`
+then failed before financial execution: the private test driver set
+`VA_ADMISSION_SLOTS` without an inherited recorded budget. Its incorrect last-stage
+label and diagnostic log are retained. This was a driver misuse, not a failing
+admission or joint-gate test; no repository implementation was changed.
+
+Corrected attempt `G:\ledger-lab-runtime-data\phase2-initial-20261129-v2`
+retains the successful tests, frozen runtime/source/driver/config hashes,
+executed Bash driver, commands and per-stage logs. The unchanged FY03 smoke
+passed: 1,520 SJEs, 442 ledger rows, amount sum 0.00. Real Scala generation and
+the source-cutoff consumer passed. Real TTL/ARE/posting for FY31/FY32 produced
+224 balanced source pairs/448 SJEs in both monthly and annual configurations.
+
+Four **functional** joint runs (monthly/annual, each serial/two workers) passed,
+with all three stage statuses zero and financial/report intervals overlapping.
+Every financial receipt and completion marker matches its independently run
+materialized control. Two-record sort chunks forced two merge levels; final
+streams used 7/14 readers, conserved 69,578/156,788 UTF-8 bytes and materialized
+zero final sorted bytes. Both same-granularity worker comparisons passed all 21
+declared complete-record report views plus byte-identical input manifests.
+
+Windows reporting receipts number 2/8 for serial/two workers, all with numeric
+CPU and positive OS peak-working-set fields. Shared admission recorded two
+slots, 2-GiB/job and 4-GiB memory reserve, with ten of twelve logical CPUs reserved
+in the planning budget and one active CPU/job; this is not hard CPU/RSS
+reservation. All leases were released. Final runtime/source/driver/
+config hashes passed. `PREFLIGHT_COMPLETE` is present only on the corrected
+attempt.
+
+The four joint runs are not the four intended wall/IL lifecycle points. The
+fixture's dependency table and report analysis packets are empty; this preflight
+does not establish aggregate-DAG or packet-model coverage. No new model training,
+common-answer annual fallback, full-corpus run, overhead calibration, accepted
+lifecycle curve or Intel Mac publication measurement occurred.
+
 ## 2026-11-29 Flow continuation: declared before implementation
 
 Owner authorized autonomous continuation of the previously discussed flow

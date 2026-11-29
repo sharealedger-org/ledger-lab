@@ -1,5 +1,41 @@
 # Ledger Lab: Status (read this first)
 
+**2026-11-29 first measured architecture trajectories (read-only round):** Five
+retention configurations ran three request epochs each; all answers match the
+reference exactly. Monthly IL overtakes the source-replay wall during the second
+request epoch; the annual point pays a build that serves no required answer; the
+GL+permutation wall pays the most and cannot serve the catalog from retained
+state (measured failure). Tiny-fixture development evidence, not lifecycle
+pricing. See [Track D](tracks/D-experiment/STATUS.md). Owner decisions today:
+service horizon is the third axis (rising channel, not a bowl); tonight's
+Windows full-corpus run establishes a new baseline; Intel Mac reruns later for
+publication numbers; back-dated-correction drift is Phase 3.
+
+**2026-11-29 initial four-state/aggregate-DAG rehearsal passed:** Four explicit
+retention/query configurations match all 21 reference reports and exact financial
+controls. A bounded Scala graph reader/fixture preserves shared intersections
+and matched typed/text/prose evidence; ten tests, actual navigation and unchanged
+baseline pass. [Track D](tracks/D-experiment/STATUS.md) records commands, budgets,
+failures and limits. Lifecycle pricing, learned models and Intel Mac publication
+measurements remain open; no full-corpus run is released.
+
+**2026-11-29 annual common-answer recovery probe passed:** Fresh Scala source
+replay recovers all 21 monthly reference reports and exact financial controls;
+the annual movement-history answer alone fails monthly equivalence.
+This is one bounded development batch, not lifecycle pricing. See
+[Track D](tracks/D-experiment/STATUS.md) for evidence and the next wall/budget
+contract decision. Full-corpus execution remains paused.
+
+**2026-11-29 Phase 2 development opened:** Owner accepted working Q2 and directed
+documentation followed by initial bounded tests. Develop/prove configurations on
+the larger Windows machine; repeat frozen tests on the Intel Mac for publication
+measurements. See [Track D](tracks/D-experiment/STATUS.md) and the
+[working contract](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+Initial bounded preflight passed 55 Scala tests, admission/joint-gate tests,
+unchanged FY03 smoke and real two-year monthly/annual financial/report flows.
+Q2-final and accepted lifecycle cost points remain open; full-corpus execution
+is not released by the initial bounded-test step.
+
 **2026-11-17 15:36:37 AZT (UTC−07:00) — Three-worker reporting accepted with documented precision correction.** Codex automated gate: all21 full-record comparisons, original inputs/classes, controls and seven census profiles pass. Worker wave80m37s; preparation740.76s; combination358.55s; report-only correction161.66s. Original failed census and303-share defect preserved. Accepted evidence: data/test_evidence/reporting_three_way_20261117/completion/ACCEPTANCE.md. This is an observational multi-factor engineering comparison; fixed-context future runtime is unmeasured. Allocation/basis feedback remains planned; upload deferred.
 
 Updated 2026-11-17 (Arizona). Start here, then read the relevant track status.

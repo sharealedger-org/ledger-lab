@@ -129,7 +129,8 @@ class ReportingPassSpec extends AnyFunSuite {
             "vendor_activity","aim_movements","aim_balances","aim_combined","cross_vendor_totals",
             "vendor_temporal_cuts","vendor_temporal_summary","vendor_attribute_totals","vendor_attribute_summary",
             "synthetic_conservation","synthetic_vendor_coverage","synthetic_validation","synthetic_view_config",
-            "analysis_packets","coverage","dimension_attributes","reference_attributes")
+            "analysis_packets","coverage","dimension_attributes","reference_attributes",
+            "aggregate_nodes","aggregate_links")
           def records(path:Path):Vector[Vector[String]] = {
             val parser=CSVParser.parse(path.toFile,StandardCharsets.UTF_8,CSVFormat.DEFAULT)
             try parser.iterator().asScala.map(_.iterator().asScala.toVector).toVector
@@ -209,7 +210,7 @@ class ReportingPassSpec extends AnyFunSuite {
       Seq("movement_history.csv","balance_history.csv","reconciliation.csv","relationships.csv","vendor_activity.csv",
         "aim_movements.csv","aim_balances.csv","aim_combined.csv","cross_vendor_totals.csv","vendor_temporal_cuts.csv",
         "vendor_temporal_summary.csv","vendor_attribute_totals.csv","vendor_attribute_summary.csv","synthetic_conservation.csv",
-        "synthetic_vendor_coverage.csv","synthetic_validation.csv").foreach { name=>
+        "synthetic_vendor_coverage.csv","synthetic_validation.csv","aggregate_nodes.csv","aggregate_links.csv").foreach { name=>
           assert(Files.readAllBytes(indexed.resolve(name)).toVector==Files.readAllBytes(sequential.resolve(name)).toVector,name)
         }
       assert(table(sequential.resolve("extract_metrics.csv")).find(_("metric")=="reporting_input_passes").get("value")=="1")
@@ -280,6 +281,43 @@ class ReportingPassSpec extends AnyFunSuite {
       Seq("aim_combined.csv","dimension_attributes.csv","analysis_packets.csv").foreach { name=>
         assert(table(serial.resolve(name))==table(combined.resolve(name)),name)
       }
+    }
+  }
+  test("the reporting pass emits a navigable aggregate-evidence view reconciled to relationships") {
+    withFixture { (dir, params) =>
+      val out = run(dir, params, "aggregate-dag")
+      val rel = table(out.resolve("relationships.csv"))
+      val nodes = table(out.resolve("aggregate_nodes.csv"))
+      assert(rel.nonEmpty && nodes.nonEmpty)
+      def money(s: String) = BigDecimal(s)
+      val amounts = nodes.filter(_("measure") == "amount")
+      rel.foreach { r =>
+        val contract = if (r("contract_id").isEmpty) "0" else r("contract_id")
+        val id = Vector("agency" -> r("agency"), "commodity" -> r("commodity"), "contract_id" -> contract,
+          "currency" -> r("currency"), "event" -> r("event"), "fiscal_year" -> r("fiscal_year"),
+          "fund" -> r("fund"), "vendor" -> r("vendor_id")).map { case (d, v) => s"$d=$v" }.mkString("|")
+        val leaf = amounts.filter(n => n("vendor_id") == r("vendor_id") && n("node_id") == id)
+        assert(leaf.size == 1 && money(leaf.head("value")) == money(r("amount")), id)
+      }
+      val roots = amounts.filter(_("node_id").count(_ == '|') == 2)
+      assert(roots.nonEmpty)
+      roots.foreach { root =>
+        val fy = root("period").stripPrefix("FY")
+        val cells = rel.filter(r => r("vendor_id") == root("vendor_id") && r("fiscal_year") == fy && r("currency") == root("unit"))
+        assert(cells.nonEmpty && money(root("value")) == cells.map(r => money(r("amount"))).sum, root("node_id"))
+      }
+      val vendor = "0000000001"
+      val graph = AggregateEvidenceGraph.loadEngine(out.resolve("aggregate_nodes.csv"), out.resolve("aggregate_links.csv"), vendor)
+      val leaves = graph.nodes.filter(_.scope.size == 8)
+      assert(leaves.nonEmpty)
+      leaves.foreach { leaf =>
+        val parents = graph.parents(leaf.id).map(_.scope.map(_._1).toSet)
+        assert(parents.exists(_.contains("event")) && parents.exists(_.contains("agency")), leaf.id)
+      }
+      assert(graph.encodings.size == 3)
+      assert(intercept[IllegalArgumentException](AggregateEvidenceGraph.loadEngine(
+        out.resolve("aggregate_nodes.csv"), out.resolve("aggregate_links.csv"), "absent-vendor"))
+        .getMessage.contains("No evidence for vendor"))
     }
   }
   test("real posting output reconciles; features and effective dimensions remain aligned") {

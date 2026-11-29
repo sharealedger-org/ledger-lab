@@ -12,7 +12,7 @@ object ReportingOutputEquivalence {
     "aim_movements", "aim_balances", "aim_combined", "cross_vendor_totals", "vendor_temporal_cuts",
     "vendor_temporal_summary", "vendor_attribute_totals", "vendor_attribute_summary", "synthetic_conservation",
     "synthetic_vendor_coverage", "synthetic_validation", "analysis_packets", "coverage",
-    "dimension_attributes", "reference_attributes", "synthetic_view_config")
+    "dimension_attributes", "reference_attributes", "synthetic_view_config", "aggregate_nodes", "aggregate_links")
   private val spec = Seq(SortEngine.SortField("complete_record_base64", 0, "CH", "A"))
   private val chunkRows = 4096
   private def reader(f: File): BufferedReader = {
@@ -112,7 +112,11 @@ object ReportingOutputEquivalence {
     } finally { a.close(); b.close() }
   }
   def main(args: Array[String]): Unit = {
-    require(args.length == 3 || args.length == 4, "BASELINE_REPORT NEW_REPORT NEW_SCRATCH [VIEW_NAME]")
+    if (args.sameElements(Array("--catalog"))) {
+      names.foreach(println)
+      return
+    }
+    require(args.length == 3 || args.length == 4, "BASELINE_REPORT NEW_REPORT NEW_SCRATCH [VIEW_NAME] | --catalog")
     val scratch = new File(args(2)); require(!scratch.exists() && scratch.mkdirs())
     val selected=if(args.length==4){val requested=args(3).split(",").toVector;require(requested.nonEmpty && requested.distinct==requested && requested.forall(names.contains));requested}else names
     selected.foreach(name => compare(source(new File(args(0)), name), source(new File(args(1)), name), scratch))

@@ -15,6 +15,49 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [x] 2026-11-29: **Owner: three-axis channel framing and five-configuration design.**
+  Service horizon is the missing axis; the surface is a rising channel whose floor
+  migrates with the request:update ratio. Five configurations replace four: the
+  report catalog is an interior point and the true right wall is GL + anticipatory
+  stores with measured capability failure. Back-dated-correction drift is Phase 3.
+  [Design record](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+- [x] 2026-11-29: **Read-only horizon measurement:** five configurations,
+  build day plus request epochs 0/30/60, enforced retention, per-stage receipts.
+  All 15 request batches exactly equivalent; measured annual and GL-wall
+  failures; trajectories and crossovers recorded.
+  [Outcome](docs/VERIFICATION_AUDIT_REGISTER.md). Development evidence only.
+- [ ] **Append-only update round:** define the forward-arriving update workload
+  (one new source period), measure refresh slopes for the catalog and GL wall,
+  and re-plot the five trajectories before any right-side conclusion.
+- [ ] **Windows full-corpus new baseline (owner, 2026-11-29):** supersedes the
+  2026-11-28 Intel-parity comparison; establish a fresh baseline on the current
+  engine. Gates before launch: corpus hash verification (running), disk/power
+  checks, explicit owner go. Intel Mac reruns later for publication numbers.
+- [x] 2026-11-29: **Bounded annual common-answer recovery proof:** Annual
+  movement history fails exact monthly equivalence; fresh Scala source replay
+  matches all 21 monthly reference views and 224-source/448-SJE financial controls.
+  Baseline FY03 passes. [Evidence and limits](docs/VERIFICATION_AUDIT_REGISTER.md).
+  One batch does not close lifecycle cadence, caching, update or pricing gates.
+- [x] 2026-11-29: **Owner: initial wall/catalog and aggregate-graph budget decision:**
+  Both [development contracts](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md)
+  explicitly approved; not Q2-final or a full-corpus release.
+- [x] 2026-11-29: **Four-state functional rehearsal:** Cold build/request routes
+  use actual source-only/annual/monthly/precomputed caches, verify allowed query
+  paths and deliver all 21 exact reference outputs plus source/SJE controls.
+  [Evidence](docs/VERIFICATION_AUDIT_REGISTER.md). Lifecycle cadence, updates,
+  warm-cache policy, copy overhead, identities and publication replication remain open.
+- [x] 2026-11-29: **Owner: establish working Q2 and open Phase 2 development.**
+  Initial questions, evidence/comparison boundaries and iterative final-freeze/
+  independent-Control sequence are approved. [Working contract](tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md).
+- [x] 2026-11-29: **Initial Phase 2 bounded preflight:** 55 Scala tests,
+  admission/11 joint-gate Bash cases, unchanged FY03 smoke and real two-year
+  monthly/annual financial/report validations pass. Four serial/two-worker
+  functional runs are not the four lifecycle cost points.
+  [Commands and evidence](docs/VERIFICATION_AUDIT_REGISTER.md).
+- [ ] **Publication measurement sequence (owner, 2026-11-29):** Configure and
+  prove the tests on the larger Windows machine, then repeat frozen experiments
+  on the Intel Mac with complete measurement, equivalence and replication gates.
+  Keep Windows development observations separate from publication measurements.
 - [ ] **Q2/Paper 1 progression (owner, 2026-11-29):** Freeze lifecycle requirements
   stages and explicit separate left-wall, IL and right-wall CKB configurations;
   measure equivalent answers including annual replay. Define engine/configuration
@@ -66,6 +109,27 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## AI and financial exploration (Track D / AIM)
 
+- [x] 2026-11-29: **Report-derived evidence graph:** Scala `ReportEvidenceGraph`
+  turns an accepted engine relationships report into a bounded multi-parent
+  evidence graph (verbatim leaves, exact reconciled roll-ups); real FY2031/32
+  derivation and navigation pass on the frozen runtime.
+  [Usage](tracks/D-experiment/aim/Q2_PROCESS.md); [audit](docs/VERIFICATION_AUDIT_REGISTER.md).
+- [ ] **QILM scorer scope (owner approval needed before any Python):** proposed
+  DAG-frontier candidate scorer over the three matched encodings, frozen cached
+  BERT-tiny plus learned heads, on Scala-produced graph cases; scope description
+  pending owner review.
+- [x] 2026-11-29: **First bounded linked-aggregate representation/interaction:**
+  Scala fixture/reader validates 47 nodes/78 links, shared intersections, exact
+  signed/zero/unavailable values and matched three-way evidence below 32 KiB.
+  Ten tests and real command-file navigation/export pass; extreme decimal
+  expansion is rejected before materialization. [Usage](tracks/D-experiment/aim/Q2_PROCESS.md).
+  This is development evidence, not a trained DAG-aware model.
+- [ ] **Phase 2 aggregate-DAG exploration (owner, 2026-11-29):** Declare a bounded
+  working graph/frontier and memory budget; preserve node scope, typed measures,
+  availability and explicit non-additive links in all three matched encodings.
+  Test useful unseen paths/combinations, quantity/graph ablations and unsupported
+  requests/abstention before freezing fresh grouped evaluation cases. The existing
+  fixed-branch selector is not this model. [Initial scope](tracks/D-experiment/aim/Q2_PROCESS.md).
 - [ ] **2026-11-18 proposed continuation pilot:** Author 6–10 development conversations asking for useful next financial responses and associated measures without requiring users to specify categories. Separate retrieved facts from predicted responses; review usefulness, numerical accuracy and abstention before selecting a matched training design. See [Q2 process](tracks/D-experiment/aim/Q2_PROCESS.md#proposed-next-step-a-small-continuation-pilot).
 
 - **Native-AI exploration (owner, 2026-11-14; historical Phase 1b wording):** Design reusable conditional exploration of corpus dimensions, measures and learned concepts; define exact versus estimated answers, held-out question combinations and a bounded Intel pilot. Keep prior task-specific tests as limited evidence. See `tracks/D-experiment/CODEX_REFLECTIONS.md`, 2026-11-14 entry. Do not select a runtime/model or claim capacity without investigation.

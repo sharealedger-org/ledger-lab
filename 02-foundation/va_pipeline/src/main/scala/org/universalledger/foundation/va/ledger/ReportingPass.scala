@@ -109,6 +109,8 @@ object ReportingPass {
     val refOut = output("reference_attributes.csv", Seq("table", "key", "attribute", "value", "source", "record"))
     val packets = output("analysis_packets.csv", Seq("vendor_id", "kind", "source", "record", "canonical_record_csv"))
     val relationOut = output("relationships.csv", Seq("vendor_id", "fiscal_year", "event", "currency", "agency", "fund", "commodity", "contract_id", "amount", "rows", "absolute_amount", "absolute_share_within_event_currency", "contract_status", "agency_description", "fund_description"))
+    val aggregateNodes = output("aggregate_nodes.csv", Seq("vendor_id") ++ AggregateEvidenceGraph.nodeHeader)
+    val aggregateLinks = output("aggregate_links.csv", Seq("vendor_id") ++ AggregateEvidenceGraph.linkHeader)
     val activity = output("vendor_activity.csv", Seq("vendor_id", "fiscal_year", "side", "event", "rows", "direct_amount", "offset_amount", "negative_direct_rows", "observed_periods", "largest_inactive_month_gap", "period_grain"))
     val movementNames = Seq("po_count", "max_monthly_agencies", "max_monthly_classes", "committed_amount", "annual_distinct_agencies", "annual_distinct_classes", "signed_direct_po_count", "signed_direct_po_amount")
     val balanceNames = Seq("debit_amount", "offset_amount", "ledger_rows", "distinct_accounts", "distinct_periods")
@@ -206,16 +208,51 @@ object ReportingPass {
           }
         }
       }
+      // Aggregate-evidence DAG view: same streamed signed relationship cells.
+      // Roll-ups use the existing bounded/spilling sums; leaves emit inline.
+      val rollups = reportSums("aggregate_rollup_partials")
+      def aggregateGuard(value: String): String = if (value.isEmpty) "(empty)" else value
+      def aggregateId(scope: Vector[(String, String)]): String =
+        scope.map { case (d, value) => s"$d=$value" }.mkString("|")
+      def aggregateNode(scope: Vector[(String, String)], fy: String, currency: String,
+                        amount: BigDecimal, n: Long): Unit = {
+        val id = aggregateId(scope); val rendered = AggregateEvidenceGraph.scopeCsv(scope)
+        row(aggregateNodes, current, id, "reporting_pass_relationships", "relationships_signed_rollup",
+          rendered, "amount", currency, s"FY$fy", "observed", amount)
+        row(aggregateNodes, current, id, "reporting_pass_relationships", "relationships_signed_rollup",
+          rendered, "rows", "count", s"FY$fy", "observed", n)
+      }
       relationships.foreach { (k, v) =>
         val s = Sum(v(0), v(1).toLongExact); val absolute = v(2)
         val denom = eventAbs((k(0), k(1), k(2)))
         val status = if (k(6).isEmpty || k(6) == "0") "unattributed" else dimension("contract", k(0).toInt, k(6))._2
         relationOut.println(csv(Seq(current) ++ k ++ Seq(s.amount, s.rows, absolute, if (denom == 0) BigDecimal(0) else absolute / denom, status, lookup("aRefAgencyCSV.txt", k(3))._1, lookup("aRefFundCSV.txt", k(4))._1)))
+        val rootScope = Vector("currency" -> aggregateGuard(k(2)), "fiscal_year" -> k(0), "vendor" -> current)
+        val eventScope = (rootScope :+ ("event" -> aggregateGuard(k(1)))).sortBy(_._1)
+        val agencyScope = (rootScope :+ ("agency" -> aggregateGuard(k(3)))).sortBy(_._1)
+        val leafScope = (rootScope ++ Vector("event" -> aggregateGuard(k(1)), "agency" -> aggregateGuard(k(3)),
+          "fund" -> aggregateGuard(k(4)), "commodity" -> aggregateGuard(k(5)),
+          "contract_id" -> (if (k(6).isEmpty) "0" else k(6)))).sortBy(_._1)
+        Seq(rootScope, eventScope, agencyScope).foreach { scope =>
+          rollups.add(scope.flatMap(p => Seq(p._1, p._2)), s.amount, BigDecimal(s.rows))
+        }
+        aggregateNode(leafScope, k(0), aggregateGuard(k(2)), s.amount, s.rows)
+        row(aggregateLinks, current, aggregateId(eventScope), aggregateId(leafScope), "refines_scope")
+        row(aggregateLinks, current, aggregateId(agencyScope), aggregateId(leafScope), "refines_scope")
         row(coverage, current, k(0), "contract", k(6), status)
         Seq("agency" -> ("aRefAgencyCSV.txt", k(3)), "fund" -> ("aRefFundCSV.txt", k(4))).foreach {
           case (label, (table, value)) => row(coverage, current, k(0), label, value, lookup(table, value)._2)
         }
       }
+      rollups.foreach { (k, v) =>
+        val scope = k.grouped(2).map(p => p(0) -> p(1)).toVector
+        val dims = scope.toMap
+        aggregateNode(scope, dims("fiscal_year"), dims("currency"), v(0), v(1).toLongExact)
+        if (scope.size == 4)
+          row(aggregateLinks, current, aggregateId(scope.filter(p => Set("currency", "fiscal_year", "vendor")(p._1))),
+            aggregateId(scope), "refines_scope")
+      }
+      vendorCrossBytes += rollups.bytes; vendorCrossPasses += rollups.passes; rollups.close()
       val assignments = dims.filter(_.kind == "synthetic_assignment")
       require(assignments.size <= 1, s"Ambiguous synthetic assignment: $current")
       synthetic.foreach(_.finishVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id"))))

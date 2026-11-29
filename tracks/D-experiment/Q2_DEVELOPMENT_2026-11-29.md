@@ -1,5 +1,331 @@
 # Q2 development: Paper 1 progression and Phase 2 readiness
 
+## 2026-11-29 11:41:53 AZT (UTC-07:00) - Three-axis channel framing and five-configuration design approved
+
+**Author:** Copilot, recording direct owner discussion and decisions on 2026-11-29.
+The owner approved this design and the read-only horizon measurement. These are
+development decisions at the current fixture scale, not publication parameters,
+Q2-final or a full-corpus release.
+
+### The missing axis: service horizon
+
+The owner identified that the engine comparison needs a third axis: **time**
+(service horizon). Cost is not a scalar per architecture point; it is a
+trajectory. Each configuration has a build-cost intercept at day 0, a slope from
+request cadence, and a slope from update cadence. Because cost only accumulates
+along time, the surface over (architecture, horizon) is a **rising channel**,
+not a bowl:
+
+- **Left bank:** request cadence. Each request-day adds a full replay to
+  configurations left of the IL; the bank grows with cumulative requests.
+- **Right bank:** update cadence plus storage. Each data-day forces
+  configurations right of the IL to refresh retained answers.
+- **Floor:** the locus of cheapest architecture at each horizon. At day 0 the
+  floor sits at the left edge (keep-nothing has no build cost) and migrates
+  toward the IL as requests accumulate. Its settled position is set by the
+  request:update cadence ratio; different businesses have different floors on
+  the same surface.
+
+Paper 1's U is a vertical slice of this channel at one unstated horizon.
+Two new measurable claims replace assumptions: the **floor's position** for a
+declared cadence ratio, and the **floor's flatness** (sharp optimum versus a
+broad near-equivalent range). Architects stand at the channel mouth where the
+left bank has not yet risen; that is the visibility failure the monograph argues.
+
+### Five configurations, not four
+
+The owner identified that the retained-report catalog is not the right wall.
+Keeping exactly the required answers is **demand-driven materialization**, a
+finite interior point. The true right wall is **anticipatory precomputation**
+for unknown questions, which is what conventional GL-plus-marts architecture does.
+
+| # | Configuration | Retained state | Point proven |
+|---|---|---|---|
+| 1 | Left wall: source replay | Nothing derived | Query-side wall is real and time-dependent; measured, with the 21x independent-arrival multiplier |
+| 2 | Annual IL | Annual SJE/GL/ledger | Fallback tax: retention below question grain pays measured replay for equivalent answers |
+| 3 | Monthly IL | Monthly SJE/GL/ledger | Floor candidate: state at question grain, flattest combined slopes |
+| 4 | Required-report catalog | The 21 reports only | Demand-driven materialization is an interior point, not a wall; cheap read-only, acquires the update slope when data moves |
+| 5 | Right wall: GL + anticipatory stores | GL balances (step 20) and permutation structures (step 21) only | Cost of anticipating unknown questions, plus **capability failure**: GL-grain state destroys vendor/date detail, so the required catalog cannot be served from it and must pay replay anyway |
+
+Configuration 5 indicts the conventional pattern twice: it pays for anticipation
+and still fails the actual questions. Step 21 capacity remains a sizing bound,
+not measured materialized storage.
+
+### Request arithmetic and measurement sequence
+
+- In this engine one reporting pass emits all 21 views from one traversal, and a
+  single-question request costs the same traversal. The independent-arrival
+  point is therefore the measured per-request replay cost multiplied by 21,
+  labeled as arithmetic on a measured unit, not 21 physical runs.
+- **Read-only round (now):** frozen two-year data; build at day 0; full-catalog
+  requests at simulated epochs 0/30/60. Separates the left bank and the annual
+  fallback from the IL. Points 4-5 look artificially cheap here by design.
+- **Append-only update round (next):** forward-arriving new periods raise the
+  right-side slopes without invalidating prior answers.
+- **Back-dated corrections are Phase 3.** Owner decision: drift between
+  retained stores comes from back-dated transactions and correction propagation,
+  which belong with Phase 3 generated-event work. The inter-store
+  reconciliation tax (the M(M-1)/2 term) also needs multiple real stores or the
+  Control's conventional implementation; one CKB engine shows write
+  amplification and storage, not inter-store drift.
+- Day-one left wall and IL costs are expected to be close, because reporting
+  consumes SJEs and posted ledgers, so even the left wall transiently generates
+  and posts before answering. Separation comes from recurrence; a one-day
+  measurement would honestly show almost no curve.
+
+At the current 224-source fixture, slopes are real but small and fixed JVM
+overhead is a visible fraction; results prove the surface exists and are labeled
+development evidence. Scale-up and Intel Mac publication replication are later
+gates. Model-side (QILM/aggregate-DAG) work is paused per owner instruction
+until this cost round is recorded.
+
+## 2026-11-29 10:52:01 AZT (UTC-07:00) - Initial four configurations and graph interaction pass
+
+**Author:** Copilot; direct Windows execution and independent receipt inspection.
+The owner-approved bounded four-state rehearsal passes: source replay, annual,
+monthly and precomputed reports all deliver the same 21 exact reference views
+and 224-source/448-SJE financial controls. Physical reusable caches contain
+0/8/8/21 files respectively; actual query input paths and cache hashes verify.
+Build diagnostics are not reusable cache, but their work and storage are not
+automatically free. See the [audit outcome](../../docs/VERIFICATION_AUDIT_REGISTER.md)
+for bytes, runtime identities, failures, controls and measurement limitations.
+
+The Scala linked-aggregate prototype now produces and consumes 47 nodes, 78
+links and 188 exact quantity records in all three encodings under 32 KiB each.
+Its actual interaction follows shared period/agency intersections and distinguishes
+signed values, observed empty scopes and unavailable detail. The hardened reader
+rejects excessive decimal expansion and incremental encoding overflow before
+unbounded materialization; ten focused/regression tests and the unchanged
+baseline pass. [Usage and limits](aim/Q2_PROCESS.md).
+
+This closes the **first functional rehearsal**, not the cost or model experiment.
+Next cost gate: declare service horizon, query/update cadence and warm-cache
+policy, fill identity/measurement gaps, then replicate before selecting a curve.
+Next model gate: inspect/revise useful development investigations, select the
+model/tokenizer and numeric context/weight-memory budgets, then define fresh
+grouped cases and graph/quantity falsifiers. Existing cases are development-exposed.
+The current reader holds one bounded complete graph; general cross-grain/source
+dependencies and external load/release frontiers remain future work.
+No learned DAG-aware model or native neural path has been trained. The Intel Mac
+remains the publication measurement host, and full-corpus execution stays paused.
+
+## 2026-11-29 10:03:50 AZT (UTC-07:00) - Starting contracts approved; bounded graph workload
+
+**Author:** Copilot; direct owner response. The owner approved both proposed
+starting contracts below: the four retention configurations/finite 21-report
+catalog and the 64-node/128-link/32-KiB graph budget with a separate 512-MiB
+reader allowance. These are development settings, not publication parameters
+or a full-corpus release.
+
+Graph workload: extend the existing Scala `QilmFixture` test-data producer to
+emit one explicitly synthetic linked-aggregate fixture. A new post-report
+`AggregateEvidenceGraph` consumer reads bounded headered node/quantity and link
+CSVs, validates identities, source/grain/scope refinement, acyclicity and
+availability, renders identical evidence three ways, and supports exact
+multi-step navigation. It neither posts nor aggregates production transactions.
+All reference arithmetic stays in the existing Scala synthetic fixture producer.
+
+Node schema: `node_id,source_id,grain,scope,measure,unit,period,availability,value`;
+scope is a nested CSV sequence of categorical dimension/value pairs. Multiple
+quantity records belong to one node. Link schema:
+`parent_id,child_id,relation`, initially `refines_scope`. Shared children encode
+intersections without authorizing sums across overlapping parents.
+Observed zero and unavailable values remain different typed states.
+
+Input CSV bytes combined and each complete encoded evidence packet must fit
+32 KiB; at most 64 nodes/128 links. Reject oversized/malformed evidence explicitly,
+without truncation or variant-specific evidence selection. Native quantities
+use an independent typed Scala payload, not numbers passed to a language encoder.
+Model/tokenizer selection and training are still outside this representation test.
+
+No CKB placement is claimed: this is a bounded post-engine research consumer,
+not a new measured financial perspective or a GenevaERS runtime substitute.
+No authoritative journal duplication, new sort, SJE generation or application
+is introduced. Exported evidence must be consumed by the actual graph reader
+and navigation transcript. Test multiple parents, exact signed/zero/missing
+quantities, malformed/duplicate/dangling/cyclic records and measurable budget
+overflow; preserve the original flat explorer/selector tests. Record CSV/encoding
+bytes, counts and Windows JVM high-water/CPU separately from financial runs.
+
+## 2026-11-29 09:31:13 AZT (UTC-07:00) - Annual recovery proof and proposed next development contracts
+
+**Author:** Copilot. Direct implementation trace and bounded Windows execution;
+the proposals below are not owner-approved wall/budget decisions or Q2-final.
+
+The annual report does not match the monthly movement-history answer. Replaying
+the retained raw sources through the existing monthly Scala TTL/ARE/post/report
+path recovers all 21 reference views exactly, plus identical 224-source/448-SJE
+financial controls. The unchanged FY03 baseline passes. See the
+[audit outcome](../../docs/VERIFICATION_AUDIT_REGISTER.md) and external evidence
+`G:\ledger-lab-runtime-data\phase2-annual-replay-20261129`.
+This proves one recovery batch, not a total lifecycle cost or annual-journal-only
+reconstruction. Existing sources, rules and source locators remain necessary
+declared recovery operands; their retention is not free.
+
+### Proposed initial four-state development comparison
+
+Use the existing two-year synthetic fixture and 21 declared report views as a
+finite starting answer catalog, not every possible financial question. These
+would be **retention contracts**, not labels for the current identical runner:
+
+| Configuration | Reusable state beyond common immutable sources/references | Required-answer route |
+|---|---|---|
+| Source-replay wall | No normalized journal, ledger or summary cache | Fresh Scala transformation, sort, post and reporting on each request batch |
+| Annual | Annual-period SJE and GL/ledger state; no monthly answer cache | Annual-supported answers directly; measured source replay for missing subannual answers |
+| Monthly | Monthly-period SJE and GL/ledger state; no required-report cache | Produce required answers from declared retained state |
+| Precomputed-report wall | The complete required report catalog; no additional reusable journal/ledger cache | Read maintained report answers; missing scopes fail or incur declared replay |
+
+Common source retention applies to all four; diagnostic experiment evidence is
+separate from reusable state. Actual materialization, including incidental
+partitions written by existing steps, must still be charged even if later
+discarded. Enforce profile-specific production/retention and actual downstream
+reads before measuring: a catalog or directory label alone is not enforcement.
+The precomputed wall is finite, not an exhaustive permutation universe.
+Combined-output CKB remains a separate engine/configuration comparison.
+
+For a first **functional rehearsal**, use one cold build and one request batch
+over FY2031-32, with no warm query cache or updates. Record build and recovery/
+query work separately. This narrow rehearsal cannot establish a lifecycle
+ranking: the publication protocol must subsequently fix a service horizon,
+query/update cadence, common required answers and replication before pricing.
+New DAG-driven answers may revise the catalog before Q2-final.
+
+### Proposed first linked-aggregate budget
+
+Start with an explicitly synthetic, Scala-produced graph fixture: at most
+64 nodes, 128 directed links and 32 KiB of UTF-8 serialized evidence **per
+encoding**. Reject an over-budget case for all variants rather than silently
+dropping different evidence. Prose, text-number tuples and native typed
+quantities must carry the same node identities, quantities, availability,
+scopes and relationships. A 512-MiB reader JVM is a separate process allowance,
+not proof of resident graph size or the language-model memory budget.
+
+Exercise multiple parents, non-additive overlapping scopes, observed zero
+versus unavailable values, signed amounts, units and unsupported detail.
+Validate acyclicity and exact reference identities, then replay a small set of
+multi-step development investigations. Record graph bytes/counts and process
+memory; select a model/tokenizer and explicit context/weight-memory limits only
+after this representation is useful. No model training or new Python is
+authorized by this proposal. It is a bounded representation/interaction test,
+not yet learned navigation, a financial execution DAG or a cost-curve engine.
+
+Wall retention/catalog and initial graph budgets need an explicit starting
+decision before their affected implementation. The full-corpus run stays paused.
+
+## 2026-11-29 08:32:56 AZT (UTC-07:00) - Working Q2 established; Phase 2 development opened
+
+**Author:** Copilot. Direct owner decisions on 2026-11-29. The owner accepted
+the initial Q2 contract and directed: document it, then run the initial tests
+as the first step of Phase 2. This opens development, not Q2-final or acceptance
+of a cost curve. It supersedes earlier statements that Phase 2 entry is still
+unapproved. No manuscript is stored or edited in this repository.
+
+### Initial questions and paper progression
+
+1. **Architecture/lifecycle cost:** On the same synthetic population and required
+   answers, measure the annual, monthly and two separately wall-configured CKB
+   alternatives. These are the four intended opening points for Paper 3,
+   extending Paper 1. Declare each configuration's actual retained state and
+   output capability before measuring it; four points do not establish a smooth
+   bowl or a minimum. Annual must pay for recovering required subannual answers.
+2. **Engine and configuration:** Compare the independently developed Control
+   trajectory and declared CKB strategies, including a possible configuration
+   answering both walls with shared work. Carry forward Phase 1 engine evidence
+   with its original hardware/workload qualifications. Configuration is part of
+   attainable engine behavior; changed state and strategy are not an isolated
+   engine-speed effect. Lack of cost-curve visibility inhibiting configuration
+   development is a hypothesis to investigate, not proof of impossibility.
+3. **Quantity-informed exploration:** Extend Paper 2's development into Paper 4:
+   compare prose, text-number tuples and native typed quantities over the same
+   linked aggregate evidence. Can a model select useful, supported exploration
+   paths beyond a rehearsed question catalog under a declared chat-sized memory
+   budget? The existing fixed-branch selector is mechanism evidence, not the
+   new conversational or DAG-aware model.
+4. **Phase 3 anticipation:** Project what generated financial events, downstream
+   application, correction propagation and controls could add to the cost
+   progression. Label these projections unmeasured; opening Phase 2 does not
+   require implementing allocation/reclass or all later engines.
+
+### Common comparison contract
+
+- Financial alternatives must serve identical required answers, financial
+  processes, update/query cadence and service horizon. Freeze these operands
+  before admitting a measured point. Missing capability requires measured replay
+  or explicit failure, not a cheaper success on fewer questions.
+- Account for preparation, retained inputs/state, compute, sort/spill passes,
+  materialization, updates, query/replay, controls and orchestration. A genuinely
+  shared pass is charged once. Existing cost proxies are not lifecycle prices.
+- Distinguish the financial execution DAG from the aggregate-evidence DAG.
+  Aggregate nodes carry identity, measure/unit, period, grain, population scope,
+  availability and explicit links. Overlapping branches are not additive
+  partitions. Unknown evidence, observed zero and unsupported detail differ.
+- All three model encodings receive the same nodes, links and quantities.
+  Preserve categorical identifiers and exact Scala reference values. Do not
+  confer more evidence or answer-bearing labels on the native variant.
+- Declare resident aggregate bytes, node/edge counts, language-context use and
+  model/process memory for each prototype. A bounded working frontier may load
+  and release branches; memory restricts resident breadth/detail, not necessarily
+  ultimate drill depth. No duplicate authoritative event store is required.
+  The existing explorer's 20,000-cell cap is not an approved new model budget.
+- Freeze fresh, grouped evaluation cases after development. Include unseen
+  combinations/paths, alternative useful continuations, quantity and graph-link
+  ablations, empty/unsupported scopes, sign/unit/missingness checks and justified
+  abstention. Useful navigation and exact financial answers are separate criteria.
+
+### Development and publication machines
+
+Use this larger Windows machine for initial configuration, implementation,
+falsifiers and functional validation. Its observations remain development
+evidence, separately identified by hardware, runtime, input and protocol.
+Once tests/configurations are proven here, repeat the frozen experiments on the
+Intel Mac for the measurements intended for publication. Do not substitute
+Windows timings for those measurements or combine unlike-machine runs into one
+matched curve. Publication still requires the full measurement/equivalence and
+replication gates, not merely moving an executable to the Mac.
+
+### Development sequence and independence
+
+Working Q2 -> repository development and inspection -> evidence-driven revision
+with versioned changes -> final comparison contract -> independent Control
+handoff. Both systems must answer the same final version. Control receives the
+requirements, data and acceptance criteria, not CKB solutions, this reasoning,
+model results or prescribed architecture/curve choices. Observe which
+configuration options Control develops independently.
+
+Model architecture, graph loading and the final question suite may emerge during
+development; they are not prerequisites for this opening. Numeric budgets,
+wall-state contracts and lifecycle operands must be explicit before their
+affected tests/measurements. Existing pilot cases are exposed development data.
+
+### First authorized step: bounded preflight
+
+Before new engine/model implementation, run the existing focused financial,
+synthetic-generation, streaming/provenance, reporting-partition, Windows-resource,
+tuple-explorer and QILM-fixture Scala tests; the admission/joint-gate Bash tests;
+and the unchanged FY03 smoke fixture. Exercise the named two-year
+`phase2_generation_v1/fixture.csv` through real Scala generation, TTL/ARE, posting
+and concurrent financial/report validation for monthly and annual periods.
+Use immutable runtime identities and new output roots outside the repository.
+
+Falsifiable claim: the current development substrate still produces and consumes
+the declared balanced, traceable financial records and bounded reporting outputs
+under its existing contracts. This is not a claim that the four lifecycle
+configurations, annual fallback or DAG-aware learned exploration are implemented.
+Record commands, failures, controls and evidence in the
+[audit register](../../docs/VERIFICATION_AUDIT_REGISTER.md) and
+[Track D status](STATUS.md). Full-corpus execution is not part of this first
+bounded step; the prior full-flow pause is not silently released.
+
+**Initial outcome:** The documented first step completed on Windows: 55 Scala
+tests, admission/11 joint-gate Bash cases, unchanged FY03 smoke, real 224-source/
+448-SJE monthly and annual production, and four serial/two-worker joint
+validations passed. File/stream financial controls and 21 full-record report
+views per same-granularity worker comparison match exactly. A private-driver
+admission initialization failure was preserved before the corrected attempt.
+See the [audit outcome](../../docs/VERIFICATION_AUDIT_REGISTER.md) for commands,
+receipts and limits. These four functional validations are not the four intended
+lifecycle cost points; no new DAG-aware model or model training was performed.
+
 ## 2026-11-29 03:03:27 AZT (UTC-07:00) - From a cost curve to a progression of cost curves
 
 **Author:** Copilot, current CKB-side session. This records direct discussion

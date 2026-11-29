@@ -1,5 +1,92 @@
 # Track D: Primary research experiment
 
+**Gold code location, 2026-11-29:** The owner moved the Gold code files from
+Downloads to `G:\ledger-lab-gold-data`. Codex confirmed the directory exists.
+
+**2026-11-29 engine-emitted aggregate evidence:** The shared Scala reporting
+pass emits vendor-keyed nodes and links from signed relationship cells.
+Serial and two-worker runs match all 23 views, input manifests and financial
+controls (224 source pairs, 448 SJEs). The
+FY2031/FY2032 monthly fixture preserves all 21 prior serial report files
+byte-for-byte. All ten relationship cells match the emitted leaf amounts and
+row counts. The reader navigates both parents and exports three evidence
+encodings. The unchanged FY03 smoke passes. See the
+[audit register](../../docs/VERIFICATION_AUDIT_REGISTER.md) and
+[reader instructions](aim/Q2_PROCESS.md).
+
+
+**2026-11-29 read-only horizon round passed (first measured trajectories):**
+Owner approved the three-axis channel framing and five configurations. All 15
+request batches (5 configurations x 3 epochs) match the 21 reference views and
+exact financial controls. Cumulative seconds (build + 3 epochs, tiny fixture):
+left wall 298, annual 364 (+66 build that served no required answer), monthly
+IL 167, report catalog 110, GL wall 403. Measured failures: annual state
+answered cheaply but failed exact monthly equivalence; GL/permutation state
+could not feed the declared consumers at all (retained failed attempt).
+Monthly IL overtakes the left wall during the second request epoch; the
+catalog's read-only win awaits the append-only update round before any
+right-side conclusion. Independent arrival = 21x the measured 99.3-second
+request unit (arithmetic). An externally aborted first attempt is preserved.
+[Audit outcome](../../docs/VERIFICATION_AUDIT_REGISTER.md); evidence:
+`G:\ledger-lab-runtime-data\phase2-horizon-20261129-v2`. Development evidence
+only: overhead-dominated absolute numbers, no updates, no replication, no
+lifecycle pricing. Next: append-only update round; tonight's planned Windows
+full-corpus run establishes a **new baseline** (owner 2026-11-29) rather than
+reconstructing Intel Mac parity; Mac reruns later supply publication numbers.
+
+**2026-11-29 four-state and graph rehearsals passed:** Owner approved the starting
+retention/catalog and graph budgets. All four cold-build/request configurations
+(source replay, annual, monthly, finite precomputed reports) match all 21 reference
+views and 224-source/448-SJE controls. Physical caches are 0/8/8/21 files;
+query input paths, hashes and released leases verify.
+The bounded Scala graph producer/reader consumes 47 nodes/78 links; all three
+encodings fit 32 KiB and exact exports/navigation pass. Ten tests and the
+unchanged baseline pass after decimal-expansion/incremental-byte hardening.
+Earlier test/budget/stdin failures are retained. [Audit](../../docs/VERIFICATION_AUDIT_REGISTER.md),
+[graph usage](aim/Q2_PROCESS.md), [working Q2](Q2_DEVELOPMENT_2026-11-29.md).
+Four-state evidence: `G:\ledger-lab-runtime-data\phase2-next-20261129-v2`;
+final graph: `G:\ledger-lab-runtime-data\phase2-graph-budget-final-20261129`.
+These are bounded Windows functional observations, not lifecycle pricing,
+general cross-grain DAG support or trained-model results. Next: lifecycle
+cadence/cache/update/measurement contracts and model/context budgets/fresh
+investigation cases. Intel Mac publication repeats and Control handoff remain
+later gates; full-corpus execution stays paused.
+
+**2026-11-29 bounded annual recovery passed:** Existing annual movement history
+fails exact monthly-answer equivalence, as expected. Fresh source replay through
+the unchanged Scala monthly financial/report path recovers all 21 reference
+views and exact 224-source/448-SJE controls; unchanged FY03 smoke passes.
+Hashes, two reporting JVM resource receipts, joint-stage overlap and released
+admission leases verify. [Audit](../../docs/VERIFICATION_AUDIT_REGISTER.md);
+evidence: `G:\ledger-lab-runtime-data\phase2-annual-replay-20261129`.
+This is one development batch, not lifecycle pricing or annual-journal-only
+recovery. Next decision: the [proposed four-state/catalog and graph-budget
+contracts](Q2_DEVELOPMENT_2026-11-29.md). No wall-profile enforcement, linked-DAG
+prototype or new model training is claimed; full-corpus execution stays paused.
+
+**Phase 2 opened, 2026-11-29:** Owner approved
+[working Q2](Q2_DEVELOPMENT_2026-11-29.md) and directed documentation followed by
+initial bounded tests. The opening covers four intended synthetic architecture
+points, independent Control/engine/configuration comparisons, and memory-bounded
+quantity-informed exploration of linked aggregates. Develop and prove tests on
+this larger Windows machine, then repeat frozen experiments on the Intel Mac
+for publication measurements. Initial preflight passed: 55 Scala tests,
+admission/11 joint-gate Bash cases, unchanged FY03 smoke and real two-year
+monthly/annual fixture validation (224 sources/448 SJEs each). All four
+serial/two-worker joint validations passed; each same-granularity report
+comparison matches 21 full-record views and input manifests. Independent
+file/stream controls match; stage overlap, Windows JVM receipts and released
+leases verify. The private driver's first admission-initialization failure is
+retained separately. Evidence:
+`G:\ledger-lab-runtime-data\phase2-initial-20261129-v2`; see the
+[audit outcome](../../docs/VERIFICATION_AUDIT_REGISTER.md).
+No four-point lifecycle curve or DAG-aware model is implemented by this opening.
+Q2 remains revisable before the final same-requirements Control handoff.
+The full-corpus flow remains paused; the first authorized step is bounded.
+Next development gates are explicit wall/lifecycle contracts and annual
+common-answer fallback, plus the bounded aggregate-DAG representation and fresh
+exploration tests. No new learned model was trained by this preflight.
+
 **Flow readiness, 2026-11-29 (bounded validation complete):** Shared CPU/free-memory admission
 passes its Windows Bash failure/signal/resource tests. The unchanged FY03
 financial fixture passes (1,520 SJE rows, 442 ledger rows, zero ledger amount

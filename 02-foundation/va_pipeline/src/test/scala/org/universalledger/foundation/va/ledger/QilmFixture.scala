@@ -146,8 +146,61 @@ object QilmFixture {
     Files.write(out.resolve("FIXTURE_COMPLETE"), "224 populations; 448 questions; 1792 candidates\n".getBytes(UTF_8))
   }
 
-  def main(args: Array[String]): Unit = {
-    require(args.length == 1, "Usage: QilmFixture NEW_OUTPUT_DIRECTORY")
-    generate(Paths.get(args(0)))
+  def generateGraph(out: Path): Unit = {
+    import AggregateEvidenceGraph._
+    require(!Files.exists(out), s"Graph fixture output already exists: $out")
+    val p = population("graph-development", 5, 701)
+    verify(p)
+    val scopes = Vector(Vector.empty[(String, String)]) ++ branches.flatMap { dimension =>
+      (0 until 4).map(k => Vector(dimension -> s"group-$k"))
+    } ++ Vector(Vector("period", "agency"), Vector("vendor", "agency")).flatMap { dimensions =>
+      for (a <- 0 until 4; b <- 0 until 4)
+        yield Vector(dimensions(0) -> s"group-$a", dimensions(1) -> s"group-$b").sortBy(_._1)
+    }
+    def id(scope: Vector[(String, String)]): String =
+      if (scope.isEmpty) "root" else scope.sortBy(_._1).map { case (dimension, value) =>
+        s"$dimension-${if (scope.size > 1) value.stripPrefix("group-") else value}"
+      }.mkString("__")
+    def quantities(events: Vector[Event]): Vector[Quantity] = {
+      Vector(false -> "reference", true -> "current").flatMap { case (current, period) =>
+        val t = total(events.filter(_.current == current))
+        Vector(Quantity("amount", "USD", period, Some(BigDecimal(t.cents, 2))),
+          Quantity("rows", "count", period, Some(BigDecimal(t.rows))))
+      }
+    }
+    val available = scopes.map { scope =>
+      val events = p.events.filter(e => scope.forall { case (dimension, value) =>
+        s"group-${e.keys(branches.indexOf(dimension))}" == value
+      })
+      Node(id(scope), p.id, "synthetic_group_intersection", scope, quantities(events))
+    }
+    val zero = Node("observed-empty", p.id, "synthetic_group_intersection",
+      Vector("period" -> "observed-empty-bin"), quantities(Vector.empty))
+    val unavailable = Node("unavailable-detail", p.id, "synthetic_group_intersection",
+      Vector("contract" -> "unsupported-detail"), quantities(Vector.empty).map(_.copy(value = None)))
+    val nodes = available ++ Vector(zero, unavailable)
+    val links = available.filter(_.scope.nonEmpty).flatMap { child =>
+      child.scope.map { case (dimension, _) => Link(id(child.scope.filterNot(_._1 == dimension)), child.id) }
+    } ++ Vector(Link("root", zero.id), Link("root", unavailable.id))
+    val graph = checked(nodes, links)
+    Files.createDirectories(out)
+    val nodeRows = graph.nodes.flatMap(n => n.quantities.map(q =>
+      ReportingSupport.csv(Vector(n.id, n.source, n.grain, scopeCsv(n.scope), q.measure,
+        q.unit, q.period, q.availability, q.value.map(_.bigDecimal.toPlainString).getOrElse("")))))
+    Files.write(out.resolve("nodes.csv"),
+      (ReportingSupport.csv(nodeHeader) + "\n" + nodeRows.mkString("", "\n", "\n")).getBytes(UTF_8))
+    Files.write(out.resolve("links.csv"),
+      (ReportingSupport.csv(linkHeader) + "\n" + graph.links.map(l =>
+        ReportingSupport.csv(Vector(l.parent, l.child, l.relation))).mkString("", "\n", "\n")).getBytes(UTF_8))
+    val loaded = load(out.resolve("nodes.csv"), out.resolve("links.csv"))
+    loaded.export(out.resolve("encodings"))
+    Files.write(out.resolve("FIXTURE_COMPLETE"),
+      s"Synthetic development graph: ${loaded.nodes.size} nodes, ${loaded.links.size} links; not held-out model evidence\n".getBytes(UTF_8))
+  }
+
+  def main(args: Array[String]): Unit = args.toVector match {
+    case Vector(out) => generate(Paths.get(out))
+    case Vector("--graph", out) => generateGraph(Paths.get(out))
+    case _ => throw new IllegalArgumentException("Usage: QilmFixture [--graph] NEW_OUTPUT_DIRECTORY")
   }
 }

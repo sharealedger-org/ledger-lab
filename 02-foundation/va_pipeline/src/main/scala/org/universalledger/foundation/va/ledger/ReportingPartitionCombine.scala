@@ -10,7 +10,8 @@ object ReportingPartitionCombine {
   import ReportingSupport._
   val vendorNames=Vector("movement_history","balance_history","reconciliation","relationships","vendor_activity",
     "aim_movements","aim_balances","aim_combined","vendor_temporal_cuts","vendor_attribute_totals",
-    "synthetic_conservation","synthetic_vendor_coverage","analysis_packets","coverage","dimension_attributes")
+    "synthetic_conservation","synthetic_vendor_coverage","analysis_packets","coverage","dimension_attributes",
+    "aggregate_nodes","aggregate_links")
   val globals=Vector("cross_vendor_totals"->6,"vendor_temporal_summary"->13,"vendor_attribute_summary"->10)
   def source(dir:File,name:String):File={val f=new File(dir,name+".csv");if(f.isFile)f else {val g=new File(dir,name+".csv.gz");require(g.isFile,s"Missing view $dir/$name");g}}
   def scan(file:File)(f:Vector[String]=>Unit):Vector[String]={val in=new Input(file,"combine",true);try {var r=in.next();while(r.nonEmpty){require(r.get.size==in.header.size);f(r.get);r=in.next()};in.header}finally in.close()}

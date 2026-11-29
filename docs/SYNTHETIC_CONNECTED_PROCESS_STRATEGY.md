@@ -1,5 +1,14 @@
 # Synthetic connected-process strategy
 
+**Phase 2 opening, owner decision 2026-11-29:** The
+[working Q2 contract](../tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md)
+is approved for initial development and bounded tests. Prove configurations on
+the larger Windows machine before frozen Intel Mac publication measurements.
+Four architecture points, engine/configuration comparisons and bounded
+aggregate-DAG exploration are the initial direction. Later generated financial
+processes remain Phase 3 projections; this does not authorize a full-corpus run
+or upgrade earlier modeled/designed capabilities to measured results.
+
 **Owner extension, 2026-11-16:** Phase 2 preparation proceeds alongside independent
 Phase 1/Papers 1–2 editing sessions. The working direction is a self-contained
 fictional corpus, calibrated using the completed reporting results, rather than

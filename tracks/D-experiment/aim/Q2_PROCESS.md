@@ -1,5 +1,137 @@
 # Q2 exploration process
 
+## Aggregate evidence emitted by reporting
+
+The shared Scala reporting pass writes `aggregate_nodes.csv` and
+`aggregate_links.csv` at the vendor break. Each relationship cell supplies
+signed amount and row-count facts. Each leaf links to an event and an agency
+roll-up under a vendor, fiscal year and currency root. Those two paths overlap.
+
+From `02-foundation/va_pipeline`, load a vendor's graph directly from the
+report output with the existing bounded reader.
+
+```bash
+sbt "runMain org.universalledger.foundation.va.ledger.AggregateEvidenceGraph --engine REPORT/aggregate_nodes.csv REPORT/aggregate_links.csv VENDOR"
+```
+
+Use `parents NODE` to inspect both links from a leaf and
+`export NEW_DIRECTORY` to write the three matched evidence encodings. The
+reader applies its 32 KiB input and 64-node limits to the selected vendor.
+The reader scans both report files to select that vendor. The CLI reports the
+total size of the two files as `input_bytes`.
+
+## Report-derived evidence graph, 2026-11-29
+
+`ReportEvidenceGraph` (main sources, beside the reader) derives a bounded
+aggregate-evidence graph from one accepted engine `relationships.csv` and a
+fiscal year: verbatim leaf cells plus exact Scala roll-ups (root, vendor,
+event, vendor-x-event) with partition reconciliation enforced before writing.
+Mixed currencies, duplicate cells and budget overflows fail closed. Output
+feeds the existing reader/encodings unchanged. Usage:
+
+```bash
+cd 02-foundation/va_pipeline
+sbt "runMain org.universalledger.foundation.va.ledger.ReportEvidenceGraph REPORT/relationships.csv 2031 NEW_OUTPUT_DIRECTORY"
+```
+
+Roll-ups are derived research evidence over accepted report cells, labeled in
+`GRAPH_SOURCE.txt`; they are not engine-emitted canonical state, and the
+synthetic-fixture graph remains available via `QilmFixture --graph`. See the
+[audit outcome](../../../docs/VERIFICATION_AUDIT_REGISTER.md) and evidence
+`G:\ledger-lab-runtime-data\phase2-report-graph-20261129`.
+
+## Bounded linked-aggregate development prototype, 2026-11-29
+
+The owner approved the [starting graph/state contracts](../Q2_DEVELOPMENT_2026-11-29.md).
+The new Scala `AggregateEvidenceGraph` is packaged beside `FinancialTupleExplorer`
+in the standalone Foundation project, following the existing research-interface
+pattern. Its logical role is Track D post-engine research, not financial
+processing, CKB placement, production perspective aggregation or a trained model.
+
+The existing `QilmFixture` can now generate a named graph fixture. Headered
+`nodes.csv` holds node/source identity, grain, a nested CSV of categorical scope
+pairs, measure, unit, period, availability and exact value. `links.csv` holds
+parent/child identity and `refines_scope`. An independent native typed payload
+has `node_id,measure,unit,period,availability,value`; quantity values are markers
+in native language text, while digit-bearing categorical identifiers remain text.
+Prose/text tuples/native text-plus-payload use the
+same evidence, including unavailable records.
+
+The complete graph is limited to 64 nodes, 128 links and 32 KiB of combined
+input CSV bytes; each complete encoding is independently limited to 32 KiB.
+Actual reads and incremental serialization are bounded, including decimal
+precision/scale expansion. Invalid or oversized cases fail explicitly; variants
+are not independently truncated. The 512-MiB JVM heap allowance and OS working
+set are separate from serialized evidence and future model context/weight memory.
+
+From the repository root, generate a **new** fixture directory and open the reader:
+
+```bash
+cd 02-foundation/va_pipeline
+sbt "Test / runMain org.universalledger.foundation.va.ledger.QilmFixture --graph ../../session-run.tmp/q2-aggregate-graph"
+sbt "runMain org.universalledger.foundation.va.ledger.AggregateEvidenceGraph ../../session-run.tmp/q2-aggregate-graph/nodes.csv ../../session-run.tmp/q2-aggregate-graph/links.csv"
+```
+
+Example development interaction:
+
+```text
+next root
+next period-group-0
+parents agency-0__period-0
+show agency-0__period-0
+show observed-empty
+show unavailable-detail
+show unsupported-event-detail
+export NEW_DIRECTORY
+quit
+```
+
+An optional third CLI argument is a bounded UTF-8 commands file. Use it for
+admitted/background execution, where stdin is not reliably inherited.
+Export produces matched encoding files, `native_quantities.csv`, byte/count
+receipts and `GRAPH_COMPLETE`; an existing output directory is rejected.
+Links refine scope, not additive partitions: shared children cannot justify
+summing overlapping parents.
+
+Windows execution passes: 47 nodes/78 links, 27,738 input bytes and encoded sizes
+22,017/20,137/30,064 bytes. Actual reader exports match the producer byte-for-byte;
+multiple parents, exact signed/zero/unavailable values and unsupported-detail
+errors are demonstrated. Tests cover malformed/duplicate/dangling/cyclic evidence,
+unit mismatch, literal quoted IDs, extreme decimal scales and all budget boundaries.
+See the [audit](../../../docs/VERIFICATION_AUDIT_REGISTER.md) and final external
+evidence `G:\ledger-lab-runtime-data\phase2-graph-budget-final-20261129`.
+
+This graph is explicitly synthetic and development-exposed. The first link
+contract is same-source/grain scope refinement only; general cross-grain/source/
+derived-measure DAG edges and a larger external loading frontier are unsupported.
+No learned ranking, conversational response, quantity/link ablation or held-out
+model result follows. Select a model/tokenizer, context/weight budgets and fresh
+grouped investigation cases after inspecting useful interactions. No new Python
+or model training is authorized by this prototype.
+
+## Working Q2 and Phase 2 opening, 2026-11-29
+
+The owner approved the [initial Q2 contract](../Q2_DEVELOPMENT_2026-11-29.md)
+and directed documentation followed by initial bounded tests. Phase 2 is open
+for development; Q2-final, the four lifecycle cost points and a DAG-aware model
+are not established by that approval.
+
+The model direction is now a memory-bounded working view of linked aggregate
+evidence supporting useful investigations beyond predefined questions.
+Distinguish this evidence DAG from the financial execution DAG. Give prose,
+text-number tuples and native typed quantities identical nodes, relationships,
+scope and quantities. Test unseen combinations/paths, quantity and graph-link
+ablations, unsupported requests and abstention; graph-loading and model choices
+remain development decisions. Preserve exact engine facts and do not duplicate
+the authoritative business-event store in the model representation.
+
+Initial implementation/tests run on the larger Windows machine. After the
+tests and configurations are proven, repeat frozen experiments on the Intel Mac
+for publication measurements, with comparable workload/resource boundaries.
+The existing selector results below remain development mechanism evidence.
+Allocation/reclass and broader generated-process work remain Phase 3 extensions,
+not prerequisites for the initial Phase 2 model.
+
 ## Explore before freezing the test
 
 Phase 2 explores whether an LLM can learn a financial language from native tuples and use it for interactive, multidimensional inquiry. The two experimental dimensions are how the model learns and which financial substrate it sees. Candidate substrates are source events, posted GL, and Instrument Ledger evidence. Allocation and reclass are outside this proposed Phase 2 scope.
