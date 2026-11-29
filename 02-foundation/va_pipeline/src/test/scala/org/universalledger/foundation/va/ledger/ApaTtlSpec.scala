@@ -227,14 +227,19 @@ class ApaTtlSpec extends AnyFunSuite {
   }
 
   // ── Test 4: agency name resolved to key (col 12 = transLegalEntityID) ───────
-  test("Step ttl: AGENCY_NAME is resolved to AGY_AGENCY_KEY in transLegalEntityID (col 12)") {
+  test("Step ttl: repeated agency names use historical reference precedence in balanced SJEs") {
     withTempDirectory("ttl-agencykey-") { tempDir =>
       val inDir  = Files.createDirectory(tempDir.resolve("VARawFiles"))
       val fyDir  = Files.createDirectory(inDir.resolve("FY 2003 Expenditure"))
       val refDir = Files.createDirectory(tempDir.resolve("data"))
       val outDir = Files.createDirectory(tempDir.resolve("out"))
       writeRefTables(refDir)
-      writeExpFile(fyDir, "Jul 2002", expRowJul)
+      Files.write(refDir.resolve("aRefAgencyCSV.txt"),
+        ("AGY_AGENCY_CODE,AGY_AGENCY_KEY,AGY_AGENCY_NAME\n" +
+          "912,160,Department of Veterans Services\n" +
+          "912,360,Department of Veterans Services\n").getBytes("UTF-8"))
+      writeExpFile(fyDir, "Jul 2002",
+        expRowJul.replace("The College of William and Mary in Virginia", "Department of Veterans Services"))
 
       standardizeAndSort.applyAPA(Map(
         "inPath"  -> inDir.toString,
@@ -249,8 +254,8 @@ class ApaTtlSpec extends AnyFunSuite {
       // The debit row (lineId=1) carries agency at col 12
       val debitRow = rows.find(_.split(",", -1)(4) == "1").get
       val agencyKey = debitRow.split(",", -1)(12)
-      assert(agencyKey == "237",
-        s"transLegalEntityID should be '237' (AGY_AGENCY_KEY for William and Mary); got '$agencyKey'")
+      assert(agencyKey == "360")
+      assert(rows.size == 2 && rows.map(r => BigDecimal(r.split(",", -1)(25))).sum == 0)
     }
   }
 

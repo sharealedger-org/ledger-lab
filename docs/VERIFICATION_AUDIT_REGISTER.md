@@ -1,5 +1,11 @@
 # Verification Audit Register
 
+**2026-11-29 APA reference compatibility fix.** Restored historical final-row precedence for duplicate APA reference labels in the Scala TTL. The source supplies agency names only. The checked-in reference order resolves Department of Veterans Services to 360. Vendor identity collision checks remain strict. All 14 APA tests and the unchanged FY03 smoke passed. A real FY03 January slice read 2,000 records and wrote 4,000 SJEs using the committed reference tables. This establishes compatibility with the prior loader rule; historical agency-key accuracy remains unverified. Evidence: session-run.tmp/full-corpus-apa-fix.
+
+## 2026-11-29 Windows full-corpus baseline attempt
+
+Codex observed a fail-closed TTL startup on FY2003–FY2006 at f57f04e. The committed aRefAgencyCSV.txt lists Department of Veterans Services under agency keys 160 and 360. The APA name-to-key loader rejected the ambiguity before posting. Launcher exit 1. The attempt supplied no corpus timing or equivalence evidence. Logs and launch identity are retained under G:/ledger-lab-runtime-data/windows-full-corpus-f57f04e-run1/logs.
+
 ## 2026-11-29 14:32:13 AZT (UTC-07:00) - Engine-emitted aggregate-evidence view declaration
 
 **Author:** Copilot; owner decision: "Let's do c. That's where we are going to go."

@@ -1019,7 +1019,9 @@ object standardizeAndSort {
         if (cols.length > math.max(ki, ni)) {
           val key  = cols(ki)
           val name = cols(ni).toUpperCase
-          if (key.nonEmpty && name.nonEmpty) uniqueLookup(result, name, key)
+          // APA source rows supply names only. Preserve the historical table-order
+          // precedence for repeated reference labels.
+          if (key.nonEmpty && name.nonEmpty) result(name) = key
         }
       }
     } finally src.close()

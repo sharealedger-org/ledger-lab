@@ -1,0 +1,12 @@
+event,epoch_s,local_time
+corpus_start,1795994754,2026-11-29 17:25:54
+# years=03,04,05,06,07,08,09,10,11,12,13,14,15,16 lanes=4 periodGranularity=monthly
+# ttl_type=E vendor_master=/g/ledger-lab/data/VendorMaster.csv
+# chain_width=2 views_early=Y caffeinate=off
+# git=f57f04e dirty_files=0
+# host=Quinn-Windows-PC cpus=12 total_kib=33476452 available_kib=18900884 available_source=proc_free usable_kib=18900884 reserve_cpus=1 job_cpus=1 reserve_mib=4096 job_allowance_mib=2048 detected_slots=7 shared_slots=7 admission_dir=/g/ledger-lab-runtime-data/windows-full-corpus-f57f04e-run1/logs/admission_20261129_172554
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+prep_all_done,1795994759,2026-11-29 17:25:59
+chain_all_done,1795994765,2026-11-29 17:26:05
+views_all_done,1795994765,2026-11-29 17:26:05
+corpus_end_FAILED,1795994765,2026-11-29 17:26:05

@@ -1,5 +1,9 @@
 # Track D: Primary research experiment
 
+**2026-11-29 APA reference compatibility fix.** Restored historical final-row precedence for duplicate APA reference labels in the Scala TTL. The source supplies agency names only. The checked-in reference order resolves Department of Veterans Services to 360. Vendor identity collision checks remain strict. All 14 APA tests and the unchanged FY03 smoke passed. A real FY03 January slice read 2,000 records and wrote 4,000 SJEs using the committed reference tables. This establishes compatibility with the prior loader rule; historical agency-key accuracy remains unverified. Evidence: session-run.tmp/full-corpus-apa-fix.
+
+**2026-11-29 Windows full-corpus launch stopped at TTL.** Baseline f57f04e launched FY2003–FY2016 monthly expenditure + PO with four prep lanes, chain width two and seven admission slots. All four initial TTL jobs rejected an agency name shared by reference keys 160 and 360. No fiscal year completed. The mapping requires a source-backed resolution before retry. Logs: G:/ledger-lab-runtime-data/windows-full-corpus-f57f04e-run1/logs.
+
 **Gold code location, 2026-11-29:** The owner moved the Gold code files from
 Downloads to `G:\ledger-lab-gold-data`. Codex confirmed the directory exists.
 
