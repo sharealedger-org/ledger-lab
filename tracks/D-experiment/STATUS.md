@@ -1,6 +1,23 @@
 # Track D: Primary research experiment
 
 
+**2026-11-30 13:07 UTC — QILM Phase 2 fixture built and verified.**
+`QilmPhase2Fixture` (Scala, test-scoped) generates exploration-task populations
+from the accepted Phase 2 `relationships.csv`. Design: for each of 5000 vendors,
+a 5-year window (FY2031–FY2035) produces 4 annual change-step children per
+branch. Branches: `period` (combined), `vendor` (COMMITMENT-only), `agency`
+(EXPENSE_PAYMENT-only), `none`. Task: which event-type annual change-step deviates
+most from the vendor's own 3-step historical average?
+Answer distribution (10,000 questions): vendor 48.5%, agency 41.9%, none 7.6%,
+period 2.0% — real financial diversity, not degenerate.
+Fixture root contract: root = last period-step (FY2034→FY2035); verify() confirms.
+191 Scala tests pass (3 canceled unchanged), including 7 new QilmPhase2FixtureSpec
+tests. `scripts/run_qilm_phase2_pilot.sh` launcher written.
+Fixture output: `session-run.tmp/phase2_qilm_fixture_v1/FIXTURE_COMPLETE`.
+Next: set up Python environment and run `run_qilm_phase2_pilot.sh` to train
+and score the branch-selector model on Phase 2 real financial populations.
+See TODO.md QILM scorer item and SESSION_HANDOFF.md.
+
 **2026-11-30 Phase 2 measured run v2 — COMPLETE (replicate 1, Intel Mac).**
 All 14 financial years (FY31–FY44) and their 14 report sorts passed rc=0.
 Joint validation gate passed all three concurrent stages: financial_checks

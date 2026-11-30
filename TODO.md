@@ -133,10 +133,19 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   evidence graph (verbatim leaves, exact reconciled roll-ups); real FY2031/32
   derivation and navigation pass on the frozen runtime.
   [Usage](tracks/D-experiment/aim/Q2_PROCESS.md); [audit](docs/VERIFICATION_AUDIT_REGISTER.md).
-- [ ] **QILM scorer scope (owner approval needed before any Python):** proposed
-  DAG-frontier candidate scorer over the three matched encodings, frozen cached
-  BERT-tiny plus learned heads, on Scala-produced graph cases; scope description
-  pending owner review.
+- [x] 2026-11-30: **QILM Phase 2 fixture (Scala):** `QilmPhase2Fixture` generates
+  5000 vendor populations from Phase 2 `relationships.csv` (FY2031-FY2035 window,
+  4 annual change-step children per branch). Task: predict which event type
+  (COMMITMENT/EXPENSE_PAYMENT/combined/none) shows the most distinctive
+  final-step deviation from vendor's own history. Answer distribution: vendor
+  48.5%, agency 41.9%, none 7.6%, period 2.0%. 191 Scala tests pass.
+  Launcher: `scripts/run_qilm_phase2_pilot.sh`. Fixture:
+  `session-run.tmp/phase2_qilm_fixture_v1/`.
+- [ ] **QILM Phase 2 pilot (Python):** set up torch environment, run
+  `run_qilm_phase2_pilot.sh` with the Phase 2 fixture. Predeclared evaluation:
+  same mechanism thresholds as the synthetic pilot (native ≥75%, advantage
+  ≥10pp, disablement/shuffling drops ≥10pp). Record evidence in
+  `data/test_evidence/qilm_phase2_exploration_YYYYMMDD/`.
 - [x] 2026-11-29: **First bounded linked-aggregate representation/interaction:**
   Scala fixture/reader validates 47 nodes/78 links, shared intersections, exact
   signed/zero/unavailable values and matched three-way evidence below 32 KiB.

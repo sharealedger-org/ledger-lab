@@ -1,6 +1,14 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-11-30 QILM Phase 2 fixture complete:** `QilmPhase2Fixture` builds
+5000 vendor populations from the accepted Phase 2 `relationships.csv`
+(FY2031–FY2035 window). Task: given 4 annual amount change-steps, predict
+which event type (COMMITMENT vs EXPENSE_PAYMENT vs combined vs none) shows
+the most distinctive final-step deviation. 191 Scala tests pass. Fixture at
+`session-run.tmp/phase2_qilm_fixture_v1/`. Next: Python environment + pilot
+run via `scripts/run_qilm_phase2_pilot.sh`. See [Track D](tracks/D-experiment/STATUS.md).
+
 **2026-11-30 Phase 2 measured run v2 complete (replicate 1, Intel Mac):**
 FY31–FY44 monthly CCP2 fictional-phase2-v1 workload. All 14 financial years
 and 14 report sorts passed rc=0. Joint gate: financial_checks (682s),
@@ -8,7 +16,6 @@ reporting 4-worker (931s), connected_checks (13s), immutable input hashes
 verified. Total run wall 2611s (43.5m); joint gate wall 1127s (18.8m).
 Single replicate — cost cannot be quoted before three. Report outputs at
 `session-run.tmp/phase2_measured_v2_20261130/validation/report/`.
-Next: QILM view-building from this output. See [Track D](tracks/D-experiment/STATUS.md).
 
 
 **2026-11-29 first measured architecture trajectories (read-only round):** Five

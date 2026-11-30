@@ -1,6 +1,91 @@
 # Ledger Lab Handoff
 
 
+## 2026-11-30 06:00 AZT (TRACK D / AIM): QILM Phase 2 fixture built; Python pilot next
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/STATUS.md first.
+
+### Context: what QILM is for
+
+QILM is the experiment described in Paper 2 §5.6 (Native AI for Financial Exploration).
+The goal is not to answer predefined questions — it is to show that a model trained on
+native financial quantities can discover which parts of a vendor's evidence graph are
+worth exploring next, without being told in advance which dimensions matter. The
+synthetic pilot (2026-11-29) proved the mechanism: native quantities improve branch
+selection over text-alone by ≥15pp (99.22% vs 83.33%). Phase 2 runs the same mechanism
+on **real Phase 2 financial populations** — 5000 vendors with genuine VA-derived amount
+magnitudes and stochastic year-over-year variation.
+
+### What completed this session
+
+- Read the monograph (Papers 00, 02, 03, 04) to confirm the QILM objective.
+- Designed and implemented `QilmPhase2Fixture` (Scala, test-scoped):
+  - Input: Phase 2 `relationships.csv` (accepted, immutable)
+  - Design: for each vendor, a 5-year window FY2031–FY2035 produces 4 annual
+    change-step "children" per branch. Branches: `period` (combined events),
+    `vendor` (COMMITMENT-only), `agency` (EXPENSE_PAYMENT-only), `none`.
+  - Task: given 4 steps of annual amount change history, predict which branch's
+    final step deviates most from that branch's own 3-step average.
+  - Root contract: root = last period-step (FY2034→FY2035); verify() enforces.
+  - Schema: **identical to QilmFixture** — same CSV headers, same branch names,
+    same 20-value payload. Python pilot runs **unchanged**.
+- Generated fixture: `session-run.tmp/phase2_qilm_fixture_v1/`
+  - 5000 populations; train=3493, validation=485, test=1022
+  - Answer distribution: vendor 48.5%, agency 41.9%, none 7.6%, period 2.0%
+  - All 5000 verify() controls pass
+- Added `QilmPhase2FixtureSpec` — 7 tests, all passing
+- Full suite: **191 Scala tests pass** (3 canceled unchanged)
+- Added `scripts/run_qilm_phase2_pilot.sh` launcher
+
+### Why the first fixture design was replaced
+
+First attempt used 4-year window totals (ref FY31-34, cur FY35-38): the event-type
+composition was fixed per vendor, so `vendor` and `agency` branches never fired.
+Second design uses annual change-step children (Y-4→Y-3, Y-3→Y-2, Y-2→Y-1, Y-1→Y),
+comparing each branch's final-step deviation from its own history. This surfaces the
+genuine stochastic variation in COMMITMENT vs EXPENSE_PAYMENT year-over-year.
+
+### What to do next session
+
+1. Set up a Python environment with torch:
+   ```bash
+   python3 -m venv /tmp/qilm-phase2-env
+   source /tmp/qilm-phase2-env/bin/activate
+   pip install torch==2.9.1 --index-url https://download.pytorch.org/whl/cpu
+   pip install -r scripts/requirements-qilm.txt
+   ```
+2. Run the Phase 2 pilot:
+   ```bash
+   QILM_PYTHON=/tmp/qilm-phase2-env/bin/python \
+     bash scripts/run_qilm_phase2_pilot.sh \
+       session-run.tmp/qilm_phase2_pilot_v1 \
+       session-run.tmp/qilm-model-cache \
+       session-run.tmp/phase2_measured_v2_20261130/validation/report/relationships.csv
+   ```
+   The launcher: runs `QilmPhase2FixtureSpec` + generates fixture → Python tests
+   → trains 3 seeds × 4 variants → scores on Phase 2 test populations.
+3. Check `session-run.tmp/qilm_phase2_pilot_v1/model-run/RUN_COMPLETE` and
+   `summary.json` for mechanism threshold outcomes.
+4. Record in `data/test_evidence/qilm_phase2_exploration_YYYYMMDD/` and update
+   STATUS.md, VERIFICATION_AUDIT_REGISTER.md.
+
+### Key paths
+
+- Fixture source: `02-foundation/va_pipeline/src/test/scala/.../QilmPhase2Fixture.scala`
+- Fixture spec:   `02-foundation/va_pipeline/src/test/scala/.../QilmPhase2FixtureSpec.scala`
+- Fixture output: `session-run.tmp/phase2_qilm_fixture_v1/`
+- Launcher:       `scripts/run_qilm_phase2_pilot.sh`
+- Python pilot:   `scripts/qilm_exploration_pilot.py` (unchanged — schema is compatible)
+- Phase 2 report: `session-run.tmp/phase2_measured_v2_20261130/validation/report/`
+
+### Design constraints for the next session
+
+- Python reads only Scala-verified bounded summaries (AGENTS.md rule).
+- Fixture schema is identical to the synthetic pilot — keep it that way.
+- Do not re-tune thresholds against test outcomes.
+- Record the predeclared thresholds in the evidence receipt before training.
+
+
 ## 2026-11-30 (TRACK D / CCP + AIM): Phase 2 measured run v2 complete; QILM next
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/STATUS.md first.
