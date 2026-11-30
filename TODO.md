@@ -15,6 +15,25 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **Adaptive Scala external sort for the shortest end-to-end elapsed time.**
+  Give the sorter a delivery contract that supplies partition IDs and source
+  file sizes before a fused stream starts, plus row counts, record widths, or
+  an estimated output size when available. Estimate the bytes the sort will
+  actually receive, accounting for transformation expansion such as two SJE
+  rows per accepted event. Refine the estimate using observed rows and encoded
+  bytes during delivery. Missing or stale estimates use a bounded starting plan.
+  - Request memory and scratch from a shared, live machine budget. Each sort
+    chooses its plan within its grant so concurrent sorts share available
+    resources. Account for JVM overhead and other stages separately.
+  - Choose in-memory sorting when the stream fits. Otherwise size spill runs
+    and merge fan-in from the grant, observed record widths, open-file limits,
+    and scratch capacity. Revise the plan at safe spill boundaries as the
+    estimate changes. Preserve sort order, SJE lineage, and row and byte controls.
+  - Record estimate versus actual size, grants, peak working set, spill bytes,
+    merge passes, and stage overlap. Compare the adaptive and fixed plans on
+    identical inputs and controls under concurrent load. Judge the result by
+    full-workload wall time, including any effect on parallelism.
+
 - [x] 2026-11-29: **Owner: three-axis channel framing and five-configuration design.**
   Service horizon is the missing axis; the surface is a rising channel whose floor
   migrates with the request:update ratio. Five configurations replace four: the

@@ -1,5 +1,12 @@
 # Track D: Primary research experiment
 
+**Adaptive sort design recorded.** Fused delivery should supply source-file
+sizes before streaming. The Scala sorter will estimate expansion, request
+resources from a live shared budget, and choose its memory and spill plan.
+[Open design task](../../TODO.md#cost-graphs-track-d--ccp).
+
+**Remaining assigned-corpus engineering years launched.** FY2032–FY2044 run under shared admission at E:/ledger-lab-assigned-engineering-044bcae. The driver schedules four financial jobs and up to three independent reporting sorts, triggered by each year's committed posting marker. FY2031 is reused from its successful engineering run. Expanded reporting remains a subsequent stage.
+
 **Windows assigned FY2031 engineering pass completed.** The fused process posted 13,850,802 journals and produced 1,105,396 ledger rows. Row conservation and all 364,216 GL keys passed. The source and combined journal row counts match the retained FY2031 counts. This is engineering evidence under the exploratory profile.
 
 **Owner direction, 2026-11-29:** Windows runs are engineering runs. Exact

@@ -1,5 +1,15 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-11-30 QILM replay and graph inspection.** Twelve Scala tests and
+four existing model contract tests passed. The offline learned-selector
+replay reproduced the prior summary, results and predictions byte for byte:
+99.22% typed quantities, 83.33% prose and 77.60% text tuples. A separate
+engine-emitted DAG inspection returned the FY2031 vendor total and detail,
+traced both parents, refused an unsupported year and exported all three
+encodings. Evidence is under `session-run.tmp/qilm-nov30`. The learned
+selector replay uses the existing bounded fixture. The assigned-corpus
+engineering run remains in progress.
+
 AIM is the identifier prefix for the AI/model evidence tests. C below denotes
 the reported concordance/discrimination score; p denotes the statistical test
 p-value. Gold refers to verified reference outputs used for comparison.

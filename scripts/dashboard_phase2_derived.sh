@@ -289,6 +289,7 @@ render_windows_baseline() {
 render() {
   if [[ "${VA_DASHBOARD_PREP_RUN:-0}" == 1 ]]; then
     local references=pending wholly=pending receipt=pending source=pending post=pending checks=pending stage='input verification'
+    local engineering="${VA_DASHBOARD_ENGINEERING_ROOT:-}" year sort_count=0 report_sort=pending
     [[ ! -f "$root/references.log" ]] || references=RUN
     [[ ! -f "$root/wholly.log" ]] || wholly=RUN
     [[ ! -s "$root/reference-candidate/SYNTHETIC_REFERENCE_BUNDLE" ]] || references=done
@@ -315,9 +316,28 @@ render() {
       'Historical references' "$references" - "$receipt" "$references" \
       'Wholly generated inputs' "$wholly" - pending "$wholly" \
       'FY2031 engineering' "$source" "$post" "$checks" "$stage"
+    if [[ -n "$engineering" ]]; then
+      for year in {32..44}; do
+        source=pending; post=pending; checks=pending; stage=pending
+        if [[ -s "$engineering/workers/FY$year.status" ]]; then
+          stage="$(cat "$engineering/workers/FY$year.status")"
+          case "$stage" in
+            fused_source_*) source=RUN ;;
+            native_gl_controls_*) source=done; checks=RUN ;;
+            fused_post_*) source=done; post=RUN ;;
+            financial_controls_*) source=done; post=done; checks=RUN ;;
+            financial_year_*_complete) source=done; post=done; checks=PASS; stage=PASS ;;
+          esac
+        fi
+        [[ ! -f "$engineering/failures/fy$year.fail" ]] || stage=FAILED
+        printf '%-23s | %-17s %-19s %-12s | %s\n' "FY20$year engineering" "$source" "$post" "$checks" "$stage"
+      done
+      sort_count="$(find "$engineering/prepared" -mindepth 2 -maxdepth 2 -name SORT_COMPLETE | wc -l)"
+      report_sort="$sort_count/14 done"
+    fi
     printf -- '------------------------+------------------------------------------------------\n'
     printf '%-23s | %-17s %-19s %-12s | %s\n' \
-      'Reporting sort' - - - pending 'Reporting extract' - - - pending \
+      'Reporting sort' - "$report_sort" - "$report_sort" 'Reporting extract' - - - pending \
       'Reporting reduction' - - - pending 'Reporting checks' - - - pending
     printf '\nLatest preparation log:\n'; tail -n 5 "$root/launcher.log" 2>/dev/null || true
     if [[ -f "$root/fy31-exploratory.log" ]]; then
