@@ -1,0 +1,23 @@
+{
+  "checks": {
+    "advantage_at_least_10_points": false,
+    "disabled_drop_at_least_10_points": true,
+    "native_at_least_75_percent": false,
+    "shuffled_drop_at_least_10_points": true
+  },
+  "interpretation": "Exploratory frozen-encoder synthetic selector result only; no statistical, conversational, event-scan, scale or novelty claim.",
+  "mean_accuracy": {
+    "prose": 0.5461513372472276,
+    "shuffled_training": 0.5828440965427267,
+    "text_tuple": 0.49168297455968685,
+    "typed_tuple": 0.6378016960208741
+  },
+  "mechanism_thresholds_passed": false,
+  "native_advantage_over_best_text": 0.09165035877364647,
+  "native_disabled_accuracy": 0.4329745596868884,
+  "native_shuffled_accuracy": 0.33235485975212004,
+  "training_majority_baseline": {
+    "branch": "vendor",
+    "test_accuracy": 0.4965753424657534
+  }
+}

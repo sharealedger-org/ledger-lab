@@ -1,5 +1,53 @@
 # Verification Audit Register
 
+## 2026-11-30 QILM Phase 2 pilot — quantity-signal present, mechanism thresholds not met
+
+**Observation (2026-11-30 Bob).** The same `frozen-language-encoder/learned-linked-quantity-branch-scorer-v1`
+protocol from the 2026-11-29 synthetic pilot ran against Phase 2 real financial populations
+(5000 vendors, FY2031–FY2035, annual change-step design).
+
+**Fixture:** `session-run.tmp/phase2_qilm_fixture_v1/` (5000 populations; train=3493,
+validation=485, test=1022; answer distribution: vendor 48.5%, agency 41.9%, none 7.6%,
+period 2.0%). Model run: `session-run.tmp/qilm_phase2_pilot_v1/model-run/`, exit 0,
+`RUN_COMPLETE` present.
+
+**Results (3-seed means):**
+
+| Variant | Mean accuracy |
+|---|---|
+| typed_tuple (native quantities) | 63.78% |
+| prose | 54.62% |
+| text_tuple | 49.17% |
+| shuffled_training | 58.28% |
+| Majority baseline (vendor) | 49.66% |
+
+Native with quantities disabled: 43.30% (drop −20.5pp).
+Native with quantities shuffled: 33.24% (drop −30.5pp).
+Native advantage over best text: +9.17pp.
+
+**Threshold outcomes:**
+
+| Check | Required | Result | Pass? |
+|---|---|---|---|
+| native ≥ 75% | ≥ 0.75 | 0.638 | FAIL |
+| advantage ≥ 10pp | ≥ 0.10 | 0.0917 | FAIL (0.9pp short) |
+| disabled drop ≥ 10pp | ≥ 0.10 | 0.205 | PASS |
+| shuffled drop ≥ 10pp | ≥ 0.10 | 0.305 | PASS |
+
+`mechanism_thresholds_passed`: **false**.
+
+**Interpretation.** Quantity signal is present and load-bearing on Phase 2 populations
+(both ablation checks pass). Absolute accuracy (63.78%) and text-relative advantage
+(9.17pp) fall short of the predeclared thresholds. Phase 2 populations are substantially
+harder than the synthetic pilot (which achieved 99.22% native on a fixed-structure fixture).
+The Phase 2 answer distribution is skewed to vendor/agency (90.4% combined); a re-balanced
+fixture or longer change-step window is an open investigation. This is exploratory
+evidence, not a confirmed mechanism claim.
+
+**Evidence:** `data/test_evidence/qilm_phase2_exploration_20261130/`
+(README, summary.json, manifest.json, output_hashes.json, dependency-freeze.txt).
+
+
 ## 2026-11-30 macOS admission available-memory model
 
 **Observation (2026-11-30 11:31 AZT — Bob).**

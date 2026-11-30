@@ -141,11 +141,19 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   48.5%, agency 41.9%, none 7.6%, period 2.0%. 191 Scala tests pass.
   Launcher: `scripts/run_qilm_phase2_pilot.sh`. Fixture:
   `session-run.tmp/phase2_qilm_fixture_v1/`.
-- [ ] **QILM Phase 2 pilot (Python):** set up torch environment, run
-  `run_qilm_phase2_pilot.sh` with the Phase 2 fixture. Predeclared evaluation:
-  same mechanism thresholds as the synthetic pilot (native ≥75%, advantage
-  ≥10pp, disablement/shuffling drops ≥10pp). Record evidence in
-  `data/test_evidence/qilm_phase2_exploration_YYYYMMDD/`.
+- [x] 2026-11-30: **QILM Phase 2 pilot (Python):** set up torch/Python 3.10
+  environment, ran `qilm_exploration_pilot.py` against Phase 2 fixture.
+  Native 63.78%, prose 54.62%, text_tuple 49.17%. Mechanism thresholds NOT
+  met: native<75%, advantage 9.17pp (threshold 10pp). Ablation checks PASS:
+  disabled −20.5pp, shuffled −30.5pp. Quantity signal present on real
+  Phase 2 populations; thresholds fall short. Single Intel Mac replicate.
+  [Evidence](data/test_evidence/qilm_phase2_exploration_20261130/README.md).
+- [ ] **QILM Phase 2 follow-on (owner decision):** Quantity signal is confirmed
+  load-bearing on Phase 2 populations (ablation checks pass). Investigate
+  whether a re-balanced fixture (equal vendor/agency/period/none distribution)
+  or longer change-step window (>4 steps) brings absolute accuracy and
+  text-relative advantage above the declared thresholds before moving the
+  QILM mechanism claim to the Phase 2 corpus. Preserve current evidence.
 - [x] 2026-11-29: **First bounded linked-aggregate representation/interaction:**
   Scala fixture/reader validates 47 nodes/78 links, shared intersections, exact
   signed/zero/unavailable values and matched three-way evidence below 32 KiB.

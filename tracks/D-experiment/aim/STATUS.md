@@ -1,5 +1,17 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-11-30 QILM Phase 2 pilot complete.** The `frozen-language-encoder/
+learned-linked-quantity-branch-scorer-v1` protocol ran against 5000 Phase 2
+vendor populations (FY2031–FY2035 annual change-step fixture). Native quantity
+mean accuracy: **63.78%**; prose 54.62%, text_tuple 49.17%. Mechanism thresholds
+not met: native<75% (63.78%), advantage over best text 9.17pp (threshold 10pp).
+Both ablation checks pass: quantity-disabled drops 20.5pp, shuffled drops 30.5pp.
+Quantity signal is present but the Phase 2 populations are substantially harder
+than the synthetic pilot (99.22% native). Evidence at
+`data/test_evidence/qilm_phase2_exploration_20261130/` and audit register.
+Single Intel Mac replicate; fixture answer-distribution skew and re-balanced
+designs are open investigations.
+
 **2026-11-30 QILM replay and graph inspection.** Twelve Scala tests and
 four existing model contract tests passed. The offline learned-selector
 replay reproduced the prior summary, results and predictions byte for byte:

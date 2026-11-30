@@ -1,0 +1,98 @@
+{
+  "batch_size": 32,
+  "device": "cpu",
+  "encoder_parameters": 4385920,
+  "encoding_seconds": 1408.156837344999,
+  "fixture": {
+    "FIXTURE_COMPLETE": "8b353fa438166e1d72e6ea029aaf1c24d57989c5660632b26ffe4393343390e1",
+    "controls.csv": "6173de42c5af535c51a39043a1e8a0bacf689f2677fd48b42d6722cccfb2cd7f",
+    "references.csv": "5d2df480ee969e0b68d3ee0cc13356bb3b9da28b11c989c0b0dea277060717af",
+    "summaries.csv": "deaa0c3d3aecdde819cb6828111acc996e7385cb228816b55302adfb511feeaf"
+  },
+  "learning_rate": 0.005,
+  "limitation": "Small frozen language encoder and trained selectors, not a conversational QILM or full LLM fine-tuning.",
+  "maximum_epochs": 150,
+  "model": "prajjwal1/bert-tiny",
+  "model_files": {
+    "config.json": "cf3179684f7c360dd6185962d480e7d426ceb8fe49f5db7b64bdc15dba0b8798",
+    "pytorch_model.bin": "dab2c2bddcfb48ea430ef63fd76d46d67d704487844d967256a50dd7d7fd0a66",
+    "vocab.txt": "07eced375cec144d27c900241f3e339478dec958f92fddbc551f295c992038a3"
+  },
+  "model_revision": "6f75de8b60a9f8a2fdf7b69cbd86d9e64bcb3837",
+  "populations": {
+    "test": 1022,
+    "train": 3493,
+    "validation": 485
+  },
+  "protocol": "frozen-language-encoder/learned-linked-quantity-branch-scorer-v1",
+  "questions": {
+    "test": 2044,
+    "train": 6986,
+    "validation": 970
+  },
+  "script_sha256": "aa8bff20a87d0616b5835344593e63204f70127dc7a82a217af501ce10dc57c0",
+  "seeds": [
+    17,
+    29,
+    43
+  ],
+  "threads": 4,
+  "token_counts": {
+    "prose": {
+      "test": {
+        "maximum": 151,
+        "total": 938865
+      },
+      "train": {
+        "maximum": 156,
+        "total": 3210644
+      },
+      "validation": {
+        "maximum": 152,
+        "total": 445975
+      }
+    },
+    "text_tuple": {
+      "test": {
+        "maximum": 244,
+        "total": 1567894
+      },
+      "train": {
+        "maximum": 249,
+        "total": 5361342
+      },
+      "validation": {
+        "maximum": 245,
+        "total": 744660
+      }
+    },
+    "typed_tuple": {
+      "test": {
+        "maximum": 256,
+        "total": 1723092
+      },
+      "train": {
+        "maximum": 256,
+        "total": 5889198
+      },
+      "validation": {
+        "maximum": 256,
+        "total": 817710
+      }
+    }
+  },
+  "training_seconds": 781.9812193240014,
+  "validation_patience": 25,
+  "variants": [
+    "prose",
+    "text_tuple",
+    "typed_tuple",
+    "shuffled_training"
+  ],
+  "versions": {
+    "huggingface-hub": "0.36.2",
+    "numpy": "1.26.4",
+    "torch": "2.2.2",
+    "transformers": "4.40.0"
+  }
+}

@@ -1,13 +1,16 @@
 # Ledger Lab: Status (read this first)
 
 
-**2026-11-30 QILM Phase 2 fixture complete:** `QilmPhase2Fixture` builds
-5000 vendor populations from the accepted Phase 2 `relationships.csv`
-(FY2031–FY2035 window). Task: given 4 annual amount change-steps, predict
-which event type (COMMITMENT vs EXPENSE_PAYMENT vs combined vs none) shows
-the most distinctive final-step deviation. 191 Scala tests pass. Fixture at
-`session-run.tmp/phase2_qilm_fixture_v1/`. Next: Python environment + pilot
-run via `scripts/run_qilm_phase2_pilot.sh`. See [Track D](tracks/D-experiment/STATUS.md).
+**2026-11-30 QILM Phase 2 pilot complete:** `frozen-language-encoder` protocol
+ran against 5000 Phase 2 vendor populations (FY2031–FY2035 annual change-step
+fixture, `QilmPhase2Fixture`). Native quantity mean: **63.78%**; prose 54.62%;
+text_tuple 49.17%. Mechanism thresholds not met (native<75%, advantage 9.17pp vs
+10pp threshold). Both ablation checks pass: quantity-disabled −20.5pp, shuffled
+−30.5pp. Quantity signal is present on real Phase 2 financial populations;
+thresholds fall short. Single Intel Mac replicate; fixture balance and step-window
+investigations are open. Evidence at
+`data/test_evidence/qilm_phase2_exploration_20261130/`.
+See [Track D / AIM](tracks/D-experiment/aim/STATUS.md).
 
 **2026-11-30 Phase 2 measured run v2 complete (replicate 1, Intel Mac):**
 FY31–FY44 monthly CCP2 fictional-phase2-v1 workload. All 14 financial years

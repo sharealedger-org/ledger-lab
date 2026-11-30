@@ -1,6 +1,54 @@
 # Ledger Lab Handoff
 
 
+## 2026-11-30 13:10 AZT (UTC−07:00) (TRACK D / AIM): QILM Phase 2 pilot run; thresholds not met
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### What completed this session
+
+Ran the QILM Phase 2 Python pilot against the already-generated
+`session-run.tmp/phase2_qilm_fixture_v1/` fixture (5000 Phase 2 vendor populations,
+FY2031–FY2035 annual change-step design). Python 3.10 venv at `/tmp/qilm-phase2-env`
+with torch 2.2.2, numpy 1.26.4, transformers 4.40.0, huggingface-hub 0.36.2.
+4 contract tests (unittest) passed before the pilot ran.
+
+**Results (3-seed means):**
+- native (typed_tuple): **63.78%** (seeds: 65.7%, 65.4%, 60.3%)
+- prose: 54.62% | text_tuple: 49.17% | shuffled_training: 58.28%
+- majority baseline (vendor): 49.66%
+- quantity-disabled: 43.30% (drop −20.5pp) ✓
+- quantity-shuffled: 33.24% (drop −30.5pp) ✓
+- native advantage over best text: 9.17pp (threshold: ≥10pp) — FAIL
+- native ≥ 75%: FAIL (63.78%)
+- **`mechanism_thresholds_passed`: false**
+
+Evidence at `data/test_evidence/qilm_phase2_exploration_20261130/`.
+Audit register, STATUS.md, AIM STATUS.md, and TODO.md all updated.
+
+### What to do next session
+
+The open decision is owner's: quantity signal is confirmed load-bearing on Phase 2
+populations (both ablation checks pass). The thresholds fall short by narrow margins
+(9.17pp vs 10pp; 63.8% vs 75%). The main factors are:
+1. **Answer-distribution skew:** vendor 48.5% + agency 41.9% = 90.4% of answers.
+   A re-balanced fixture with equal branch distribution would change the difficulty.
+2. **Change-step window:** 4 steps (FY2031→FY2035). A longer window (6–8 steps)
+   may surface more distinctive deviation patterns.
+
+Before investigating either, owner should decide: accept the current result as
+"quantity signal present, thresholds not met" and move to aggregate-DAG exploration,
+or first attempt a re-balanced fixture as a quick follow-on.
+
+### Key paths
+
+- Evidence:    `data/test_evidence/qilm_phase2_exploration_20261130/`
+- Model run:   `session-run.tmp/qilm_phase2_pilot_v1/model-run/`
+- Fixture:     `session-run.tmp/phase2_qilm_fixture_v1/`
+- Python venv: `/tmp/qilm-phase2-env/` (Python 3.10, torch 2.2.2, transf 4.40.0)
+
+---
+
 ## 2026-11-30 06:00 AZT (TRACK D / AIM): QILM Phase 2 fixture built; Python pilot next
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/STATUS.md first.
