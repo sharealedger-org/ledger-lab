@@ -160,6 +160,16 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   Ten tests and real command-file navigation/export pass; extreme decimal
   expansion is rejected before materialization. [Usage](tracks/D-experiment/aim/Q2_PROCESS.md).
   This is development evidence, not a trained DAG-aware model.
+- [ ] **AI-substrate corpus slice (owner decision required):** The Phase 2
+  financial corpus has 2 agencies/funds/commodities — no dimensional variety.
+  The QILM exploration task requires structural relationship navigation, which
+  needs varied per-vendor dimensional assignments, event-lifecycle links,
+  connected components, disconnected sources, and abstention-worthy overlaps.
+  Build a separate small Scala generation slice (50–200 vendors, 3–5 years)
+  that produces `ai_substrate_relationships.csv` + `ai_substrate_truth.csv`.
+  Does NOT go through the financial engine. Owner must confirm dimensional
+  design and truth-file labels before Scala is written.
+  See `SESSION_HANDOFF.md` (top entry) for the full design table.
 - [x] 2026-11-30: **Continuation conversations v1 (8 development examples):**
   Phase 1 pilot conversations authored against Phase 2 report output for
   four vendor profiles (stable, volatile, single-year spike, measure-contrast).

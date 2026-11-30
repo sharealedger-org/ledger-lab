@@ -1,6 +1,120 @@
 # Ledger Lab Handoff
 
 
+## 2026-11-30 14:44 AZT (UTC−07:00) (TRACK D / AIM): Corpus redesign required for relationship exploration
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### The problem identified this session
+
+The 8 continuation conversations exposed a data design problem, not a format
+problem. The Phase 2 synthetic corpus has 2 agencies, 2 funds, 2 commodities,
+1 contract type, and 2 event types — the same dimensional structure for every
+vendor. The only variation across 5000 vendors is amounts and row counts over 14
+years. That is a time-series corpus, not a relationship corpus.
+
+The conversations reduce to: *here is a time series, what do you notice?* That is
+a SQL query. It is not the QILM proposition, which requires a model to navigate
+*structural relationships* — connections between entities, event types, dimensions
+and agencies that vary per vendor and are non-obvious. The existing corpus was
+designed to prove the financial engine at scale. It was not designed to have an
+interesting relationship graph. Those are different objectives.
+
+The AIM corpus requirements document (`docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`)
+already specified what is needed: connected components spanning multiple process
+records, historically disconnected sources with partial crosswalks, varied
+agency/fund/commodity assignments per vendor, tentative outputs with later
+completions, misleading overlaps and partial observations. None of that is in
+the current corpus.
+
+### What corpus regeneration requires
+
+The goal is not to regenerate the financial engine corpus — the Phase 2 measured
+run v2 is accepted and stays. The goal is a **separate AI-substrate corpus** whose
+dimensional variety makes structural relationship navigation meaningful.
+
+**Minimum requirements for a relationship-navigable corpus:**
+
+1. **Dimensional variety per vendor.** Each vendor should appear in a varied
+   but plausible set of agencies, funds, and commodity codes — not a fixed pair.
+   A vendor that appears in 3 agencies across different years, shifts commodity
+   codes, and has both PO commitments and direct payments creates genuine
+   structural choices. The question "which agency relationship matters most for
+   this vendor's payment pattern?" is only interesting if the answer varies.
+
+2. **Event-type lifecycle links.** COMMITMENT and EXPENSE_PAYMENT need to be
+   connected within the same vendor-year at the event level, not just as two
+   independent annual totals at the same grain. A commitment that is later
+   partially paid, fully paid, or cancelled tells a different structural story
+   than a commitment that happens to coexist with payments in the same year.
+
+3. **At least one connected-component pattern.** Two vendors that share an
+   agency-commodity profile and show correlated activity — but are not explicitly
+   linked in the data — give the model something to discover. The existing data
+   has no such pattern because all vendors use the same two paths.
+
+4. **At least one disconnected-source pattern.** A vendor that appears under two
+   different agency codes in different years, with no explicit crosswalk, creates
+   the "which records can reasonably be connected?" question the AIM requirements
+   specify. The existing data cannot produce this because there is only one agency
+   code per event type.
+
+5. **At least one abstention-worthy overlap.** Two vendors with similar amounts
+   and agency+commodity profiles, where the model should *not* claim a connection
+   despite superficial similarity. This is the negative case; the existing corpus
+   has no mechanism to generate it.
+
+**What does NOT need to be regenerated:**
+
+- The financial engine corpus (Phase 2 measured run v2) — stays, accepted.
+- The QILM batch selector fixture (phase2_qilm_fixture_v1) — stays as mechanism
+  evidence for one narrow sub-problem.
+- The Phase 2 continuation conversations v1 — stays as format-design evidence
+  and time-series anomaly examples (a valid sub-task, just not the full task).
+
+### Proposed approach: a small AI-substrate generation slice
+
+**Do not rebuild the 5000-vendor financial corpus.** Build a small separate
+generation slice — 50–200 vendors, 3–5 fiscal years — whose sole purpose is
+dimensional variety and structural relationship patterns for the AI substrate.
+This does not go through the full financial engine pipeline. It is a Scala
+generation job that produces a relationships-format CSV with varied dimensional
+assignments, plus a truth file recording the intended structural patterns.
+
+**Dimensional design for the slice:**
+
+| Variable | Current corpus | AI-substrate slice |
+|---|---|---|
+| Agencies per vendor | 1 (fixed by event type) | 1–4, varies by year |
+| Funds per vendor | 1 (fixed by event type) | 1–3, varies by commodity |
+| Commodity codes | 2 (fixed) | 5–15 per vendor, drawn from a declared pool |
+| Event-type linkage | Independent totals | Commitment→payment chains with partial/full/cancelled states |
+| Connected components | None | 2–3 vendor clusters with shared agency-commodity profiles |
+| Disconnected sources | None | 1–2 vendors split across two agency codes, no explicit crosswalk |
+| Misleading overlaps | None | 1–2 vendor pairs with similar profiles but independent activity |
+
+**Generation contract:**
+
+- Scala job, test-scoped, like `QilmPhase2Fixture` — not part of the financial engine
+- Outputs: `ai_substrate_relationships.csv` (same schema as the Phase 2 report),
+  `ai_substrate_truth.csv` (vendor_id, structural_pattern, intended_connection)
+- Frozen seed, deterministic, versioned
+- 191 existing Scala tests must still pass after adding the generation job
+- No new posting, CKB, or financial engine work
+
+**Before writing any Scala:** owner confirms the dimensional design above is
+the right direction. The truth file format needs owner input — specifically what
+"structural pattern" labels are needed for the eventual training task.
+
+### Key references
+
+- AIM corpus requirements: `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+- Generation proposal: `docs/PHASE_TWO_GENERATION_CKB_PROPOSAL.md`
+- Current report schema: `session-run.tmp/phase2_measured_v2_20261130/validation/report/relationships.csv`
+- Continuation conversations (time-series sub-task): `data/q2-development/continuation_conversations_v1/`
+
+---
+
 ## 2026-11-30 14:30 AZT (UTC−07:00) (TRACK D / AIM): Continuation conversations v1; AI design phase open
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
