@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Read-only operational display; classes occupy rows, processing steps columns.
+# Set VA_DASHBOARD_VIEW_RUN to a separate 5v recovery directory when the
+# positional root is a Windows full-corpus baseline.
 set -eu
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 default_root="$repo/session-run.tmp/phase2_derived_baseline_v1"
@@ -191,7 +193,62 @@ render_fused() {
   if [[ -n "$latest" ]]; then printf 'Latest log:\n';tail -n 3 "$latest" | tr '\r' '\n';fi
   printf 'Run: %s\nRefresh: %ss; Ctrl-C closes display only.\n' "$root" "$interval"
 }
+render_windows_baseline() {
+  local views="$VA_DASHBOARD_VIEW_RUN" markers wall year source post checks state
+  local extract=pending reduction=pending validation=pending result rc elapsed spills
+  markers="$(ls -dt "$root"/logs/markers_* 2>/dev/null | head -n 1 || true)"
+  wall="$(ls -t "$root"/logs/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)"
+  printf 'WINDOWS FULL-CORPUS BASELINE   %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
+  printf '\n%-23s | %-17s %-19s %-12s | STATE\n' 'YEAR / WORK' 'Source + sort' 'Post / GL / Perm' 'Controls'
+  for year in 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
+    source=-; post=-; checks=-; state=pending
+    if [[ -f "$root/logs/run2_prep_fy$year.log" ]]; then source=RUN; state=source; fi
+    if [[ -f "$markers/prep_$year.ok" ]]; then source=done; state=prepared; fi
+    if [[ -f "$root/logs/run2_chain_fy$year.log" ]]; then post=RUN; state=posting; fi
+    if [[ -f "$markers/prep_$year.fail" ]]; then
+      source=FAILED; state=FAILED
+    elif [[ -f "$markers/chain_$year.fail" ]]; then
+      post=FAILED; state=FAILED
+    elif [[ -n "$wall" ]] && grep -q "^chain_end_fy$year," "$wall"; then
+      post=done
+      if awk -F, '
+        NR > 1 { if ($9 != "\"PASS\"") failed=1; if ($2=="\"ledger_balance\"") ledger=1 }
+        END { exit !(ledger && !failed) }
+      ' "$root/output/FY$year/metrics/reconciliation_results.csv" 2>/dev/null; then
+        checks=PASS; state=PASS
+      else
+        checks=CHECK; state=review
+      fi
+    fi
+    printf '%-23s | %-17s %-19s %-12s | %s\n' "FY20$year" "$source" "$post" "$checks" "$state"
+  done
+  printf -- '------------------------+------------------------------------------------------\n'
+  if [[ -f "$views/logs/start.epoch" ]]; then
+    elapsed=$(( $(date +%s) - $(cat "$views/logs/start.epoch") ))
+    spills=$(find "$views/output" -maxdepth 1 -name 'viewD_spill_*.tmp' | wc -l)
+    extract="RUN $(printf '%d:%02d' "$((elapsed/60))" "$((elapsed%60))")"
+    reduction="$spills spill files"
+  fi
+  if [[ -f "$views/logs/launcher.exit" ]]; then
+    rc="$(cat "$views/logs/launcher.exit")"
+    result="$(grep '^RESULT step=5v ' "$views/logs/launcher.log" | tail -n 1 || true)"
+    if [[ "$rc" == 0 ]]; then extract=done; reduction=done; validation=PASS
+    else
+      extract=FAILED; reduction=-; validation="exit $rc"
+      [[ -z "$result" ]] || { extract=done; reduction=done; }
+    fi
+  fi
+  printf '%-23s | %-17s %-19s %-12s | %s\n' \
+    'Reporting extract (5v)' - "$extract" - "$extract" \
+    'Reporting reduction' - "$reduction" - "$reduction" \
+    'Reporting checks' - - "$validation" "$validation"
+  printf '\nExpected journal rows: '; cat "$views/logs/expected_rows.txt" 2>/dev/null || printf 'pending\n'
+  printf 'Disk: '; df -h "$root" | awk 'NR==2{printf "%s free\n",$4}'
+  printf 'Latest reporting log:\n'; tail -n 3 "$views/logs/launcher.log" 2>/dev/null || true
+  printf 'Run: %s\nRefresh: %ss; Ctrl-C closes display only.\n' "$root" "$interval"
+}
 render() {
+  if [[ -n "${VA_DASHBOARD_VIEW_RUN:-}" ]]; then render_windows_baseline; return; fi
   if [[ -f "$root/PROFILE" ]]; then
     case "$(cat "$root/PROFILE")" in phase2-fused-v1|ckb-reporting-v1-matched-presorted|ckb-reporting-three-way) render_fused;return;; esac
   fi

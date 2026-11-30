@@ -1,5 +1,17 @@
 # Track D: Primary research experiment
 
+**2026-11-29 first Windows full-corpus financial baseline and 5v recovery.**
+FY2003–FY2016 monthly expenditure + PO at c0d884c completed financial prep
+and posting in 52m17s from launch. All 28 SJE-balance and 14 ledger-balance
+checks passed. The merged snapshot contains 226,029,838 SJE rows in 14
+files (75.17 GiB); the partition catalog retains their checksums.
+The separately timed 4 GiB 5v recovery consumed all 14 files and exactly
+226,029,838 rows, with 0 short rows and 7,282,516 output rows across four
+views. Scala elapsed time was 1,007 seconds, peak Windows working set
+1,804,267,520 bytes. The [run summary](../../data/test_evidence/corpus_runs/run_20261129_173031/RUN_SUMMARY.md)
+preserves coverage and timing caveats. The expanded 23-view report and AI
+evaluation remain open.
+
 **2026-11-29 APA reference compatibility fix.** Restored historical final-row precedence for duplicate APA reference labels in the Scala TTL. The source supplies agency names only. The checked-in reference order resolves Department of Veterans Services to 360. Vendor identity collision checks remain strict. All 14 APA tests and the unchanged FY03 smoke passed. A real FY03 January slice read 2,000 records and wrote 4,000 SJEs using the committed reference tables. This establishes compatibility with the prior loader rule; historical agency-key accuracy remains unverified. Evidence: session-run.tmp/full-corpus-apa-fix.
 
 **2026-11-29 Windows full-corpus launch stopped at TTL.** Baseline f57f04e launched FY2003–FY2016 monthly expenditure + PO with four prep lanes, chain width two and seven admission slots. All four initial TTL jobs rejected an agency name shared by reference keys 160 and 360. No fiscal year completed. The mapping requires a source-backed resolution before retry. Logs: G:/ledger-lab-runtime-data/windows-full-corpus-f57f04e-run1/logs.

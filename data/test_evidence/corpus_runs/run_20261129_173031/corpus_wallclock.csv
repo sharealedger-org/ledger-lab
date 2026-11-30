@@ -1,0 +1,42 @@
+event,epoch_s,local_time
+corpus_start,1795995031,2026-11-29 17:30:31
+# years=03,04,05,06,07,08,09,10,11,12,13,14,15,16 lanes=4 periodGranularity=monthly
+# ttl_type=E vendor_master=/g/ledger-lab/data/VendorMaster.csv
+# chain_width=2 views_early=Y caffeinate=off
+# git=c0d884c dirty_files=0
+# host=Quinn-Windows-PC cpus=12 total_kib=33476452 available_kib=18908844 available_source=proc_free usable_kib=18908844 reserve_cpus=1 job_cpus=1 reserve_mib=4096 job_allowance_mib=2048 detected_slots=7 shared_slots=7 admission_dir=/g/ledger-lab-runtime-data/windows-full-corpus-c0d884c-run1-retry/logs/admission_20261129_173031
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+chain_start_fy04,1795995454,2026-11-29 17:37:34
+chain_start_fy03,1795995474,2026-11-29 17:37:54
+chain_end_fy04,1795995766,2026-11-29 17:42:46
+chain_start_fy05,1795995766,2026-11-29 17:42:46
+chain_end_fy03,1795995807,2026-11-29 17:43:27
+chain_start_fy06,1795995807,2026-11-29 17:43:27
+chain_end_fy05,1795996036,2026-11-29 17:47:16
+chain_start_fy07,1795996097,2026-11-29 17:48:17
+chain_end_fy06,1795996175,2026-11-29 17:49:35
+chain_start_fy08,1795996286,2026-11-29 17:51:26
+chain_end_fy07,1795996513,2026-11-29 17:55:13
+chain_start_fy09,1795996513,2026-11-29 17:55:13
+chain_end_fy08,1795996809,2026-11-29 18:00:09
+chain_start_fy10,1795996810,2026-11-29 18:00:10
+chain_end_fy09,1795996881,2026-11-29 18:01:21
+chain_start_fy11,1795996932,2026-11-29 18:02:12
+chain_end_fy10,1795997221,2026-11-29 18:07:01
+chain_start_fy12,1795997221,2026-11-29 18:07:02
+chain_end_fy11,1795997353,2026-11-29 18:09:13
+chain_start_fy13,1795997353,2026-11-29 18:09:13
+chain_end_fy12,1795997583,2026-11-29 18:13:03
+chain_start_fy14,1795997583,2026-11-29 18:13:03
+prep_all_done,1795997589,2026-11-29 18:13:09
+views_start,1795997590,2026-11-29 18:13:10
+views_end,1795997653,2026-11-29 18:14:13
+chain_end_fy13,1795997693,2026-11-29 18:14:53
+chain_start_fy15,1795997693,2026-11-29 18:14:53
+chain_end_fy14,1795997890,2026-11-29 18:18:10
+chain_start_fy16,1795997890,2026-11-29 18:18:10
+chain_end_fy15,1795997995,2026-11-29 18:19:55
+chain_end_fy16,1795998168,2026-11-29 18:22:48
+chain_all_done,1795998168,2026-11-29 18:22:48
+views_all_done,1795998168,2026-11-29 18:22:48
+corpus_end,1795998168,2026-11-29 18:22:49

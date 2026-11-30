@@ -1,5 +1,26 @@
 # Verification Audit Register
 
+## 2026-11-29 Windows full-corpus financial completion and 5v recovery
+
+Codex observed 14 prep completions and 14 posting completions at c0d884c.
+The archived receipt lists 28 passing SJE-balance and 14 passing
+ledger-balance checks. Its partition catalog supplies 14 hashed merged
+journal files (226,029,838 rows). The original 5v pass silently consumed FY03
+only when Windows converted the first input directory in a comma-separated
+argument. The per-directory path conversion fix consumed 5,520 rows across
+two test directories containing spaces and rejected a missing path.
+
+The explicit-path 1 GiB rerun measured 1,339 Scala seconds and read all rows.
+An in-flight wrapper edit caused a parse error at publication and the failed
+attempt cleanup discarded that output. The 4 GiB direct rerun reported
+14 inputs, 226,029,838 rows, zero short rows, 7,282,516 output rows and
+1,007 Scala seconds (1,804,267,520 bytes Windows peak working set). The
+output coverage check returned 0 and all four view files exist. Logs and
+outputs are under G:/ledger-lab-runtime-data/windows-full-corpus-c0d884c-views-4g.
+The financial wall time excludes the separately timed recovered views. The
+optional archive corpus_totals.csv was skipped after its Python launcher
+failed. This is a Windows engineering baseline for four 5v views.
+
 **2026-11-29 APA reference compatibility fix.** Restored historical final-row precedence for duplicate APA reference labels in the Scala TTL. The source supplies agency names only. The checked-in reference order resolves Department of Veterans Services to 360. Vendor identity collision checks remain strict. All 14 APA tests and the unchanged FY03 smoke passed. A real FY03 January slice read 2,000 records and wrote 4,000 SJEs using the committed reference tables. This establishes compatibility with the prior loader rule; historical agency-key accuracy remains unverified. Evidence: session-run.tmp/full-corpus-apa-fix.
 
 ## 2026-11-29 Windows full-corpus baseline attempt

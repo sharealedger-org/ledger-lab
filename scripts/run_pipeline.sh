@@ -638,8 +638,18 @@ run_step() {
     log "INPUT  step=ttl type=$TTL_TYPE vendorMaster=${vm_arg#* --vendormaster }"
   fi
   # Step 5v can merge several years' output directories in one ordered pass (CKBViews inPaths).
+  local jvm_view_paths="" view_path jvm_view_path
+  local -a view_paths
   if [[ "$step" == "5v" && -n "$VIEW_IN_PATHS" ]]; then
-    period_arg+=" --inPaths $VIEW_IN_PATHS"
+    IFS=, read -r -a view_paths <<< "$VIEW_IN_PATHS"
+    for view_path in "${view_paths[@]}"; do
+      if [[ ! -d "$view_path" ]]; then
+        log "ERROR: missing 5v input directory: $view_path"
+        exit 1
+      fi
+      jvm_view_path="$(to_jvm_path "$view_path")" || exit 1
+      jvm_view_paths+="${jvm_view_paths:+,}$jvm_view_path"
+    done
   fi
 
   # Launch retry (job control only): several parallel lanes share one sbt project directory, and
@@ -651,10 +661,12 @@ run_step() {
   local -a engine_command engine_args
   if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
     read -r -a engine_args <<< "$run_args"
+    [[ -z "$jvm_view_paths" ]] || engine_args+=(--inPaths "$jvm_view_paths")
     engine_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
     [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || engine_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
     engine_command+=(org.universalledger.foundation.va.ledger.LedgerApp "${engine_args[@]}")
   else
+    [[ -z "$jvm_view_paths" ]] || run_args+=" --inPaths \"$jvm_view_paths\""
     engine_command=(sbt -batch "run $run_args")
   fi
   while true; do
