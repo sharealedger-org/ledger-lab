@@ -1,5 +1,68 @@
 # Ledger Lab Handoff
 
+
+## 2026-11-30 (TRACK D / CCP + AIM): Phase 2 measured run v2 complete; QILM next
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/STATUS.md first.
+
+### What completed this session
+
+- **Phase 2 measured run v2** (`session-run.tmp/phase2_measured_v2_20261130`) reached
+  `VALIDATION_COMPLETE`. All 14 financial years (FY31–FY44) and 14 report sorts
+  passed rc=0. Joint gate: financial_checks 682s, reporting 931s (4 workers),
+  connected_checks 13s, immutable input hashes verified. Total wall 2611s (43.5m).
+  Single replicate — cost cannot be quoted before three. Commit `bc01492`.
+
+- **Two bugs fixed (commit `3fcdfe5`):**
+  1. `run_phase2_measured_v2.sh` was missing `--syntheticAsOf 2031-06-30
+     --syntheticRunDate 2045-07-01` in its call to `run_phase2_validation.sh` —
+     all 4 extract workers threw `NoSuchElementException: key not found: syntheticRunDate`.
+  2. `run_reporting.sh` EXIT trap used `${active[@]}` unguarded — bash 3.2 `set -u`
+     crashed on empty array. Fixed with `${active[@]+"${active[@]}"}`.
+
+- **Git conflict resolved:** owner pushed `614cc8c` while this session added 6 commits,
+  both touching `tracks/D-experiment/STATUS.md`. Rebased, both sides preserved, pushed
+  as linear history ending at `bc01492`.
+
+- **Phase 2 aggregate-evidence graph export confirmed:** `AggregateEvidenceGraph --engine`
+  loaded FY2031 vendor subgraph from Phase 2 report (7 nodes, 8 links, within 32 KiB).
+  Three matched encodings written to `session-run.tmp/phase2_qilm_graph_v1/encodings/`.
+
+### Owner decision this session
+
+- **Python approved** for QILM DAG-frontier candidate scorer. Scope: frozen BERT-tiny
+  backbone + learned heads, Scala-produced graph cases from Phase 2 aggregate-evidence
+  output, predict next frontier node, test on unseen vendor/year combinations.
+
+### Key fact established this session (correction from initial assessment)
+
+The Phase 2 corpus is a **two-class design**: `wholly_generated` (recipe-driven) plus
+`reassigned_activity` which reuses **real VA expense amounts/dates/classifications**
+with constructed supplier identities. The financial diversity in the graph is real.
+5,000 attributed vendors with genuine VA spending variation. The QILM DAG-frontier
+test on this corpus is worthwhile.
+
+### What to do next session
+
+1. Read `tracks/D-experiment/aim/Q2_PROCESS.md` and `Q2_DEVELOPMENT_2026-11-29.md`.
+2. Declare the QILM workload contract (AGENTIC_ARCHITECTURE_GATES.md) before Python:
+   - Input: Phase 2 `aggregate_nodes.csv` / `aggregate_links.csv` per vendor-year
+   - Train/test split: by vendor — hold out named set before any training
+   - Consider `wholly_generated` vs `reassigned_activity` as a natural split axis
+   - Task: partial graph context → predict next frontier node
+   - Controls: quantity disablement, shuffled payload, abstention
+   - Frozen BERT-tiny revision pinned in manifest
+3. Scala fixture step first (Python reads only Scala-verified bounded summaries).
+4. Python: train/score, three encoding variants, record evidence.
+
+### Key paths
+- Run root: `session-run.tmp/phase2_measured_v2_20261130/`
+- Report: `session-run.tmp/phase2_measured_v2_20261130/validation/report/`
+- Graph sample: `session-run.tmp/phase2_qilm_graph_v1/encodings/`
+- Frozen classpath: `session-run.tmp/qilm_monthly_engineering_20261130/frozen/classpath.txt`
+- Inputs: `session-run.tmp/qilm_monthly_engineering_20261130/inputs/`
+
+
 ## 2026-11-18 (TRACK D / AIM): learned continuation and shared starter data
 
 Owner clarified that predefined-category translation is too narrow: explore an
