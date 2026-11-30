@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# The parallel reporting sort uses LF for byte-conserved dimensions.
+data/VendorMaster.csv text eol=lf

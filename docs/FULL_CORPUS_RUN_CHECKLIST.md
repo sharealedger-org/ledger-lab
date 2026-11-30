@@ -59,6 +59,11 @@ below are historical troubleshooting guidance, not an unfinished baseline queue.
 
 ## Windows preparation notes
 
+Parallel expanded reporting requires LF-terminated vendor, contract, and
+synthetic-assignment CSVs. Git checks out the repository vendor master with LF
+on Windows. For an external dimension file, prepare an LF copy before launch,
+preserve the original, and record both checksums if the bytes differ.
+
 The checked-in FY03 fixture passed on Windows Git Bash on 2026-11-28 (759 source rows,
 1,520 journal rows, 442 ledger rows, amount sum 0.00). This is platform evidence for the
 fixture only; it does not admit a full-corpus workload.
