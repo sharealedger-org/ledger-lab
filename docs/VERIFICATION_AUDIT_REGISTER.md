@@ -1,5 +1,57 @@
 # Verification Audit Register
 
+## 2026-11-30 macOS admission available-memory model
+
+**Observation (2026-11-30 11:31 AZT — Bob).**
+`scripts/job_admission.sh` previously counted only `Pages free` and
+`Pages speculative` from `vm_stat` as "available" memory on macOS.  On a
+16 GB Mac actively running IBM Bob and a few background processes, those two
+categories sum to roughly 360 MiB — far below the 2 GiB job + 4 GiB reserve
+default, so `initialize_job_admission` returned "available resources do not
+cover one admitted job plus reserve" and the joint validation gate never started.
+
+**Root cause.**  macOS aggressively uses free RAM as a file-read cache.  That
+cache lives in `Pages inactive` and `Pages purgeable`; the kernel reclaims it
+instantly under pressure.  Linux's `MemAvailable` (used on the Linux branch)
+already accounts for the same reclaimable cache.  The macOS branch did not.
+On a lightly loaded 16 GB host: free ≈ 360 MiB, inactive ≈ 9 500 MiB,
+purgeable ≈ 300 MiB — total reclaimable available ≈ 10 GiB, not 360 MiB.
+
+**Fix (same commit).**  The macOS branch of `initialize_job_admission` now
+adds `Pages inactive` and `Pages purgeable` to the available count alongside
+`Pages free` and `Pages speculative`.  The `awk` pattern is widened from a
+fixed-field `$3` to `$NF` (last field) so it is robust to any extra whitespace
+in `vm_stat` output.  The source label is changed from
+`vm_stat_free_speculative` to `vm_stat_free_inactive_purgeable` so run
+evidence is unambiguous.
+
+**Why inactive+purgeable is correct here.**  The admission system is a
+*planning allowance* (see `docs/MEASUREMENT_AND_LOGGING.md`), not a hard RSS
+limit.  The JVM `-Xmx 1024m` cap on each job already enforces the per-process
+ceiling.  The admission count prevents running more jobs simultaneously than
+the host can sustain.  Using the reclaimable pool as "available" matches the
+intent: the kernel will reclaim those pages if a new JVM actually needs them.
+
+**General rule (record for future reference).** When a macOS process check for
+available memory returns a suspiciously small number (< 1 GiB on a modern Mac),
+inspect `vm_stat` directly.  `Pages free` alone is never the right denominator:
+  - `Pages free + speculative`           → what is literally unallocated right now
+  - `+ Pages inactive + Pages purgeable` → what the kernel can reclaim immediately
+  - `+ Pages throttled`                  → throttled compressed pages (usually 0)
+Linux equivalents: `MemFree` ≈ free+speculative; `MemAvailable` ≈ the full
+reclaimable sum.  Always log the `source` field in the resources record so
+the method used is visible in run evidence.
+
+**Remaining caveat.**  `Pages inactive` on macOS includes both anonymous memory
+(which is not free for a new allocation without swapping) and file cache (which
+is free).  An exact equivalent to Linux `MemAvailable` would subtract the
+anonymous inactive pages via `vm_stat`'s `Pages occupied by compressor` and
+`Pages swapped out`.  For a 16 GB Mac running only a handful of JVMs, the
+overcount is small and the planning-allowance nature of the admission budget
+makes it acceptable.  A future improvement could add the compressor/swap-out
+correction and label the source `vm_stat_macos_available_estimate`.
+
+
 **Owner-confirmed full-corpus target:** The 266,319,818-SJE assigned
 historical-plus-generated Phase 2 corpus is the target. The separate
 4,789,872-SJE generated addition is a bounded reporting validation only.

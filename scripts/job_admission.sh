@@ -62,7 +62,7 @@ initialize_job_admission() {
     options="${!key-}"
     options="${options//$'\n'/ }"
     read -r -a words <<< "$options"
-    for opt in "${words[@]}"; do
+    for opt in ${words[@]+"${words[@]}"}; do
       opt="${opt#\"}"; opt="${opt%\"}"; opt="${opt#\'}"; opt="${opt%\'}"
       if [[ "$opt" == -XX:ActiveProcessorCount=* ]]; then
         [[ "${opt#*=}" == "$job_cpus" ]] || { echo "$key conflicts with admission job CPU allowance" >&2; return 2; }
@@ -80,10 +80,18 @@ initialize_job_admission() {
     if [[ -z "$total" ]]; then
       total="$(sysctl -n hw.memsize 2>/dev/null | awk '{printf "%.0f", $1/1024}')"
       pagesize="$(sysctl -n hw.pagesize 2>/dev/null || true)"
-      pages="$(vm_stat 2>/dev/null | awk '/^Pages free:|^Pages speculative:/ {gsub(/\./,"",$3); n+=$3} END {printf "%.0f",n}')"
+      # macOS keeps most RAM as inactive (reclaimable file cache) or purgeable.
+      # Counting only free+speculative (~360 MiB on a typical 16 GB Mac) gives a
+      # wildly pessimistic "available" figure and causes admission to refuse to
+      # start even a single 2 GiB job.  Linux's MemAvailable already adds
+      # reclaimable cache; we apply the same logic here by including inactive and
+      # purgeable pages.  The source label records the method so run evidence is
+      # unambiguous.  See: docs/VERIFICATION_AUDIT_REGISTER.md "macOS admission
+      # available-memory model".
+      pages="$(vm_stat 2>/dev/null | awk '/^Pages (free|speculative|inactive|purgeable):/ {gsub(/\./,"",$NF); n+=$NF} END {printf "%.0f",n}')"
       available=""
       if [[ "$pagesize" =~ ^[1-9][0-9]*$ && "$pages" =~ ^[1-9][0-9]*$ ]]; then available=$((pages * pagesize / 1024)); fi
-      source=vm_stat_free_speculative
+      source=vm_stat_free_inactive_purgeable
     fi
     if [[ ! "$cpu" =~ ^[1-9][0-9]{0,5}$ || ! "$total" =~ ^[1-9][0-9]{0,12}$ || ! "$available" =~ ^[1-9][0-9]{0,12}$ ]]; then
       echo "cannot detect CPU and available memory for admission" >&2; return 2
