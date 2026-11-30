@@ -160,6 +160,20 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   Ten tests and real command-file navigation/export pass; extreme decimal
   expansion is rejected before materialization. [Usage](tracks/D-experiment/aim/Q2_PROCESS.md).
   This is development evidence, not a trained DAG-aware model.
+- [x] 2026-11-30: **Continuation conversations v1 (8 development examples):**
+  Phase 1 pilot conversations authored against Phase 2 report output for
+  four vendor profiles (stable, volatile, single-year spike, measure-contrast).
+  Format review surfaced four additions needed for Phase 2: abstention types
+  (scope/grain/unknowable), partial sub-types, continuation-suggestion field,
+  response-type label. v2 format defined in README. Ready for Phase 2
+  industrialisation (50–600+ conversations).
+  [Evidence](data/q2-development/continuation_conversations_v1/README.md).
+- [ ] **Continuation conversations Phase 2 (industrialise):** Apply the v2
+  response format systematically across the 5000-vendor, 14-year corpus.
+  Target: 50–60 conversations minimum for a first training run; 600+ for a
+  full training set with proper held-out split. Reserve entire vendor groups
+  and fiscal-year ranges before training begins — do not use a row-random split.
+  Owner decision required before starting: confirm v2 format is acceptable.
 - [ ] **Phase 2 aggregate-DAG exploration (owner, 2026-11-29):** Declare a bounded
   working graph/frontier and memory budget; preserve node scope, typed measures,
   availability and explicit non-additive links in all three matched encodings.

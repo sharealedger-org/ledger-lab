@@ -270,29 +270,79 @@ reference cells; no trained financial model, conversational continuation score,
 or numerical-head result has been demonstrated. Scala mainline financial
 processing remains unchanged; a learned consumer does not replace its accounting.
 
-### Proposed next step: a small continuation pilot
+### Continuation pilot design — scale and sequence
 
-1. Author 6–10 short development conversations using supported report cells:
-   start with a broad interest, ask an open follow-up, then change a measure,
-   period, or direction of inquiry. Include an empty-result case and a request
-   beyond available evidence. Do not require every dimension in the user's turn.
-2. For each context, capture a candidate next financial response together with
-   the relationship it proposes, associated signed measure and unit, period,
-   grain, and uncertainty or abstention. Preserve the original language; an
-   intermediate representation must not silently close an open question.
-3. Use the conversational assistant plus exact Scala access as the first
-   baseline. Label retrieved facts separately from predictions. Record the
-   assistant's candidate before revealing a withheld numerical reference when
-   assessing prediction, and disclose its prior exposure to these development
-   examples. Checking a retrieved value is not evidence of learned prediction.
-4. Review whether continuations are useful and numerically grounded. There may
-   be several useful next responses, so assess relevance and contextual support
-   separately from numerical error, sign/unit correctness, and abstention.
-   Scala can verify supported cells; broader totals need a declared computation.
-5. Use the reviewed conversations to specify a matched prose/text-tuple/typed-
-   numeric training comparison. Reserve fresh contexts and related entity/year
-   groups before training; development examples are not the final evaluation.
-   Model choice, numerical architecture, and training remain future decisions.
+The pilot has three phases, not one. The phases must run in order because the
+response format defined in phase 1 constrains what can be generated at scale in
+phase 2 and trained in phase 3.
+
+**Phase 1 — Stabilise the response format (small, by hand, ~8–10 conversations)**
+
+Author a small number of conversations against the real report output. Each
+conversation starts with an open interest expressed in natural language,
+has 2–3 turns where the question shifts (measure changes, period shifts,
+direction reverses), and includes at least one empty-result case and one
+request the data cannot support (abstention). The candidate next response
+for each turn must carry: a proposed financial relationship, associated
+signed measure and unit, period, grain, and stated uncertainty or abstention.
+Do not require every dimension in the user's turn — that is exactly the
+narrowing the owner rejected. The purpose of phase 1 is not to produce
+training data; it is to discover what a good continuation response actually
+looks like, and to stabilise that definition before generating at scale.
+
+Each turn of each conversation is a *development example*. Label retrieved
+facts separately from predictions. Verify supported cells against the Scala
+explorer; broader totals need a declared computation. Record cases where the
+proposed response is wrong or empty — those inform the response format as
+much as the successful cases.
+
+**Phase 2 — Industrialise once the format is stable (50–600+ conversations)**
+
+Once phase 1 produces a stable response format, the same authoring process
+can be applied systematically against the full 5000-vendor, 14-year corpus.
+The financial substrate is already there; the bottleneck is not data, it is
+knowing what a good response is. With a fixed format:
+- 50–60 conversations give enough variety for a first meaningful training run.
+- 600+ give a solid training set with a proper held-out split.
+- Reserve entire vendor groups and fiscal-year ranges for held-out evaluation
+  before any training begins. Do not use a row-random split: nearby years and
+  related vendors share context that a random split would leak.
+
+**Phase 3 — Training comparison (follows from phase 2)**
+
+Use the conversation set to specify a matched prose / text-tuple / typed-numeric
+training comparison on the continuation task. This is a different and harder
+task than the branch-selector classification already run: the model must propose
+a next relationship, not pick from a pre-listed set. The batch selector result
+(quantities load-bearing, −20pp when disabled) is supporting evidence for one
+mechanical pre-condition, not a demonstration of open exploration. Reserve fresh
+conversation contexts and related entity/year groups before training; development
+examples are not the final evaluation. Model choice, numerical architecture, and
+context budget remain future decisions.
+
+**Why the sequence matters**
+
+Generating 600 conversations under a response format that later proves wrong
+means discarding or relabelling them. The small pilot costs little; it protects
+the larger investment. The same logic applies to training: do not start a
+training run until the held-out evaluation cases are defined and reserved.
+
+**Concrete steps for phase 1**
+
+1. Author ~8 conversations directly against the Phase 2 report output
+   (`session-run.tmp/phase2_measured_v2_20261130/validation/report/relationships.csv`).
+   Use at least four distinct vendor profiles: one stable, one volatile,
+   one with a sharp single-year event, one with a measure-direction contrast
+   (commitment count vs payment amount telling different stories).
+2. For each turn, write the user's open request and the candidate next response
+   in a structured format: `USER`, `RESPONSE`, `REFERENCE_CELLS`, `STATUS`
+   (supported / partial / abstain), `GROUNDING_NOTE`.
+3. After authoring, review the response format: is it specific enough to train
+   on? Does it carry the right fields? Are abstention and uncertainty represented
+   consistently? Revise before moving to phase 2.
+4. Commit the conversations to `data/q2-development/continuation_conversations_v1/`.
+   They are development examples; label them as such and do not use them as
+   held-out evaluation.
 
 This proposes a concrete pilot; it does not authorize or report a training run.
 The owner also requested committing the OneDrive starter packages so collaborators

@@ -1,6 +1,52 @@
 # Ledger Lab Handoff
 
 
+## 2026-11-30 14:30 AZT (UTC−07:00) (TRACK D / AIM): Continuation conversations v1; AI design phase open
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### What completed this session
+
+Recognised that the QILM batch selector test was too narrow for the QILM vision
+(open exploration, not pre-listed branch classification). Documented a three-phase
+continuation pilot design in Q2_PROCESS.md: Phase 1 stabilise format (~8 conversations),
+Phase 2 industrialise once format is stable (50–600+), Phase 3 training comparison.
+
+Authored 8 Phase 1 development conversations against real Phase 2 report output
+(relationships.csv) for four vendor profiles:
+- Vendor A (`v000111334877...`): stable, large payments — baseline and direction change
+- Vendor B (`v000255256599...`): volatile, row-count collapse, out-of-scope abstention
+- Vendor C (`v140644794932...`): single-year spike, unsupported requests
+- Vendor D (`v338747113658...`): measure-direction contrast, direction reversal
+
+Format review (at end of conv_08) surfaced four improvements needed for Phase 2:
+1. Abstention types: scope / grain / unknowable
+2. Partial sub-types: derived / characterisation / conditional
+3. `CONTINUATION_SUGGESTION` field
+4. `RESPONSE_TYPE` field (retrieval/synthesis/derivation/abstention)
+
+v2 format is defined in the README. The corpus is closed; no financial engine work.
+The AI design phase is open from the continuation conversation step.
+
+### What to do next session
+
+**Owner decision required:** review the 8 conversations and confirm the v2 format
+is acceptable before Phase 2 industrialisation begins.
+
+Once confirmed: apply the v2 format systematically across the 5000-vendor corpus.
+Target 50–60 conversations for a first training run. Reserve vendor groups and
+fiscal-year ranges before any training. The training comparison (prose vs tuple vs
+native quantities on the continuation task) follows from the industrialised set —
+this is the actual QILM Phase 2 experiment.
+
+### Key paths
+
+- Conversations:   `data/q2-development/continuation_conversations_v1/`
+- Design doc:      `tracks/D-experiment/aim/Q2_PROCESS.md` (Phase 1–3 section updated)
+- Report source:   `session-run.tmp/phase2_measured_v2_20261130/validation/report/relationships.csv`
+
+---
+
 ## 2026-11-30 13:10 AZT (UTC−07:00) (TRACK D / AIM): QILM Phase 2 pilot run; thresholds not met
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
