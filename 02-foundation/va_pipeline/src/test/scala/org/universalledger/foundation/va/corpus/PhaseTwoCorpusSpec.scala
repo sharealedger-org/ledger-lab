@@ -17,9 +17,9 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
     def remove(x:File):Unit={if(x.isDirectory)x.listFiles().foreach(remove);Files.delete(x.toPath)}
     try f(d) finally remove(d)
   }
-  def generate(d:File,chunk:Int):Unit=PhaseTwoCorpus.generate(new File(root,"data/synthetic/phase2_generation_v1/fixture.csv"),new File(root,"data/synthetic/connected_reporting_v1"),new File(root,"data/synthetic/reclass_history_v1"),d,chunk)
+  def generate(d:File,chunk:Int,sortWorkers:Int=1):Unit=PhaseTwoCorpus.generate(new File(root,"data/synthetic/phase2_generation_v1/fixture.csv"),new File(root,"data/synthetic/connected_reporting_v1"),new File(root,"data/synthetic/reclass_history_v1"),d,chunk,sortWorkers=sortWorkers)
   test("deterministic package content across external merge levels and source chunk sizes") {temp { d=>
-    val a=new File(d,"a");val b=new File(d,"b");generate(a,2);generate(b,100)
+    val a=new File(d,"a");val b=new File(d,"b");generate(a,2);generate(b,100,3)
     def files(dir:File):Vector[File]=dir.listFiles().toVector.flatMap(f=>if(f.isDirectory)files(f) else Vector(f))
     files(a).filterNot(f=>f.getPath.replace('\\','/').contains("/generation/")||f.getName=="manifest.csv").foreach { f=>
       val relative=a.toPath.relativize(f.toPath)

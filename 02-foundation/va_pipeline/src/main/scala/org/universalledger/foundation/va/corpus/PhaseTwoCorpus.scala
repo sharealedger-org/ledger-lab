@@ -5,6 +5,7 @@ import java.nio.file.{Files, StandardCopyOption}
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.security.MessageDigest
+import java.util.concurrent.{Callable, Executors}
 import org.universalledger.foundation.va.ledger.{LedgerApp, ReportingSupport}
 import scala.collection.mutable
 
@@ -44,7 +45,8 @@ object PhaseTwoCorpus {
     try s.getLines().foreach(l=>f(IdentityAudit.strict(l).getOrElse(throw new IllegalArgumentException("Invalid source CSV")))) finally s.close()
   }
   val lineageHeader=Vector("locator","event_id","family","entity_id","effective_date","available_date","amount","source_file","source_row","posting_period","generation_class")
-  def generate(configFile: File, base: File, histories: File, target: File, chunk: Int, calibration:Option[File]=None,reused:Option[File]=None): Unit = {
+  def generate(configFile: File, base: File, histories: File, target: File, chunk: Int, calibration:Option[File]=None,reused:Option[File]=None, sortWorkers:Int=1): Unit = {
+    require(sortWorkers >= 1 && sortWorkers <= 3, "Synthetic sort workers must be between one and three")
     val c=config(configFile); val budgets=new PhaseTwoCalibration.Budgets(c,calibration,ReassignedRouting.totals(reused,c));val out=new File(target.getPath+".attempt")
     require(!target.exists() && !out.exists() && out.mkdirs())
     val gen=new File(out,"generation"); gen.mkdirs()
@@ -101,20 +103,38 @@ object PhaseTwoCorpus {
       val dst=new File(out,"reused_activity");require(dst.mkdirs())
       root.listFiles().filter(_.isFile).foreach(f=>Files.copy(f.toPath,new File(dst,f.getName).toPath))
     }
-    val registryAll=new File(gen,"registry_all_sorted.csv");CorpusExternalSort(registry,registryAll,chunk,metrics)
+    val registryAll=new File(gen,"registry_all_sorted.csv")
+    val unique=new File(gen,"event_ids_sorted.csv")
+    val determination=new File(gen,"determination_sorted.csv")
+    val sortInputs=Vector(registry->registryAll,ids->unique,raw->determination)
+    if (sortWorkers == 1) sortInputs.foreach { case (input,output) => CorpusExternalSort(input,output,chunk,metrics) }
+    else {
+      val pool = Executors.newFixedThreadPool(sortWorkers)
+      val tasks = new java.util.ArrayList[Callable[Unit]]()
+      sortInputs.foreach { case (input,output) =>
+        tasks.add(new Callable[Unit] {
+          override def call(): Unit = {
+            val start = System.currentTimeMillis()
+            println(s"GENERATION_SORT_START partition=${output.getName} epoch_ms=$start")
+            CorpusExternalSort(input,output,chunk,metrics)
+            println(s"GENERATION_SORT_END partition=${output.getName} epoch_ms=${System.currentTimeMillis()}")
+          }
+        })
+      }
+      try pool.invokeAll(tasks).forEach(result => result.get())
+      finally pool.shutdownNow()
+    }
     val registrySorted=new File(gen,"registry_sorted.csv");val uniqueRegistry=new PrintWriter(registrySorted,"UTF-8");var previousRegistry=Vector.empty[String]
     try scanRaw(registryAll){r=>if(previousRegistry.nonEmpty && r(1)==previousRegistry(1))require(r==previousRegistry,"Ambiguous registry source key")else{uniqueRegistry.println(csv(r));previousRegistry=r}}finally close(uniqueRegistry)
     val entityKeys=new File(gen,"registry_entity_keys.csv");val ek=new PrintWriter(entityKeys,"UTF-8")
     try scanRaw(registrySorted){r=>row(ek,(Vector(key(r(2),r(3)))++r.drop(1)):_*)}finally close(ek)
     val entityKeysSorted=new File(gen,"registry_entity_sorted.csv");CorpusExternalSort(entityKeys,entityKeysSorted,chunk,metrics)
     var previousEntity="";scanRaw(entityKeysSorted){r=>require(r(0)!=previousEntity,"Synthetic registry actor collision");previousEntity=r(0)}
-    val unique=new File(gen,"event_ids_sorted.csv"); CorpusExternalSort(ids,unique,chunk,metrics)
     var previous=""; var uniqueCount=0L
     scanRaw(unique){r=>require(r(1)!=previous,"Duplicate event ID");previous=r(1);uniqueCount+=1}
     require(uniqueCount==expectedAll)
     val counts=writer(out,"cardinality_manifest.csv",Seq("metric","value"))
     try {row(counts,"instructions",expectedAll);row(counts,"financial_sources",expectedFinancial);row(counts,"responsibility_sources",expectedAll-expectedFinancial)}finally close(counts)
-    val determination=new File(gen,"determination_sorted.csv"); CorpusExternalSort(raw,determination,chunk,metrics)
     val resolved=new File(gen,"resolved.csv"); val op=new PrintWriter(resolved,"UTF-8")
     val reg=new Input(registrySorted,"registry",false); var current=reg.next();var lastRegistry=""
     def advance():Unit={lastRegistry=current.get(1);current=reg.next();current.foreach(r=>require(r(1)>lastRegistry,"Registry duplicate/order"))}
@@ -228,5 +248,5 @@ object PhaseTwoCorpus {
     try dst.listFiles().filter(f=>f.isFile && f.getName!="manifest.csv").sortBy(_.getName).foreach(f=>row(hm,f.getName,f.length(),ComponentPilot.sha(f)))finally close(hm)
     Files.write(new File(dst,"GENERATION_COMPLETE").toPath,"explicit-calendar-translation-plus28-years\n".getBytes("UTF-8"))
   }
-  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);generate(new File(p("config")),new File(p("base")),new File(p("histories")),new File(p("out")),p.getOrElse("chunk","100000").toInt,p.get("calibration").map(new File(_)),p.get("reused").map(new File(_)))}
+  def main(args:Array[String]):Unit={val p=LedgerApp.parseArgs(args);generate(new File(p("config")),new File(p("base")),new File(p("histories")),new File(p("out")),p.getOrElse("chunk","100000").toInt,p.get("calibration").map(new File(_)),p.get("reused").map(new File(_)),p.getOrElse("sortWorkers","1").toInt)}
 }

@@ -1,5 +1,47 @@
 # Verification Audit Register
 
+## Windows fresh monthly financial lane parallelism
+
+The Windows fixture passed after making the open-file rename probe
+platform-specific. Both platforms still check the posting observer's open
+count and compare financial artifacts. The parallel candidate produced the
+same journal records, ledger, GL and permutation outputs as the serial path
+on the bounded fixture. The generator fixture and financial fixture
+reported 12 passing tests in total.
+
+The full monthly engineering run started at
+`E:/ledger-lab-assigned-fresh-monthly-lanes-20261130`. Admission granted
+five two-CPU slots. FY2031–FY2035 started with two source lanes active per
+year. The source adapter hands each balanced pair synchronously to a shared
+consumer for GL observation, normalization and sorting. The lock protects
+those mutable consumers, with no extra journal pass. Pair acceptance order
+between concurrent lanes can vary. Full-corpus output controls and
+performance are pending.
+
+## Windows fresh synthetic generation parallelism
+
+Generation and historical reference synthesis started one second apart in
+distinct admission slots at
+`E:/ledger-lab-assigned-fresh-synthetic-parallel-20261130`. The configured
+generator uses three workers for the registry, event-ID and determination
+sorts and records their start and end epochs. Source generation, assignment
+identity and subset preparation use fresh outputs. The earlier serial-start
+generation is retained separately at
+`E:/ledger-lab-assigned-fresh-synthetic-20261130`.
+
+The 11 generator tests passed, including comparison of package artifacts
+between the serial fixture and the three-worker variant. The Windows fused
+financial fixture failed with an open ledger temp-file handle during
+cleanup. Financial equivalence and within-year SJE overlap remain pending.
+
+The parallel preparation launcher exited 0 by 06:47 CST. The cardinality
+manifest records 2,394,936 financial and 280,000 responsibility sources.
+All three sort start receipts have the same epoch. Event-ID and
+determination sorting overlapped for 40.2 seconds. Assignment, source
+lineage and subset manifest hashes matched the separate serial-start
+artifacts. The serial-start launcher exited 2, so it provides an artifact
+comparison and no successful wall-time comparator.
+
 ## 2026-11-30 Windows monthly full-corpus parallelism
 
 **Four-slot attempt stopped.** The Windows admission suite passed, including
@@ -18,7 +60,10 @@ sets. The owner-directed replacement admitted 11 shared slots using a
 1.5 GiB planning allowance per job, a 4 GiB host reserve, and the same
 JVM heap caps. At `E:/ledger-lab-assigned-monthly-near12-3fcdfe5`, admission
 events and worker markers confirmed concurrent starts for FY2031–FY2041.
-Sort overlap, peak working sets and full-corpus controls remain pending.
+The owner stopped all 11 jobs before posting committed. The run confirms
+across-year admission only. The
+[parallelism guide](FULL_CORPUS_PARALLELISM.md) identifies the remaining
+source-lane and reporting overlap verification.
 
 The producer is `FusedFinancialYear` with historical expense and PO plus
 the wholly generated subset. The monthly source adapter and shared journal

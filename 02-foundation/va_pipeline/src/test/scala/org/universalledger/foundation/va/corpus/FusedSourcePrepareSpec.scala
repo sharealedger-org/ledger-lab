@@ -67,13 +67,15 @@ class FusedSourcePrepareSpec extends AnyFunSuite {
       PermutationGenerator(Map("inPath"->reference.getPath,"outPath"->reference.getPath,"year"->"31","permBufferCapacity"->"2"))
       val journal=new File(fused,"SortedJEFY31merged.csv")
       val held=new File(fused,"held_audit_journal.csv")
+      val canRenameOpenJournal = File.separatorChar != '\\'
       val result=FusedPosting.run(fused,fused,"31",Map("permBufferCapacity"->"2","permMergeFanIn"->"2"),file=>{
         // An observer that tries to reread a named SJE partition now has no such
         // input. The posting reader retains its already-open file descriptor.
-        assert(file==journal && file.renameTo(held))
+        assert(file==journal)
+        if(canRenameOpenJournal)assert(file.renameTo(held))
       })
       assert(result.sourceOpens==1 && result.journalRows==12)
-      assert(held.renameTo(journal))
+      if(canRenameOpenJournal)assert(held.renameTo(journal))
       Vector("LDGR2031.csv","GL2031.csv","PERM_TBL2031.csv","PERM_SUMMARY2031.csv").foreach{name=>assert(lines(new File(fused,name))==lines(new File(reference,name)),name)}
       write(new File(fused,"metrics/run_manifest.csv"),"status\ncomplete\n")
       val order=new File(root,"report_order");ReportingSort.prepare(Vector(fused),order,1,2)
@@ -94,6 +96,17 @@ class FusedSourcePrepareSpec extends AnyFunSuite {
         assert(lines(new File(yearOut,"output/FY31/"+name))==lines(new File(reference,name)),name)
       }
       assert(lines(new File(yearOut,"native/FY03/GL2003.csv"))==lines(originalGL))
+      val parallelOut=new File(root,"financial_year_parallel")
+      FusedFinancialYear.run(history,whole,retained,spec,parallelOut,2003,
+        Map("sourceWorkers"->"3","sortChunk"->"1","sortBytes"->"4096","mergeFanIn"->"2","permBufferCapacity"->"2","permMergeFanIn"->"2"))
+      assert(new File(parallelOut,"FINANCIAL_YEAR_COMPLETE").isFile)
+      val serialPartition=new File(yearOut,"output/FY31")
+      val parallelPartition=new File(parallelOut,"output/FY31")
+      assert(lines(new File(parallelPartition,"SortedJEFY31merged.csv")).sorted==
+        lines(new File(serialPartition,"SortedJEFY31merged.csv")).sorted)
+      Vector("LDGR2031.csv","GL2031.csv","PERM_TBL2031.csv","PERM_SUMMARY2031.csv").foreach{name=>
+        assert(lines(new File(parallelPartition,name))==lines(new File(serialPartition,name)),name)
+      }
     }finally remove(root)
   }
 }

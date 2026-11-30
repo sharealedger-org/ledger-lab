@@ -1,6 +1,37 @@
 # Track D: Primary research experiment
 
-**Owner-directed Windows concurrency rerun started.** The previous four-slot
+**Fresh Windows monthly financial run started with parallel SJE lanes.**
+At `E:/ledger-lab-assigned-fresh-monthly-lanes-20261130`, the Windows host
+admitted FY2031–FY2035 in five two-CPU slots. Each year schedules six source
+lanes on two producer workers. Startup receipts show expense and revenue
+overlapping in each active year. The shared sort and control consumer
+serializes pair delivery, and the ordered journal must commit before
+posting. A reporting sort can start after its year passes controls and
+shares the same admission budget. The 12 focused tests passed, including
+serial and parallel financial artifact checks. The launcher verified the
+fresh synthetic assignment and subset against their manifests and rebuilt
+the historical vendor policy from its recorded input. Full-corpus controls,
+sort overlap and elapsed time remain in progress.
+
+**Fresh Windows synthetic preparation completed.** The full restart began
+from the declared seed and calibration. The existing download is available
+locally. The parallel engineering run is at
+`E:/ledger-lab-assigned-fresh-synthetic-parallel-20261130`. Generation and
+historical reference synthesis started in distinct slots. The generator can
+overlap three bounded sorts after the registry, event IDs and instructions
+are written. Its 11 focused tests passed. The wholly generated subset waits
+for the generator's commit and a matching assignment digest. The generator
+and subset committed successfully by 06:47 CST. All three sorts started
+together, and the two longer sorts overlapped for 40.2 seconds. Financial
+source-lane parallelism and the Windows fused posting fixture remain open.
+
+**Windows serial-source attempt stopped.** The owner stopped the 11-worker
+attempt before any year committed. The existing fused engine generates
+SJEs serially within each year. The
+[full corpus parallelism guide](../../docs/FULL_CORPUS_PARALLELISM.md)
+records the dependencies and bounded verification needed before relaunch.
+
+**Owner-directed Windows concurrency rerun admitted 11 years.** The previous four-slot
 launch was stopped at the owner's direction, with partial outputs retained.
 The fresh run at `E:/ledger-lab-assigned-monthly-near12-3fcdfe5` verified
 inputs and admitted FY2031–FY2041 concurrently across 11

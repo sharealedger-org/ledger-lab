@@ -1,5 +1,9 @@
 # Full Corpus Run Checklist
 
+For the monthly Windows engineering workload, see the
+[full corpus parallelism guide](FULL_CORPUS_PARALLELISM.md) for source
+dependencies, launch admission and the bounded verification sequence.
+
 ## Current run selection — owner clarification, 2026-11-15
 
 The downloaded VA corpus has already been run successfully. Its retained evidence

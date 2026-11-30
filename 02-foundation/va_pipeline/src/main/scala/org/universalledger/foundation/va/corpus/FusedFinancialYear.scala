@@ -35,7 +35,8 @@ object FusedFinancialYear {
       val gl=if(input.historical)nativeGL else wholeGL
       pair.foreach(r=>gl.accept(r.toArray))
     },options.getOrElse("sortChunk","100000").toInt,
-      options.getOrElse("sortBytes",(32L*1024*1024).toString).toLong,options.getOrElse("mergeFanIn","16").toInt)
+      options.getOrElse("sortBytes",(32L*1024*1024).toString).toLong,options.getOrElse("mergeFanIn","16").toInt,
+      options.getOrElse("sourceWorkers","1").toInt)
     status("native_gl_controls_"+old)
     nativeGL.finish();wholeGL.finish()
     Vector(native,whole).foreach{dir=>Files.copy(new File(source,"source_controls.csv").toPath,new File(dir,"source_controls.csv").toPath)}
