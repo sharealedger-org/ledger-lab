@@ -87,7 +87,7 @@ mkdir -p "$(dirname "$out")"
 mkdir "$out.attempt"
 attempt="$out.attempt"
 active=()
-trap 'rc=$?; if [[ $rc -ne 0 ]]; then for pid in "${active[@]}"; do kill "$pid" 2>/dev/null || :; done; for pid in "${active[@]}"; do wait "$pid" 2>/dev/null || :; done; printf "FAILED rc=%s\n" "$rc" > "$attempt/FAILED"; echo "Failed reporting attempt retained: $attempt" >&2; fi' EXIT
+trap 'rc=$?; if [[ $rc -ne 0 ]]; then for pid in ${active[@]+"${active[@]}"}; do kill "$pid" 2>/dev/null || :; done; for pid in ${active[@]+"${active[@]}"}; do wait "$pid" 2>/dev/null || :; done; printf "FAILED rc=%s\n" "$rc" > "$attempt/FAILED"; echo "Failed reporting attempt retained: $attempt" >&2; fi' EXIT
 launch=sbt; [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]] || launch=compiled-java
 printf 'git=%s\ninputs=%s\noptions=%s\nengine_launch=%s\nworkers=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" "$launch" "${workers:-serial}" > "$attempt/run_config.txt"
 [[ -z "$prepared" ]] || printf 'prepared_sort_paths=%s\n' "$prepared" >> "$attempt/run_config.txt"

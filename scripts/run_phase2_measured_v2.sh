@@ -102,6 +102,7 @@ prepared_args=(); (( sort_width == 0 )) || prepared_args=(--preparedSortPaths "$
 bash "$repo/scripts/run_phase2_validation.sh" --input "$inputs" --financial "$fin" --out "$root/validation" \
   --years "$years" --reportWorkers "$workers" --vendorMaster "$inputs/VendorMaster.csv" --refPath "$inputs" \
   --syntheticHistories "$inputs/synthetic_histories" --syntheticAssignments "$inputs/synthetic_assignments.csv" \
+  --syntheticAsOf 2031-06-30 --syntheticRunDate 2045-07-01 \
   ${prepared_args[@]+"${prepared_args[@]}"} \
   > "$root/logs/joint_validation.log" 2>&1 || rc=$?
 printf 'joint_validation,%s,%s,%s\n' "$start" "$(date +%s)" "$rc" >> "$root/stages.csv"
