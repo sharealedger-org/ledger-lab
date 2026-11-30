@@ -1,5 +1,37 @@
 # Verification Audit Register
 
+## 2026-11-30 Windows monthly full-corpus parallelism
+
+**Four-slot attempt stopped.** The Windows admission suite passed, including
+inherited budget and failure cases. Admission events show four concurrent
+posting starts for FY2031–FY2034. The owner stopped all four before posting
+committed. Partial outputs and logs were retained.
+
+**Memory follow-up.** This launch explicitly set a 4 GiB allowance per job.
+The Mac changes affect the macOS memory probe and retain the shared default
+of 2 GiB per job. Git Bash used its Windows `/proc/meminfo` fallback and
+recorded `proc_free`. Prior assigned-corpus receipts show 0.63–0.94 GiB
+peak working set for completed posting jobs and about 0.61 GiB for completed
+reporting sorts. Those observations characterize completed partitions. The
+admission shell test checks budget mechanics and does not measure working
+sets. The owner-directed replacement admitted 11 shared slots using a
+1.5 GiB planning allowance per job, a 4 GiB host reserve, and the same
+JVM heap caps. At `E:/ledger-lab-assigned-monthly-near12-3fcdfe5`, admission
+events and worker markers confirmed concurrent starts for FY2031–FY2041.
+Sort overlap, peak working sets and full-corpus controls remain pending.
+
+The producer is `FusedFinancialYear` with historical expense and PO plus
+the wholly generated subset. The monthly source adapter and shared journal
+sort feed posting and existing financial controls. `ReportingSort` reads
+each committed posting output and materializes its reporting order.
+`E:/ledger-lab-assigned-monthly-parallelism-3fcdfe5-r3` contains the executed
+Bash driver, input receipts, stage walls, JVM process logs and admission
+events. Generation and assignment identity and prepared source hashes were
+checked before posting. Two earlier preflight attempts stopped before posting
+on path separator and junction handling. The exploratory profile enforces
+live controls. Exact historical archive parity and expanded reporting have
+separate gates.
+
 ## 2026-11-30 macOS admission available-memory model
 
 **Observation (2026-11-30 11:31 AZT — Bob).**

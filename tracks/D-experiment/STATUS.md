@@ -1,5 +1,29 @@
 # Track D: Primary research experiment
 
+**Owner-directed Windows concurrency rerun started.** The previous four-slot
+launch was stopped at the owner's direction, with partial outputs retained.
+The fresh run at `E:/ledger-lab-assigned-monthly-near12-3fcdfe5` verified
+inputs and admitted FY2031–FY2041 concurrently across 11
+shared CPU slots on 12 logical CPUs, with a 4 GiB host reserve and a 1.5 GiB
+planning allowance per JVM based on the previous Windows working sets.
+Financial years run in parallel under that budget. Up to two yearly
+reporting sorts can take slots after their posting controls commit.
+Sort overlap and peak resource use remain pending.
+
+**2026-11-30 Windows monthly four-slot attempt stopped.** The attempt at
+`E:/ledger-lab-assigned-monthly-parallelism-3fcdfe5-r3`
+targeted all FY2031–FY2044 historical-plus-generated partitions from verified
+prepared inputs. The frozen `044bcae` Scala engine used the updated
+`3fcdfe5` shared Bash admission. The host exposes 12 logical CPUs and admission
+granted four slots from 23.1 GiB available with 4 GiB reserved and 4 GiB per
+job. FY2031–FY2034 started concurrently. One dispatcher prioritizes committed
+years for reporting sorts, with up to two sorts under the same four-slot
+budget. Source preparation through posting controls is the per-year critical
+path. A year's sort can overlap any later year's posting. Cross-year reporting
+still needs all 14 sorts. Input hashes, admission events, process metrics and
+stage walls are retained under the run root. See the verification audit
+register for the launch claim and current evidence.
+
 **Adaptive sort design recorded.** Fused delivery should supply source-file
 sizes before streaming. The Scala sorter will estimate expansion, request
 resources from a live shared budget, and choose its memory and spill plan.
