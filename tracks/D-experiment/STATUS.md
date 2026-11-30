@@ -7,6 +7,45 @@ resources from a live shared budget, and choose its memory and spill plan.
 
 **Remaining assigned-corpus engineering years launched.** FY2032–FY2044 run under shared admission at E:/ledger-lab-assigned-engineering-044bcae. The driver schedules four financial jobs and up to three independent reporting sorts, triggered by each year's committed posting marker. FY2031 is reused from its successful engineering run. Expanded reporting remains a subsequent stage.
 
+**2026-11-30 Phase 1 derived-tree retirement executed (owner-approved).** Freed ~327 GiB
+(139 -> 466 GiB free). Deleted: `phase2_fused_reporting_v2`, `phase2_fused_baseline_v1`,
+`phase2_full_v6`, `corpus_admission_20261115` and `_receipts_v2`, the phase2 admission,
+combined-profile and reporting probe roots, `retained_phase1_evidence_v1/historical_report`
+(controls/metadata/hashes kept), `~/workspace/universal_ledger_data`, and
+`va_fresh_root/output_*`. Kept: original VA raw data (`va_fresh_root` raw/PO/reference files),
+`va_control_root` and every control path (untouched; no control references to the deleted
+trees found), OneDrive Gold and Q2-Development, all git-tracked files. Registered reporting
+worktrees removed with `git worktree remove` (branches `phase2-reporting-*` and
+`auto-dashboard-20261113` still exist). Tree inventory and per-tree free-space log:
+`data/test_evidence/phase1_retirement_20261130/`. Regenerated synthetic population finished
+(`GENERATION_COMPLETE`; 2,394,936 financial sources, 280,000 responsibility sources, 985 s,
+674 MB peak RSS); early and later inspections also completed with no errors.
+
+
+**2026-11-30 QILM monthly engineering run: preparation, generation started (Intel Mac).**
+Owner requests a new monthly FY31-FY44 run over a regenerated synthetic population to
+build and test QILM with the new aggregate-evidence views. Engineering test only; not
+measured, not a cost point; SJEs are not uploaded. Decisions: regenerate (generated-only,
+no reused activity), financial control and reporting in parallel, 4 workers. Owner
+approved deleting the old three-way `report/` (78 GB; inventory
+`data/test_evidence/reporting_three_way_20261117/completion/deleted_report_inventory_20261130.tsv`,
+hash receipts retained). At `044bcae` the Scala suite passed 184 tests (3 canceled: two
+Windows-only, one needs an external fixture) and the unchanged FY03 smoke passed
+(442 ledger rows, zero sum). Runtime jar and libraries are frozen with hashes. Synthetic
+generation was launched and was still running at handoff; financial processing, the joint
+control/reporting gate and verification are not started. The combined historical corpus
+cannot use `run_phase2_validation.sh` (its check expects only the generated pairs), and the
+old v2 `report_order` lacks origin sidecars, so neither is reused. Root and next steps:
+`session-run.tmp/qilm_monthly_engineering_20261130/HANDOFF.md`. A new session was chosen
+before the full run for clean context.
+Owner then directed a Phase 2 fresh start: Windows results are not important and code may
+be rebaselined; keep the original VA raw data; do not affect the control; free about 400 GB
+by retiring Phase 1 derived trees; reuse the running generation only if it matches a
+same-seed regeneration, otherwise regenerate. Plan and deletion list (not executed; awaits
+owner "go"): `session-run.tmp/qilm_monthly_engineering_20261130/PLAN.md`.
+
+
+
 **Windows assigned FY2031 engineering pass completed.** The fused process posted 13,850,802 journals and produced 1,105,396 ledger rows. Row conservation and all 364,216 GL keys passed. The source and combined journal row counts match the retained FY2031 counts. This is engineering evidence under the exploratory profile.
 
 **Owner direction, 2026-11-29:** Windows runs are engineering runs. Exact
