@@ -1,5 +1,16 @@
 # Ledger Lab: Status (read this first)
 
+
+**2026-11-30 Phase 2 measured run v2 complete (replicate 1, Intel Mac):**
+FY31–FY44 monthly CCP2 fictional-phase2-v1 workload. All 14 financial years
+and 14 report sorts passed rc=0. Joint gate: financial_checks (682s),
+reporting 4-worker (931s), connected_checks (13s), immutable input hashes
+verified. Total run wall 2611s (43.5m); joint gate wall 1127s (18.8m).
+Single replicate — cost cannot be quoted before three. Report outputs at
+`session-run.tmp/phase2_measured_v2_20261130/validation/report/`.
+Next: QILM view-building from this output. See [Track D](tracks/D-experiment/STATUS.md).
+
+
 **2026-11-29 first measured architecture trajectories (read-only round):** Five
 retention configurations ran three request epochs each; all answers match the
 reference exactly. Monthly IL overtakes the source-replay wall during the second

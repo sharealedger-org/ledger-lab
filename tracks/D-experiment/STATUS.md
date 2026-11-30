@@ -1,5 +1,22 @@
 # Track D: Primary research experiment
 
+
+**2026-11-30 Phase 2 measured run v2 — COMPLETE (replicate 1, Intel Mac).**
+All 14 financial years (FY31–FY44) and their 14 report sorts passed rc=0.
+Joint validation gate passed all three concurrent stages: financial_checks
+rc=0 (682s), reporting rc=0 (931s, 4 workers), connected_checks rc=0 (13s).
+Immutable input hashes verified. `VALIDATION_COMPLETE` written.
+Timings (commit `3fcdfe5`, frozen jar `044bcae`, host Intel Mac i7-5557U 3.1 GHz,
+4 CPU, 16 GiB, AC power, single replicate): financial total 706s (11.8m),
+joint gate wall 1127s (18.8m), total run wall 2611s (43.5m). Longest extract
+worker: 813s (worker 1). Report outputs at
+`session-run.tmp/phase2_measured_v2_20261130/validation/report/`.
+Limits: single replicate — cost cannot be quoted before three; orchestration
+overhead recorded as stage walls but not separately calibrated; no SJE upload.
+Next: QILM aggregate-evidence view-building from this output.
+
+
+
 **Adaptive sort design recorded.** Fused delivery should supply source-file
 sizes before streaming. The Scala sorter will estimate expansion, request
 resources from a live shared budget, and choose its memory and spill plan.
