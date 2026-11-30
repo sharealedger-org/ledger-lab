@@ -112,9 +112,40 @@ object ReportingSort {
     Files.write(new File(attempt,"SORT_COMPLETE").toPath,"literal_vendor_and_financial_dimensions_v1\n".getBytes(StandardCharsets.UTF_8))
     Files.move(attempt.toPath,out.toPath,StandardCopyOption.ATOMIC_MOVE)
   }
-  def prepareWorkers(dirs:Vector[File],opening:Vector[File],dimensions:Vector[(String,File)],out:File,chunk:Int,fan:Int,maxRecordBytes:Int=1048576):Unit={
+  private def linkPreparedYear(prepared: File, target: File, sources: Map[File, String],
+                               metrics: PrintWriter): Unit = {
+    require(new File(prepared, "SORT_COMPLETE").isFile, s"Incomplete reporting sort: $prepared")
+    val manifest = new Input(new File(prepared, "sort_manifest.csv"), "sort_manifest", true)
+    val seen = mutable.Set.empty[File]
+    try {
+      require(manifest.header == workerManifest)
+      Iterator.continually(manifest.next()).takeWhile(_.nonEmpty).map(_.get).foreach { record =>
+        val source = new File(record(0)).getCanonicalFile
+        val relative = s"INPUT00000/${source.getName}"
+        require(sources.get(source).contains(record(2)) && seen.add(source) && record(1) == relative,
+          s"Unexpected prepared reporting input: $source")
+        val sorted = new File(prepared, relative)
+        val origin = new File(sorted.getPath + ".origin")
+        require(sorted.isFile && sorted.length() == record(4).toLong &&
+          origin.isFile && origin.length() == record(12).toLong, s"Incomplete reporting files: $sorted")
+        val linked = new File(target, source.getName)
+        Files.createLink(linked.toPath, sorted.toPath)
+        Files.createLink(new File(linked.getPath + ".origin").toPath, origin.toPath)
+        row(metrics, record.updated(1, s"${target.getName}/${linked.getName}"): _*)
+      }
+      require(seen.toSet == sources.keySet, s"Missing prepared reporting inputs: $prepared")
+    } finally manifest.close()
+  }
+
+  private val workerManifest = Seq("source","output","kind","rows","bytes","source_sha256","sorted_sha256",
+    "spills","merge_levels","chunk_rows","fan_in","elapsed_seconds","origin_bytes","origin_sha256")
+
+  def prepareWorkers(dirs:Vector[File],opening:Vector[File],dimensions:Vector[(String,File)],out:File,chunk:Int,fan:Int,
+                     maxRecordBytes:Int=1048576,prepared:Vector[File]=Vector.empty):Unit={
     val canonical=dirs.map(_.getCanonicalFile)
     require(canonical.nonEmpty && canonical.distinct.size==canonical.size && canonical.forall(_.isDirectory))
+    require(prepared.isEmpty || (prepared.size == canonical.size &&
+      prepared.map(_.getCanonicalFile).distinct.size == prepared.size))
     val attempt=new File(out.getPath+".attempt");require(!out.exists() && !attempt.exists() && attempt.mkdirs())
     val all=canonical.flatMap { dir =>
       var complete=0
@@ -129,11 +160,13 @@ object ReportingSort {
     require(dims.map(_._1).distinct.size==dims.size && dims.forall(x=>Set("vendor","contract","synthetic_assignment")(x._1)))
     val selected=(movement.map(_->"movement") ++ balance.map(_->"balance") ++ opens.map(_->"opening") ++ dims.map {case(k,f)=>f->k}).toVector
     require(movement.nonEmpty && balance.nonEmpty && selected.map(_._1).distinct.size==selected.size && selected.forall(_._1.isFile))
-    val metrics=writer(attempt,"sort_manifest.csv",Seq("source","output","kind","rows","bytes","source_sha256","sorted_sha256","spills","merge_levels","chunk_rows","fan_in","elapsed_seconds","origin_bytes","origin_sha256"))
+    val metrics=writer(attempt,"sort_manifest.csv",workerManifest)
     try {
       canonical.zipWithIndex.foreach { case(dir,i) =>
         val target=new File(attempt,f"INPUT$i%05d");require(target.mkdirs())
-        selected.filter { case(file,kind)=>Set("movement","balance")(kind) && file.getParentFile==dir }.foreach { case(file,kind)=>
+        val files = selected.filter { case(file,kind)=>Set("movement","balance")(kind) && file.getParentFile==dir }
+        if (prepared.nonEmpty) linkPreparedYear(prepared(i), target, files.toMap, metrics)
+        else files.foreach { case(file,kind)=>
           sortFile(file,new File(target,file.getName),kind,chunk,fan,metrics,true,maxRecordBytes)
         }
       }
@@ -155,7 +188,9 @@ object ReportingSort {
     if(p.getOrElse("workerMode","false").toBoolean)
       prepareWorkers(dirs,p.getOrElse("openingFiles","").split(",").filter(_.nonEmpty).toVector.map(new File(_)),
         Vector("vendorMaster"->"vendor","contractDimensions"->"contract","syntheticAssignments"->"synthetic_assignment")
-          .flatMap {case(arg,kind)=>p.get(arg).map(path=>kind->new File(path))},out,chunk,fan,p.getOrElse("maxRecordBytes","1048576").toInt)
+          .flatMap {case(arg,kind)=>p.get(arg).map(path=>kind->new File(path))},out,chunk,fan,
+        p.getOrElse("maxRecordBytes","1048576").toInt,
+        p.getOrElse("preparedPaths","").split(",").filter(_.nonEmpty).toVector.map(new File(_)))
     else prepare(dirs,out,chunk,fan,p.getOrElse("preserveOrigin","false").toBoolean)
   }
 }

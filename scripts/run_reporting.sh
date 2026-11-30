@@ -7,11 +7,12 @@
 # --maxIndexedBlocks N --maxRecordBytes N --maxReferenceBytes N --maxInputs N
 # --balanceBasis period_movements|opening_plus_movements --openingFiles FILE[,FILE]
 # --workers N opts into origin-preserving parallel vendor ranges.
+# --preparedSortPaths DIR[,DIR] supplies one completed worker sort per input directory.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
 out=""; inputs=""; options=""; fan_in=16; workers=""; max_record=1048576; direct_options=()
-vendor=""; contract=""; ref=""; histories=""; assignments=""; opening=""
+vendor=""; contract=""; ref=""; histories=""; assignments=""; opening=""; prepared=""
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
 absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
 to_jvm_path() {
@@ -31,6 +32,7 @@ while [[ $# -gt 0 ]]; do
     --inPaths) inputs="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
     --workers) workers="$value" ;;
+    --preparedSortPaths) prepared="$value" ;;
     --inputOrder|--vendorMaster|--contractDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
       case "$key" in
         --vendorMaster) vendor="$value" ;;
@@ -57,6 +59,14 @@ if [[ -n "$workers" ]]; then
   (( ${#workers} < 10 )) || { [[ ${#workers} == 10 ]] && (( workers <= 2147483647 )); } || { echo "workers exceeds JVM integer capacity" >&2; exit 1; }
   [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]] || { echo "Parallel reporting requires VA_PIPELINE_CLASSPATH" >&2; exit 1; }
 fi
+if [[ -n "$prepared" ]]; then
+  [[ -n "$workers" ]] || { echo "Prepared reporting sorts require --workers" >&2; exit 1; }
+  IFS=, read -ra prepared_dirs <<< "$prepared"
+  for path in "${prepared_dirs[@]}"; do
+    absolute "$path" && [[ -s "$path/SORT_COMPLETE" ]] ||
+      { echo "Incomplete prepared reporting sort: $path" >&2; exit 1; }
+  done
+fi
 case "${VA_WINDOWS_RESOURCE_METRICS:-0}" in 0|1) ;; *) echo "Invalid VA_WINDOWS_RESOURCE_METRICS" >&2; exit 1 ;; esac
 if [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" == 1 ]]; then
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) echo "Windows metrics require Windows" >&2; exit 1 ;; esac
@@ -80,6 +90,7 @@ active=()
 trap 'rc=$?; if [[ $rc -ne 0 ]]; then for pid in "${active[@]}"; do kill "$pid" 2>/dev/null || :; done; for pid in "${active[@]}"; do wait "$pid" 2>/dev/null || :; done; printf "FAILED rc=%s\n" "$rc" > "$attempt/FAILED"; echo "Failed reporting attempt retained: $attempt" >&2; fi' EXIT
 launch=sbt; [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]] || launch=compiled-java
 printf 'git=%s\ninputs=%s\noptions=%s\nengine_launch=%s\nworkers=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" "$launch" "${workers:-serial}" > "$attempt/run_config.txt"
+[[ -z "$prepared" ]] || printf 'prepared_sort_paths=%s\n' "$prepared" >> "$attempt/run_config.txt"
 git -C "$repo" diff -- scripts/run_reporting.sh 02-foundation/va_pipeline > "$attempt/source_changes.patch"
 if command -v shasum >/dev/null 2>&1; then hash_command=(shasum -a 256)
 elif command -v sha256sum >/dev/null 2>&1; then hash_command=(sha256sum)
@@ -166,6 +177,7 @@ else
   sort_fan="$fan_in"; (( sort_fan <= 16 )) || sort_fan=16
   sorted="$attempt/report_order"; jvm_sorted="$(to_jvm_path "$sorted")"
   sort_args=(--inPaths "$jvm_inputs" --out "$jvm_sorted" --chunk 100000 --fanIn "$sort_fan" --workerMode true --maxRecordBytes "$max_record")
+  [[ -z "$prepared" ]] || sort_args+=(--preparedPaths "$(to_jvm_paths "$prepared")")
   [[ -z "$opening" ]] || sort_args+=(--openingFiles "$(to_jvm_paths "$opening")")
   [[ -z "$vendor" ]] || sort_args+=(--vendorMaster "$(to_jvm_path "$vendor")")
   [[ -z "$contract" ]] || sort_args+=(--contractDimensions "$(to_jvm_path "$contract")")

@@ -64,6 +64,16 @@ synthetic-assignment CSVs. Git checks out the repository vendor master with LF
 on Windows. For an external dimension file, prepare an LF copy before launch,
 preserve the original, and record both checksums if the bytes differ.
 
+With a compiled Scala classpath, use `--reportWorkers 4 --reportSortWidth 2`
+on `run_full_corpus.sh` to select expanded reporting and overlap up to two
+report-order sorts with posting. Each sort waits for its own posting commit
+and uses the shared job admission budget. The launcher records separate
+per-year sort logs and wall-clock events. The expanded report waits for all
+sorts, then hard-links their sorted files and origin sidecars from
+`OUT_ROOT/report_order` into its working directory on the same filesystem.
+Include that retained sort footprint and concurrent spill space in the disk
+budget. The default launcher continues to run the four-view `5v` workflow.
+
 The checked-in FY03 fixture passed on Windows Git Bash on 2026-11-28 (759 source rows,
 1,520 journal rows, 442 ledger rows, amount sum 0.00). This is platform evidence for the
 fixture only; it does not admit a full-corpus workload.

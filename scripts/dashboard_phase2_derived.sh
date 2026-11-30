@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Read-only operational display; classes occupy rows, processing steps columns.
-# Set VA_DASHBOARD_VIEW_RUN to a separate 5v recovery directory when the
+# Set VA_DASHBOARD_VIEW_RUN to a separate reporting run directory when the
 # positional root is a Windows full-corpus baseline.
 set -eu
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -196,13 +196,24 @@ render_fused() {
 render_windows_baseline() {
   local views="$VA_DASHBOARD_VIEW_RUN" markers wall year source post checks state
   local extract=pending reduction=pending validation=pending result rc elapsed spills
+  local attempt="$views/report.attempt" order=pending combine=pending label='Reporting extract (5v)'
+  local published="$views/report" years="${VA_DASHBOARD_YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
+  local title='WINDOWS FULL-CORPUS BASELINE'
+  if [[ -n "${VA_DASHBOARD_YEARS:-}" ]]; then
+    title='WINDOWS SYNTHETIC CORPUS'
+    attempt="$views/validation.attempt/report.attempt"
+    published="$views/validation/report"
+  fi
   markers="$(ls -dt "$root"/logs/markers_* 2>/dev/null | head -n 1 || true)"
   wall="$(ls -t "$root"/logs/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)"
-  printf 'WINDOWS FULL-CORPUS BASELINE   %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
+  printf '%s   %s\n' "$title" "$(date '+%Y-%m-%d %H:%M:%S %Z')"
   printf '\n%-23s | %-17s %-19s %-12s | STATE\n' 'YEAR / WORK' 'Source + sort' 'Post / GL / Perm' 'Controls'
-  for year in 03 04 05 06 07 08 09 10 11 12 13 14 15 16; do
+  for year in ${years//,/ }; do
     source=-; post=-; checks=-; state=pending
-    if [[ -f "$root/logs/run2_prep_fy$year.log" ]]; then source=RUN; state=source; fi
+    if [[ -s "$root/financial_checks/FINANCIAL_CHECK_COMPLETE" &&
+          -s "$root/output/FY$year/metrics/run_manifest.csv" ]]; then
+      source=done; post=done; checks=PASS; state=PASS
+    elif [[ -f "$root/logs/run2_prep_fy$year.log" ]]; then source=RUN; state=source; fi
     if [[ -f "$markers/prep_$year.ok" ]]; then source=done; state=prepared; fi
     if [[ -f "$root/logs/run2_chain_fy$year.log" ]]; then post=RUN; state=posting; fi
     if [[ -f "$markers/prep_$year.fail" ]]; then
@@ -223,13 +234,36 @@ render_windows_baseline() {
     printf '%-23s | %-17s %-19s %-12s | %s\n' "FY20$year" "$source" "$post" "$checks" "$state"
   done
   printf -- '------------------------+------------------------------------------------------\n'
-  if [[ -f "$views/logs/start.epoch" ]]; then
+  if grep -q '^workers=' "$views/logs/run_config.txt" 2>/dev/null; then
+    label='Reporting extract'
+    if [[ -d "$views/prepared" ]]; then
+      order="RUN $(find "$views/prepared" -mindepth 2 -maxdepth 2 -name SORT_COMPLETE | wc -l) years done"
+    fi
+    if [[ -f "$attempt/sort.log" ]]; then
+      order="RUN $(grep -c '^RESULT reporting_sort ' "$attempt/sort.log" || true) files done"
+    fi
+    if [[ -f "$attempt/report_order/SORT_COMPLETE" || -f "$published/REPORT_COMPLETE" ]]; then order=done; fi
+    if compgen -G "$attempt/extract_*.log" >/dev/null; then extract=RUN; fi
+    if compgen -G "$attempt/reduce_*.log" >/dev/null; then extract=done; reduction=RUN; fi
+    if [[ -f "$attempt/combine.log" ]]; then reduction=done; combine=RUN; fi
+    if [[ -f "$published/REPORT_COMPLETE" ]]; then extract=done; reduction=done; combine=done; fi
+    if [[ -f "$views/logs/launcher.exit" ]]; then
+      rc="$(cat "$views/logs/launcher.exit")"
+      if [[ "$rc" == 0 ]]; then
+        validation=PASS
+      else
+        validation="exit $rc"
+        [[ "$order" != RUN* ]] || order=FAILED
+      fi
+    fi
+    printf '%-23s | %-17s %-19s %-12s | %s\n' 'Reporting sort' - "$order" - "$order"
+  elif [[ -f "$views/logs/start.epoch" ]]; then
     elapsed=$(( $(date +%s) - $(cat "$views/logs/start.epoch") ))
     spills=$(find "$views/output" -maxdepth 1 -name 'viewD_spill_*.tmp' | wc -l)
     extract="RUN $(printf '%d:%02d' "$((elapsed/60))" "$((elapsed%60))")"
     reduction="$spills spill files"
   fi
-  if [[ -f "$views/logs/launcher.exit" ]]; then
+  if [[ "$label" == 'Reporting extract (5v)' && -f "$views/logs/launcher.exit" ]]; then
     rc="$(cat "$views/logs/launcher.exit")"
     result="$(grep '^RESULT step=5v ' "$views/logs/launcher.log" | tail -n 1 || true)"
     if [[ "$rc" == 0 ]]; then extract=done; reduction=done; validation=PASS
@@ -239,10 +273,15 @@ render_windows_baseline() {
     fi
   fi
   printf '%-23s | %-17s %-19s %-12s | %s\n' \
-    'Reporting extract (5v)' - "$extract" - "$extract" \
-    'Reporting reduction' - "$reduction" - "$reduction" \
-    'Reporting checks' - - "$validation" "$validation"
-  printf '\nExpected journal rows: '; cat "$views/logs/expected_rows.txt" 2>/dev/null || printf 'pending\n'
+    "$label" - "$extract" - "$extract" \
+    'Reporting reduction' - "$reduction" - "$reduction"
+  if [[ "$label" == 'Reporting extract' ]]; then
+    printf '%-23s | %-17s %-19s %-12s | %s\n' 'Report combination' - "$combine" - "$combine"
+  fi
+  printf '%-23s | %-17s %-19s %-12s | %s\n' 'Reporting checks' - - "$validation" "$validation"
+  if [[ -f "$views/logs/expected_rows.txt" ]]; then
+    printf '\nExpected journal rows: '; cat "$views/logs/expected_rows.txt"
+  fi
   printf 'Disk: '; df -h "$root" | awk 'NR==2{printf "%s free\n",$4}'
   printf 'Latest reporting log:\n'; tail -n 3 "$views/logs/launcher.log" 2>/dev/null || true
   printf 'Run: %s\nRefresh: %ss; Ctrl-C closes display only.\n' "$root" "$interval"

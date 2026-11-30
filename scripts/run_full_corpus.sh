@@ -32,6 +32,7 @@
 #  USAGE:
 #    bash scripts/run_full_corpus.sh [--root DIR] [--logs DIR] [--years 03,04,...,16] [--lanes N]
 #                                    [--chainWidth N] [--periodGranularity monthly|annual]
+#                                    [--reportWorkers N] [--reportSortWidth N (default 2)]
 #                                    [--ttlType E|R|B] [--vendorMaster FILE]
 #                                    [--outRoot DIR] (default: ROOT/output_full)
 #                                    [--noDashboard] (macOS opens a dashboard by default)
@@ -43,6 +44,8 @@
 #    Memory is a planning allowance, not an RSS limit. The JVM CPU setting is
 #    injected via JAVA_TOOL_OPTIONS; conflicting explicit settings are rejected.
 #    An inherited VA_ADMISSION_DIR and VA_ADMISSION_SLOTS join an existing budget.
+#    --reportWorkers selects expanded reporting. A separate sort pool consumes
+#    committed posting output; vendor ranges wait for all year sorts to commit.
 #    The output root ($ROOT/output_full) must hold no FY* entries; move or delete the old output first.
 #
 #  Nothing here selects or computes financial data. Do not edit Scala while this runs (sbt would
@@ -100,6 +103,33 @@ if [[ "${1:-}" == "--worker" ]]; then
       stamp "chain_end_fy$y"
       say "=== FY20$y chain exit $rc ==="
       if [[ $rc -ne 0 ]]; then : > "$MARKERS/chain_$y.fail"; exit 255; fi
+      : > "$MARKERS/chain_$y.ok"
+      exit 0
+      ;;
+    report-sort)
+      while [[ ! -f "$MARKERS/chain_$y.ok" ]]; do
+        if any_failure; then exit 255; fi
+        sleep 2
+      done
+      if any_failure; then exit 255; fi
+      input="$OUT_ROOT/FY$y"; output="$OUT_ROOT/report_order/FY$y"
+      if command -v cygpath >/dev/null 2>&1; then
+        input="$(cygpath -m "$input")"; output="$(cygpath -m "$output")"
+      fi
+      engine=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+      [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" != 1 ]] ||
+        engine+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
+      engine+=(org.universalledger.foundation.va.corpus.ReportingSort
+        --inPaths "$input" --out "$output" --workerMode true)
+      stamp "report_sort_start_fy$y"
+      (cd 02-foundation/va_pipeline &&
+        bash "$SCRIPT_DIR/with_job_slot.sh" "report_sort_fy$y" "${engine[@]}") \
+        > "$LOGS/run2_report_sort_fy$y.log" 2>&1
+      rc=$?
+      stamp "report_sort_end_fy$y"
+      if [[ $rc -ne 0 || ! -s "$output/SORT_COMPLETE" ]]; then
+        : > "$MARKERS/report_sort_$y.fail"; exit 255
+      fi
       exit 0
       ;;
   esac
@@ -116,6 +146,8 @@ TTL_TYPE="E"
 VENDOR_MASTER=""
 OUT_ROOT=""
 OPEN_DASHBOARD=1
+REPORT_WORKERS=""
+REPORT_SORT_WIDTH=2
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)  ROOT="$2";  shift 2 ;;
@@ -123,6 +155,8 @@ while [[ $# -gt 0 ]]; do
     --years) YEARS="$2"; shift 2 ;;
     --lanes) LANES="$2"; shift 2 ;;
     --chainWidth) CHAIN_WIDTH="$2"; shift 2 ;;
+    --reportWorkers) REPORT_WORKERS="$2"; shift 2 ;;
+    --reportSortWidth) REPORT_SORT_WIDTH="$2"; shift 2 ;;
     --periodGranularity) GRANULARITY="$2"; shift 2 ;;
     --ttlType) TTL_TYPE="$2"; shift 2 ;;
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
@@ -135,11 +169,14 @@ done
 
 OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
-for limit in "$LANES" "$CHAIN_WIDTH"; do
+for limit in "$LANES" "$CHAIN_WIDTH" "$REPORT_SORT_WIDTH" "${REPORT_WORKERS:-1}"; do
   if [[ ! "$limit" =~ ^[1-9][0-9]{0,3}$ ]]; then
-    echo "--lanes and --chainWidth must be integers in 1..9999" >&2; exit 1
+    echo "Lane, chain and report widths must be integers in 1..9999" >&2; exit 1
   fi
 done
+if [[ -n "$REPORT_WORKERS" && -z "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+  echo "--reportWorkers requires VA_PIPELINE_CLASSPATH" >&2; exit 1
+fi
 if [[ -n "$VENDOR_MASTER" && ! -f "$VENDOR_MASTER" ]]; then
   echo "Vendor master not found: $VENDOR_MASTER" >&2; exit 1
 fi
@@ -152,6 +189,7 @@ say() { echo "[$(date '+%F %T')] $*"; }
 
 mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
 LOGS="$(cd "$LOGS" && pwd -P)" || exit 1
+if [[ -n "$REPORT_WORKERS" ]]; then OUT_ROOT="$(cd "$OUT_ROOT" && pwd -P)" || exit 1; fi
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
@@ -195,6 +233,7 @@ if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINA
   echo "# years=$YEARS lanes=$LANES periodGranularity=$GRANULARITY"
   echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery}"
   echo "# chain_width=$CHAIN_WIDTH views_early=Y caffeinate=$CAFFEINATE"
+  [[ -z "$REPORT_WORKERS" ]] || echo "# expanded_report_workers=$REPORT_WORKERS report_sort_width=$REPORT_SORT_WIDTH"
   echo "# git=$(cd "$REPO" && git rev-parse --short HEAD 2>/dev/null) dirty_files=$(cd "$REPO" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
   echo "# host=$(uname -n) cpus=$VA_ADMISSION_CPU_COUNT total_kib=$VA_ADMISSION_TOTAL_KIB available_kib=$VA_ADMISSION_AVAILABLE_KIB available_source=$VA_ADMISSION_AVAILABLE_SOURCE usable_kib=$VA_ADMISSION_USABLE_KIB reserve_cpus=$VA_ADMISSION_RESERVE_CPUS job_cpus=$VA_ADMISSION_JOB_CPUS reserve_mib=$VA_ADMISSION_RESERVE_MIB job_allowance_mib=$VA_ADMISSION_JOB_MIB detected_slots=$VA_ADMISSION_DETECTED_SLOTS shared_slots=$VA_ADMISSION_SLOTS admission_dir=$VA_ADMISSION_DIR"
   echo "# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit"
@@ -209,7 +248,28 @@ chain_pool() {
 }
 
 # ── cross-year 5v: starts when every year's prep has committed (reads SortedJE* only, see header) ──
+expanded_views_pass() {
+  local y inputs="" prepared="" rc
+  mkdir "$OUT_ROOT/report_order" || return 1
+  printf '%s\n' "${YEAR_LIST[@]}" |
+    xargs -P"$REPORT_SORT_WIDTH" -I{} bash "$SCRIPT_DIR/run_full_corpus.sh" --worker report-sort {} || return $?
+  for y in "${YEAR_LIST[@]}"; do
+    inputs+="${inputs:+,}$OUT_ROOT/FY$y"
+    prepared+="${prepared:+,}$OUT_ROOT/report_order/FY$y"
+  done
+  if any_failure; then return 255; fi
+  stamp views_start
+  bash "$SCRIPT_DIR/run_reporting.sh" --inPaths "$inputs" --outPath "$OUT_ROOT/REPORT" \
+    --workers "$REPORT_WORKERS" --preparedSortPaths "$prepared" \
+    --vendorMaster "${VENDOR_MASTER:-$REPO/data/VendorMaster.csv}" --refPath "$REPO/data" \
+    > "$LOGS/run2_views.log" 2>&1
+  rc=$?
+  stamp views_end
+  [[ $rc -eq 0 ]] || : > "$MARKERS/views.fail"
+  return "$rc"
+}
 views_pass() {
+  if [[ -n "$REPORT_WORKERS" ]]; then expanded_views_pass; return $?; fi
   local y
   for y in "${YEAR_LIST[@]}"; do
     while [[ ! -f "$MARKERS/prep_$y.ok" ]]; do

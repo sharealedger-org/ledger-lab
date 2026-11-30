@@ -15,7 +15,7 @@ while [[ $# -gt 0 ]]; do
     --reportWorkers) workers="$2" ;;
     --chunk) chunk="$2" ;;
     --periodGranularity) granularity="$2" ;;
-    --vendorMaster|--contractDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--mergeFanIn|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAssignments|--syntheticAsOf|--syntheticRunDate|--syntheticAggregateKeys)
+    --vendorMaster|--contractDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--mergeFanIn|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAssignments|--syntheticAsOf|--syntheticRunDate|--syntheticAggregateKeys|--preparedSortPaths)
       report_options+=("$1" "$2") ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
   esac

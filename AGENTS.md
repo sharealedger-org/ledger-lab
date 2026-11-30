@@ -60,6 +60,39 @@ tables), not the first choice for any analytical task.
 work and explicitly receive owner approval before writing any new Python script or adding Python
 logic to an existing script. Do not write Python code speculatively and ask for review afterward.
 
+## Synthetic Workloads Across All Phases
+
+Use the declared synthetic corpus for every new experiment run in every phase.
+Before launch, verify the synthetic generation and assignment manifests and
+confirm that the invoked financial or reporting process consumes the matching
+prepared inputs or their verified committed outputs. Record those identities in
+the launch receipt. If the synthetic inputs are unavailable, resolve the input
+gap before launch. Raw Virginia runs are retained as historical evidence.
+
+## Elapsed Time Is Always a Priority
+
+Minimize end-to-end wall-clock time for the workload while preserving financial
+correctness, lineage, bounded resources, and measurement comparability. Before
+designing, changing, or launching a multi-stage or multi-partition workload, the
+agent must answer two questions. **What is on the critical path? What can start
+before the whole upstream stage finishes?** The agent owns this review.
+
+- Trace producers, consumers, partition commit points, and global barriers.
+  Start each independent job when its required inputs commit. Keep a global
+  barrier only where the downstream job requires the full input set.
+- Look first for pass fusion, streaming handoffs, and reuse of verified immutable
+  inputs. Then schedule independent jobs concurrently under shared CPU, memory,
+  and disk/spill admission. Preserve work that the experiment explicitly prices.
+- For each material serial stage, state the actual dependency or resource
+  constraint that justifies serialization. Check partition skew and shared
+  storage before choosing worker counts.
+- Verify the outcome with comparable wall-clock measurements and unchanged
+  financial controls. Record stage overlap and the resources used. Label
+  unmeasured speedups as hypotheses.
+
+For example, each year's reporting sort can start after that year's posting
+commit. Cross-year vendor range selection waits for all the sorted partitions.
+
 ## Measurement Integrity
 
 - Do not include code-generation speed in engine design or cost-curve reasoning.
@@ -116,3 +149,5 @@ Before accepting a change, verify:
 5. The change preserves comparable engine measurements across cost-curve runs.
 6. Generated output is consumed by the declared downstream process; same-process execution alone is not evidence of CKB placement.
 7. The unchanged baseline fixture and a named new workload both pass the required architecture gates.
+8. The elapsed-time review identifies the critical path and justifies material
+   serialization or barriers.

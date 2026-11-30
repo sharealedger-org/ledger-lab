@@ -119,8 +119,12 @@ class ReportingPassSpec extends AnyFunSuite {
             "syntheticAsOf"->"2012-06-30","syntheticRunDate"->"2016-07-01","packetVendors"->"c1246")
           val serial=run(dir,options,"serial-origin",2,2)
           val sorted=dir.resolve("origin-sorted")
+          val prepared=dir.resolve("year-report-order")
           org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-            Vector("synthetic_assignment"->assignments.toFile,"vendor"->vendors.toFile),sorted.toFile,1,2)
+            Vector.empty,prepared.toFile,1,2)
+          org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
+            Vector("synthetic_assignment"->assignments.toFile,"vendor"->vendors.toFile),sorted.toFile,1,2,
+            prepared=Vector(prepared.toFile))
           val manifest=dir.resolve("parent.csv")
           ReportingParentManifest.prepare(sorted.toFile,Some(histories),Some(new File(params("refPath"))),
             Some(sorted.resolve("DIMENSIONS/vendor.csv").toFile),Some(sorted.resolve("DIMENSIONS/synthetic_assignment.csv").toFile),None,manifest.toFile)

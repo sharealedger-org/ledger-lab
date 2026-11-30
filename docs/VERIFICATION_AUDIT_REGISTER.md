@@ -1,5 +1,20 @@
 # Verification Audit Register
 
+## 2026-11-29 post-commit yearly reporting sort
+
+Codex verified the opt-in Windows/Bash handoff using committed monthly
+FY2031/FY2032 SJE and ledger files and the normal Scala worker sort.
+The FY2032 sort completed while FY2031's posting marker was absent.
+After the second release, the standard range and combine processes consumed
+hard-linked sorted files and origin sidecars, with rebased paths in the
+sort manifest. The independent full-record auditor matched all 23 reports
+with the accepted serial fixture, including aggregate nodes and links.
+The unchanged FY03 smoke passed (442 ledger rows, zero amount sum), and
+17 reporting regression tests passed. Separate sort timing and Windows
+resource receipts are in session-run.tmp/report-after-post. No changed
+financial key or financial process boundary was required. Concurrent spill
+occupancy and elapsed gains at corpus scale remain open.
+
 ## 2026-11-29 Windows full-corpus financial completion and 5v recovery
 
 Codex observed 14 prep completions and 14 posting completions at c0d884c.

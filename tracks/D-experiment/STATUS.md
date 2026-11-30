@@ -1,5 +1,43 @@
 # Track D: Primary research experiment
 
+**Owner direction, 2026-11-29:** Every new experiment in every phase uses
+the declared synthetic corpus. Raw VA reporting was stopped at owner
+request and the failed and stopped attempts are retained. The restart
+uses the verified FY2031–FY2044 standalone synthetic monthly snapshot
+(financial-direct-1, 2,394,936 balanced source pairs and 4,789,872 SJEs)
+and the corresponding generation, vendor and assignment manifests.
+The combined historical-plus-generated workload remains separate evidence.
+
+**2026-11-29 expanded raw-VA report scope correction.** The active retry
+uses the downloaded VA source, the small repository vendor master, and raw-VA
+FY2003–FY2016 posting outputs. It did not consume the assigned/rekeyed
+synthetic-reference or fused corpus. All three worker range cuts were
+0000000000. Movement row allocation was 50 / 0 / 0 / 226,029,788.
+The raw-VA output has a separate engineering scope and is ineligible as the
+assigned-corpus reference for the five CCP configurations or AI evaluation.
+
+**2026-11-29 yearly reporting sort handoff.** The expanded full-corpus
+launcher has an opt-in reporting sort pool. A year starts its Scala reporting
+sort after its posting commit, subject to shared job admission. Vendor
+range selection waits for every yearly sort. The two-year FY2031/FY2032
+verification released FY2032 first, observed it finish independently, then
+combined both sorted partitions. All 23 reports match the accepted serial
+reference exactly. The reporting suite passed 17 tests and the unchanged
+FY03 smoke passed. The already-launched expanded retry uses the original
+serial sort schedule. Full-corpus speedup remains unmeasured.
+
+**Windows vendor master checkout:** Git now pins data/VendorMaster.csv to LF. The working copy SHA-256 matches the LF reference used by the running retry. External reporting dimensions should be supplied as LF copies with source and copy hashes recorded.
+
+**Expanded reporting retry:** The first sort finished all 28 journal/ledger inputs and stopped on the vendor master byte-conservation check. Its 1,249 CRLF records were normalized to LF by the sorter. A fresh retry uses an LF copy with identical CSV content and records both file hashes. The prior attempt remains at G:/ledger-lab-runtime-data/windows-full-corpus-f252f3a-expanded. Retry logs are at G:/ledger-lab-runtime-data/windows-full-corpus-f252f3a-expanded-lf.
+
+**2026-11-29 expanded full-corpus report started.** The four-worker
+report uses the 14 committed monthly journal/ledger directories from c0d884c
+and the f252f3a orchestration checkpoint. Its scope is the common 23-view
+reference and aggregate DAG needed for the five retention comparisons.
+The reporting sort started. Evidence is under
+G:/ledger-lab-runtime-data/windows-full-corpus-f252f3a-expanded.
+The five measured configurations remain separate from this common build.
+
 **2026-11-29 first Windows full-corpus financial baseline and 5v recovery.**
 FY2003–FY2016 monthly expenditure + PO at c0d884c completed financial prep
 and posting in 52m17s from launch. All 28 SJE-balance and 14 ledger-balance
