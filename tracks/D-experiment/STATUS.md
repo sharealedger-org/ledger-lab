@@ -7,6 +7,28 @@ resources from a live shared budget, and choose its memory and spill plan.
 
 **Remaining assigned-corpus engineering years launched.** FY2032–FY2044 run under shared admission at E:/ledger-lab-assigned-engineering-044bcae. The driver schedules four financial jobs and up to three independent reporting sorts, triggered by each year's committed posting marker. FY2031 is reused from its successful engineering run. Expanded reporting remains a subsequent stage.
 
+**2026-11-30 Phase 2 measured run (replicate 1) declared; QILM engineering pre-run stopped.**
+Owner decision: because the regenerated Phase 2 population and frozen build were ready, the
+monthly FY31-FY44 run is restarted as a MEASURED run on a quiet host (owner idle during the
+run), not an engineering-only QILM test. The earlier engineering attempt
+(`session-run.tmp/qilm_monthly_engineering_20261130/output`, FY31-FY35 committed, FY36
+partial) was stopped by owner request; it was run while the host was in interactive use and
+is retained as an unmeasured pre-run, not a cost point.
+Declaration (AGENTIC_ARCHITECTURE_GATES): workload `fictional-phase2-v1` wholly generated,
+2,394,936 financial sources, 280,000 responsibility sources (inputs read-only, from the
+generation of 2026-11-30, frozen `044bcae` jar; `02-foundation`, `scripts` and
+`data/synthetic` are identical between `044bcae` and the launch commit). Financial path:
+`run_pipeline.sh` steps `ttl,2p,2m,3,20,21`, `--ttlType B`, monthly, CCP2, materialization
+`persist-sjes`, one fiscal year at a time (sequential), compiled Scala on the frozen
+classpath. Joint gate: `run_phase2_validation.sh` with 4 report workers, financial control and
+reporting concurrent, then `ConnectedViewsCheck`. Controls: per-year reconciliation, financial
+check, report reconciliations, input/runtime/driver hash verification. Evidence root:
+`session-run.tmp/phase2_measured_20261130` (driver, stages.csv with per-stage start/end/rc,
+host snapshots and 15 s host/load/free-disk samples, per-process `time -l` logs). Limits:
+single replicate (cost cannot be quoted before three), Intel Mac with 4 CPUs and 16 GB,
+orchestration overhead is recorded as stage walls but not separately calibrated, no SJE
+upload. QILM views are built from this output afterwards and are not part of the measured path.
+
 **2026-11-30 Phase 1 derived-tree retirement executed (owner-approved).** Freed ~327 GiB
 (139 -> 466 GiB free). Deleted: `phase2_fused_reporting_v2`, `phase2_fused_baseline_v1`,
 `phase2_full_v6`, `corpus_admission_20261115` and `_receipts_v2`, the phase2 admission,
