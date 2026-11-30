@@ -287,6 +287,45 @@ render_windows_baseline() {
   printf 'Run: %s\nRefresh: %ss; Ctrl-C closes display only.\n' "$root" "$interval"
 }
 render() {
+  if [[ "${VA_DASHBOARD_PREP_RUN:-0}" == 1 ]]; then
+    local references=pending wholly=pending receipt=pending source=pending post=pending checks=pending stage='input verification'
+    [[ ! -f "$root/references.log" ]] || references=RUN
+    [[ ! -f "$root/wholly.log" ]] || wholly=RUN
+    [[ ! -s "$root/reference-candidate/SYNTHETIC_REFERENCE_BUNDLE" ]] || references=done
+    [[ ! -s "$root/wholly-candidate/WHOLLY_SOURCE_SUBSET_COMPLETE" ]] || wholly=done
+    [[ ! -s "$root/reference-candidate/receipt_policy/SOURCE_POLICY_COMPLETE" ]] || receipt=PASS
+    if [[ -s "$root/launcher.exit" && "$(cat "$root/launcher.exit")" != 0 ]]; then
+      [[ "$references" != RUN ]] || references=FAILED
+      [[ "$wholly" != RUN ]] || wholly=FAILED
+    fi
+    if [[ -s "$root/fy31-exploratory.status" ]]; then
+      stage="$(cat "$root/fy31-exploratory.status")"
+      case "$stage" in
+        fused_source_*) source=RUN ;;
+        native_gl_controls_*) source=done; checks=RUN ;;
+        fused_post_*) source=done; post=RUN ;;
+        financial_controls_*) source=done; post=done; checks=RUN ;;
+        financial_year_*_complete) source=done; post=done; checks=PASS ;;
+      esac
+    fi
+    if [[ -s "$root/fy31-exploratory.exit" && "$(cat "$root/fy31-exploratory.exit")" != 0 ]]; then stage=FAILED; fi
+    printf 'ASSIGNED CORPUS REBUILD   %s\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')"
+    printf '\n%-23s | %-17s %-19s %-12s | STATE\n' 'YEAR / WORK' 'Source + sort' 'Post / GL / Perm' 'Controls'
+    printf '%-23s | %-17s %-19s %-12s | %s\n' \
+      'Historical references' "$references" - "$receipt" "$references" \
+      'Wholly generated inputs' "$wholly" - pending "$wholly" \
+      'FY2031 engineering' "$source" "$post" "$checks" "$stage"
+    printf -- '------------------------+------------------------------------------------------\n'
+    printf '%-23s | %-17s %-19s %-12s | %s\n' \
+      'Reporting sort' - - - pending 'Reporting extract' - - - pending \
+      'Reporting reduction' - - - pending 'Reporting checks' - - - pending
+    printf '\nLatest preparation log:\n'; tail -n 5 "$root/launcher.log" 2>/dev/null || true
+    if [[ -f "$root/fy31-exploratory.log" ]]; then
+      printf '\nLatest engineering log:\n'; tail -n 3 "$root/fy31-exploratory.log"
+    fi
+    printf 'Run: %s\nRefresh: %ss; Ctrl-C closes display only.\n' "$root" "$interval"
+    return
+  fi
   if [[ -n "${VA_DASHBOARD_VIEW_RUN:-}" ]]; then render_windows_baseline; return; fi
   if [[ -f "$root/PROFILE" ]]; then
     case "$(cat "$root/PROFILE")" in phase2-fused-v1|ckb-reporting-v1-matched-presorted|ckb-reporting-three-way) render_fused;return;; esac

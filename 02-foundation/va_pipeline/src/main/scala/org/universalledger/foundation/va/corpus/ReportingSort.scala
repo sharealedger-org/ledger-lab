@@ -122,8 +122,11 @@ object ReportingSort {
       Iterator.continually(manifest.next()).takeWhile(_.nonEmpty).map(_.get).foreach { record =>
         val source = new File(record(0)).getCanonicalFile
         val relative = s"INPUT00000/${source.getName}"
-        require(sources.get(source).contains(record(2)) && seen.add(source) && record(1) == relative,
-          s"Unexpected prepared reporting input: $source")
+        val committed = sources.keysIterator.find { file =>
+          file.getName == source.getName && Files.isSameFile(file.toPath, source.toPath)
+        }.getOrElse(throw new IllegalArgumentException(s"Unexpected prepared reporting input: $source"))
+        require(sources(committed) == record(2) && seen.add(committed) && record(1) == relative,
+          s"Invalid prepared reporting input: $source")
         val sorted = new File(prepared, relative)
         val origin = new File(sorted.getPath + ".origin")
         require(sorted.isFile && sorted.length() == record(4).toLong &&

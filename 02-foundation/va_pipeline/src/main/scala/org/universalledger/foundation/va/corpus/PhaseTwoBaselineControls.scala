@@ -33,7 +33,8 @@ object PhaseTwoBaselineControls {
     require(found==1,"Missing/duplicate process metric "+pass);result
   }
   def check(root:File,retained:File,years:Vector[Int],out:File,full:Boolean,
-      historicalPass:String="2m",whollyPass:String="2m",postingPass:String="3"):Unit={
+      historicalPass:String="2m",whollyPass:String="2m",postingPass:String="3",
+      compareArchivedGL:Boolean=true):Unit={
     val attempt=new File(out.getPath+".attempt");require(!out.exists() && !attempt.exists() && attempt.mkdirs())
     val controls=writer(attempt,"baseline_controls.csv",Seq("check","expected","actual","status"))
     val metrics=writer(attempt,"sort_metrics.csv",CorpusExternalSort.header)
@@ -43,7 +44,8 @@ object PhaseTwoBaselineControls {
       val native=new File(root,"native/FY"+old);val whole=new File(root,"wholly/FY"+fresh);val financial=new File(root,"output/FY"+fresh)
       val previousGL=new File(retained,s"financial_controls/FY$old/GL$year.csv")
       val nativeGL=new File(native,s"GL$year.csv")
-      require(ComponentPilot.sha(previousGL)==ComponentPilot.sha(nativeGL),"Historical raw replay GL changed")
+      if (compareArchivedGL)
+        require(ComponentPilot.sha(previousGL)==ComponentPilot.sha(nativeGL),"Historical raw replay GL changed")
       val h=rows(native,historicalPass,"output_rows");val w=rows(whole,whollyPass,"output_rows");val actual=rows(financial,postingPass,"input_rows")
       require(h+w==actual,"Merged journal row conservation")
       historicalRows+=h;wholeRows+=w;finalRows+=actual

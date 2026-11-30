@@ -1,5 +1,16 @@
 # Verification Audit Register
 
+**Owner-confirmed full-corpus target:** The 266,319,818-SJE assigned
+historical-plus-generated Phase 2 corpus is the target. The separate
+4,789,872-SJE generated addition is a bounded reporting validation only.
+Its 14 parallel sorts finished. The attempted validation stopped because
+the sort handoff compared Windows junction and physical paths by string.
+The Scala handoff now checks physical file identity and was verified on
+the actual FY2031 retained sort. The raw-VA report was stopped and its
+partial output retained. The full assigned journals, ledgers, and dimensions
+were not present in the inspected Windows run directories or Gold archives.
+The accepted Intel Mac financial receipts identify the original producer.
+
 ## 2026-11-29 post-commit yearly reporting sort
 
 Codex verified the opt-in Windows/Bash handoff using committed monthly

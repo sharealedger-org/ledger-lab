@@ -1,5 +1,37 @@
 # Track D: Primary research experiment
 
+**Windows assigned FY2031 engineering pass completed.** The fused process posted 13,850,802 journals and produced 1,105,396 ledger rows. Row conservation and all 364,216 GL keys passed. The source and combined journal row counts match the retained FY2031 counts. This is engineering evidence under the exploratory profile.
+
+**Owner direction, 2026-11-29:** Windows runs are engineering runs. Exact
+archive replication is deferred to the Mac. The FY2003-to-FY2031 fused
+engineering run started from the prepared historical and wholly generated
+inputs. Its explicit exploratory profile skips historical archive digest
+comparison while enforcing journal-pair balance, posting row counts and
+GL conservation against live source observers. The three-column dashboard
+tracks the active year. Log: session-run.tmp/assigned-corpus-rebuild/fy31-exploratory.log.
+
+**Assigned corpus rebuild started.** Scala produced historical reference and
+wholly-generated source candidates. The receipt-safe original vendor master
+SHA-256 and 1,016 included/232 excluded counts match the archived policy.
+Wholly-generated selection retained 2,394,936 source rows. All 350 file row
+counts match the archived subset; 182 PO/revenue hashes match and 168
+expenditure hashes differ. Neither FY2003 GL in the Windows Gold archive
+matches the independent historical GL control digest required by the fused
+runner. Preparation and the dashboard are under
+session-run.tmp/assigned-corpus-rebuild. Full financial generation remains
+pending verification of the historical controls and expenditure inputs.
+
+**Owner-confirmed full-corpus target:** The 266,319,818-SJE assigned
+historical-plus-generated Phase 2 corpus is the target. The separate
+4,789,872-SJE generated addition is a bounded reporting validation only.
+Its 14 parallel sorts finished. The attempted validation stopped because
+the sort handoff compared Windows junction and physical paths by string.
+The Scala handoff now checks physical file identity and was verified on
+the actual FY2031 retained sort. The raw-VA report was stopped and its
+partial output retained. The full assigned journals, ledgers, and dimensions
+were not present in the inspected Windows run directories or Gold archives.
+The accepted Intel Mac financial receipts identify the original producer.
+
 **Owner direction, 2026-11-29:** Every new experiment in every phase uses
 the declared synthetic corpus. Raw VA reporting was stopped at owner
 request and the failed and stopped attempts are retained. The restart
