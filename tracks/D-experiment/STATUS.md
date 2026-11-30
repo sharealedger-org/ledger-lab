@@ -7,6 +7,24 @@ resources from a live shared budget, and choose its memory and spill plan.
 
 **Remaining assigned-corpus engineering years launched.** FY2032–FY2044 run under shared admission at E:/ledger-lab-assigned-engineering-044bcae. The driver schedules four financial jobs and up to three independent reporting sorts, triggered by each year's committed posting marker. FY2031 is reused from its successful engineering run. Expanded reporting remains a subsequent stage.
 
+**2026-11-30 Phase 2 measured run v2 launched (parallel yearly sorts, macOS admission fixed).**
+The serial-sort run (`phase2_measured_20261130`) was stopped after FY31–FY44
+financial processing completed; its joint validation gate exited immediately
+due to two bugs: (1) bash 3.2 empty-array `words[@]` under `set -u` in
+`job_admission.sh`, and (2) macOS `vm_stat` counting only free+speculative
+pages (~360 MiB) as available, far below the 2 GiB job + 4 GiB reserve
+default. That run is marked INVALID and retained as a failed attempt.
+Fixes committed at `72a604a`: `job_admission.sh` now includes inactive and
+purgeable pages in the macOS available count (matching Linux `MemAvailable`);
+the bash 3.2 guard was added; a new driver `run_phase2_measured_v2.sh` starts
+each year's `ReportingSort --workerMode` in the background after its financial
+year commits (up to 2 concurrent sorts), passes all 14 as `--preparedSortPaths`
+to the joint gate, and hard-checks for `VALIDATION_COMPLETE` before writing
+`STATUS=complete`. Reasoning recorded in `docs/VERIFICATION_AUDIT_REGISTER.md`
+under "macOS admission available-memory model". The v2 run is active at
+`session-run.tmp/phase2_measured_v2_20261130` on commit `72a604a`, FY32
+in progress at session end. Dashboard: `/tmp/phase2_measured_view.sh`.
+
 **2026-11-30 Phase 2 measured run (replicate 1) declared; QILM engineering pre-run stopped.**
 Owner decision: because the regenerated Phase 2 population and frozen build were ready, the
 monthly FY31-FY44 run is restarted as a MEASURED run on a quiet host (owner idle during the
