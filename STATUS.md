@@ -1,5 +1,6 @@
 # Ledger Lab: Status (read this first)
 
+Proposed next MILM iteration and evidence boundaries are documented in [MILM design](docs/MILM_DESIGN.md).
 
 **2026-12-01 09:20 AZT (UTC−07:00) — VendorMaster_full.csv built from all 14 years of PO data.**
 `VendorMasterBuild.scala` (Scala engine, step `vmb`) streams all 14 PO files
