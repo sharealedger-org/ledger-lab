@@ -177,15 +177,22 @@ def upload_file_rdm(rec_id, token, local_path, zenodo_name):
     headers_json = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
     headers_bin  = {"Authorization": f"Bearer {token}", "Content-Type": "application/octet-stream"}
 
-    # Step 1: register (idempotent — if already registered, skip)
+    # Step 1: delete any stale pending entry (content registered but never uploaded)
+    # then register fresh — this handles interrupted prior runs cleanly.
+    del_r = session.delete(f"{ZENODO_BASE}/api/records/{rec_id}/draft/files/{zenodo_name}",
+                           headers={"Authorization": f"Bearer {token}"}, timeout=30)
+    # 404 = never registered; 204 = deleted; both are fine
+    if del_r.status_code not in (204, 404):
+        raise RuntimeError(f"Pre-delete failed {del_r.status_code}: {del_r.text[:200]}")
+
+    # Step 2: register
     r = session.post(f"{ZENODO_BASE}/api/records/{rec_id}/draft/files",
                      headers=headers_json,
                      json=[{"key": zenodo_name}], timeout=30)
-    # 400 "already exists" is acceptable; re-fetch the entry
-    if r.status_code not in (200, 201, 400):
+    if r.status_code not in (200, 201):
         raise RuntimeError(f"Register failed {r.status_code}: {r.text[:200]}")
 
-    # Step 2: get entry links
+    # Step 3: get entry links
     r2 = session.get(f"{ZENODO_BASE}/api/records/{rec_id}/draft/files/{zenodo_name}",
                      headers={"Authorization": f"Bearer {token}"}, timeout=30)
     if r2.status_code != 200:
@@ -194,13 +201,13 @@ def upload_file_rdm(rec_id, token, local_path, zenodo_name):
     content_url = entry["links"]["content"]
     commit_url  = entry["links"]["commit"]
 
-    # Step 3: upload content
+    # Step 4: upload content
     with open(local_path, "rb") as fh:
         r3 = session.put(content_url, data=fh, headers=headers_bin, timeout=3600)
     if r3.status_code not in (200, 201):
         raise RuntimeError(f"Upload failed {r3.status_code}: {r3.text[:200]}")
 
-    # Step 4: commit
+    # Step 5: commit
     r4 = session.post(commit_url, headers={"Authorization": f"Bearer {token}"}, timeout=60)
     if r4.status_code not in (200, 201):
         raise RuntimeError(f"Commit failed {r4.status_code}: {r4.text[:200]}")
