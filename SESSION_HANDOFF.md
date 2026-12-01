@@ -1,6 +1,26 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 08:41 AZT (UTC−07:00) — SOURCE DATA GAPS IDENTIFIED: READ FIRST
+
+**Author:** Bob (agent session). Full analysis: [`docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`](docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md)
+
+Three gaps identified today that have been present for weeks and affect all AI work:
+
+1. **Fund/Object/Program/Source reference tables are empty** (`va_fresh_root/aRef{Fund,Object,Program,Source}CSV.txt` — all 0 rows). Every corpus run to date has unresolved dimension codes. The real reference tables are in Zenodo record 24709912 (currently uploading). Populate `data/` once published, then rerun reporting on the full corpus.
+
+2. **eVA vendor IDs (C1000, C10021…) do not match VA corpus vendor IDs (004321519…)** — different identifier systems. The 26,838 behavioral archetypes in `data/aim_source_prep_v1/eva_source_truth.csv` cannot be joined to the 100M-record Virginia corpus without a crosswalk. That crosswalk does not exist.
+
+3. **The three-model experiment (the core Paper 2 claim) has never been run.** 224M SJEs, verified, Gold-archived, sitting on disk — no model has been trained. The AIM-v1 run completed today is a signal-verification fixture (751K rows, synthetic, disconnected from the real corpus) — not training data.
+
+**Priority order for next session:**
+1. Complete Zenodo upload → download reference tables → rerun full corpus reporting with enriched dimensions
+2. Investigate eVA→VA vendor ID crosswalk (Entity Code + vendor name/tax ID matching)
+3. Run the three-model experiment on the full Virginia corpus
+
+---
+
+
 ## 2026-12-01 08:27 AZT (UTC−07:00) (TRACK D / AIM): AIM-v1 engine admission run COMPLETE
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.

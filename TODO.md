@@ -176,6 +176,9 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   FRICTION 10%, MISLEADS 2%. 213 Scala tests pass. Output: `data/aim_source_prep_v1/`.
   Gate doc updated. Corpus is diverse and ready for AIM engine admission gate.
   See `tracks/D-experiment/aim/STATUS.md` and `SESSION_HANDOFF.md`.
+- [ ] **[GAP 2026-12-01] Fund/Object/Program/Source reference tables are empty** — `va_fresh_root/aRef{Fund,Object,Program,Source}CSV.txt` are all 0 rows. Every corpus run to date has unresolved dimension codes. Real tables are in Zenodo record 24709912 (uploading). Once published: download into `data/` via updated download script; rerun full Virginia corpus reporting to get enriched dimension names in all AI views. See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`.
+- [ ] **[GAP 2026-12-01] eVA→VA vendor ID crosswalk missing** — eVA entity codes (`C1000`) and Virginia vendor numbers (`004321519`) are different identifier systems. The 26,838 behavioral archetypes in `data/aim_source_prep_v1/eva_source_truth.csv` cannot join to the full Virginia corpus without this crosswalk. Investigate whether eVA `Entity Code` + vendor name/tax ID fields resolve to Virginia vendor numbers. See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`.
+
 - [x] 2026-12-01: **AIM-v1 engine admission run COMPLETE.** All 14 financial years
   (FY31–FY44) and archetype-retention gate passed rc=0. Build `aim-v1-e4faf2c`,
   229 s total wall. `AimRetentionCheck` CKB: 375,634 vendors checked, 0 failures.

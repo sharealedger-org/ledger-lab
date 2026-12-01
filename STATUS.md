@@ -1,6 +1,9 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 08:41 AZT (UTC−07:00) — SOURCE DATA GAPS: read [`docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`](docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md) before starting new AI work.**
+Three gaps present for weeks: (1) Fund/Object/Program/Source reference tables are empty — 0 rows; real tables in Zenodo 24709912 (uploading). (2) eVA vendor IDs (eVA entity codes) do not match VA corpus vendor IDs (9-digit Virginia numbers) — no crosswalk exists. (3) The three-model experiment (Paper 2 core claim) has never been run — 224M SJEs verified on disk, no model trained. See [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md) top entry.
+
 **2026-12-01 08:27 AZT (UTC−07:00) — AIM-v1 engine admission run COMPLETE:**
 All 14 financial years (FY31–FY44) and `AimRetentionCheck` CKB gate passed.
 375,634 vendors checked, 0 archetype-retention failures. Build `aim-v1-e4faf2c`,
