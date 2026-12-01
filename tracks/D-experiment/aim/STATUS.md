@@ -1,5 +1,20 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-01 00:07 AZT (UTC−07:00) — EvaSourcePrep implemented.**
+`EvaSourcePrep.scala` and `EvaSourcePrepSpec.scala` added to the corpus package
+(`02-foundation/va_pipeline/src/main/scala/.../corpus/`). 21 new tests pass;
+212 total (191 baseline + 21 new), all pass. The object streams all 12 eVA
+procurement files, accumulates per-vendor-year signal stats (Q1 share, amendment
+rate, lag trend), assigns each vendor to one of five archetypes per the thresholds
+in `EVA_SOURCE_PREP_GATE.md` §5, then writes `eva_source_truth.csv` (sidecar,
+never engine-scanned), synthetic tab-delimited PO source records in the existing
+raw format (`eva_prep_sources/VA_opendata_AIM_FY{YYYY}.txt`), `prep_metrics.csv`,
+and `PREP_COMPLETE`. The existing engine and all prior contracts are unchanged.
+Next step: run `EvaSourcePrep.prepare(evaDir, outDir)` against the full 12-year
+eVA corpus in `data/external/eva/` and pass the resulting source files to the
+existing measured-run pipeline (`run_phase2_measured_v2.sh` or its successor).
+
+
 **2026-11-30 QILM Phase 2 pilot complete.** The `frozen-language-encoder/
 learned-linked-quantity-branch-scorer-v1` protocol ran against 5000 Phase 2
 vendor populations (FY2031–FY2035 annual change-step fixture). Native quantity

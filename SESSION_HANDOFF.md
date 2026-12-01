@@ -1,6 +1,512 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 00:07:40 AZT (UTC−07:00) (TRACK D / AIM): EvaSourcePrep — implemented and tested
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 2)
+
+Implemented `EvaSourcePrep` exactly as specified in the previous handoff and gate declaration.
+
+**Completed:**
+
+1. `EvaSourcePrep.scala` — corpus package, `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/`.
+   - `normalizeHeader` — collapses spaces/underscores, lowercases, handles both pre-2023 and 2023+ eVA header styles.
+   - `fiscalYear` / `fiscalQuarter` — Virginia fiscal year (Jul–Jun) from MM/DD/YYYY ordered date.
+   - `parseDays` — lag days between ordered and received date; None when either is absent or received < ordered.
+   - `headerIndex` — builds column-index map from raw header line.
+   - `streamEvaFiles` — streams 12 eVA files sequentially, accumulates `VendorYearStats` per (evaId, fiscalYear); rows where evaId is blank or fiscal year cannot be parsed are skipped.
+   - `buildProfiles` — groups per-vendor-year stats into `VendorProfile` with computed means and lag trend.
+   - `lagTrend` — YoY average change in median lag; 0.0 if fewer than 2 years of median-lag data.
+   - `assignArchetype` — priority: FRICTION > STRESS > SEASONALITY > MISLEADS > NO_LOSS; INSUFFICIENT if none fire.
+   - `writeTruth` — writes `eva_source_truth.csv`; archetype labels appear only here, never in source files.
+   - `writeSources` — emits tab-delimited PO rows in existing 19-column raw format; archetype signal embedded in `ORDEREDDATE` placement and `PONUMBER` revision suffix; no archetype label in output.
+   - `prepare` — full pipeline with `.attempt` → atomic rename, writes `PREP_COMPLETE`, `prep_metrics.csv`.
+   - `main` — takes `--evaDir` and `--out` args via `LedgerApp.parseArgs`.
+
+2. `EvaSourcePrepSpec.scala` — 21 tests, all pass.
+   - `normalizeHeader` handles spaces, underscores, mixed case, multiple consecutive separators.
+   - `fiscalYear` / `fiscalQuarter` correct for all four quarter boundaries and unparseable dates.
+   - `parseDays` handles missing, same-day, 365-day, and reversed-date cases.
+   - `assignArchetype` fires each of the five archetypes on the correct threshold, plus INSUFFICIENT.
+   - `streamEvaFiles` with space-header (pre-2023) and underscore-header (2023+) inline CSVs.
+   - `writeTruth` / `writeSources` — archetype labels appear in truth file and absent from source files.
+   - `prepare` integration — PREP_COMPLETE exists, metrics file has `total_vendors,`, no archetype label in source files, truth file not in eVA input dir, `.attempt` cleaned up.
+
+3. 191 baseline tests unchanged; 212 total, all pass.
+
+### Key paths
+
+- Implementation: `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/EvaSourcePrep.scala`
+- Spec: `02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/EvaSourcePrepSpec.scala`
+- Gate: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`
+- eVA source: `data/external/eva/eva_procurement_{2016..2027}.csv` (12 files, ~20.1M rows, ~11 GB)
+
+### What to do next session
+
+```
+1. Run the full EvaSourcePrep against the real eVA corpus:
+   cd 02-foundation/va_pipeline
+   sbt "runMain org.universalledger.foundation.va.corpus.EvaSourcePrep \
+     --evaDir ../../data/external/eva \
+     --out ../../data/aim_source_prep_v1"
+
+2. Inspect PREP_COMPLETE: verify vendor count and archetype distribution look plausible
+   (expect 50K–200K distinct vendors across 12 years; archetype distribution should
+   not be dominated by INSUFFICIENT_DATA; at least a few hundred SEASONALITY/FRICTION
+   vendors expected).
+
+3. Inspect eva_source_truth.csv (top 20 rows) and prep_metrics.csv.
+
+4. Confirm no archetype labels appear in any VA_opendata_AIM_FY*.txt file:
+   grep -l SEASONALITY data/aim_source_prep_v1/eva_prep_sources/ — expect no matches.
+
+5. Gate step 7 (§8 of EVA_SOURCE_PREP_GATE.md): confirm output is NOT in an
+   engine-scanned directory (data/external/eva is not scanned; data/aim_source_prep_v1 is new).
+
+6. After inspection passes all gate steps, the eva_prep_sources/ files are ready
+   to be fed into the existing measured-run pipeline as a new run input set.
+   That is a separate session with its own admission gate.
+```
+
+### What NOT to do
+
+- Do not modify `transStandardize.scala` or any existing engine class.
+- Do not place `eva_source_truth.csv` in any engine-scanned directory.
+- Do not load all 20M eVA rows into memory — EvaSourcePrep streams file by file.
+
+---
+
+
+
+## 2026-11-30 23:55:28 AZT (UTC−07:00) (TRACK D / AIM): EvaSourcePrep — gate complete, implementation ready
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01)
+
+This session completed all preparatory work for the AI-substrate corpus generation.
+No Scala was written yet. All decisions are resolved and gates are declared.
+
+**Completed:**
+
+1. Downloaded 5 VA reference tables from `github.com/KipTwitchell/universal_ledger/data`
+   into `data/`: `aRefFundCSV.txt` (10,645 rows), `aRefObjectCSV.txt` (472),
+   `aRefProgramCSV.txt` (2,486), `aRefSourceCSV.txt` (2,275), `aRefAgencyCSV.txt` (326).
+
+2. Downloaded 12 years of eVA procurement data (2016–2027) from `data.virginia.gov`
+   into `data/external/eva/`: **~20.1M PO line rows, ~11 GB**.
+   Manifest: `data/external/README.md`.
+
+3. Resolved all four owner decisions in `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`.
+   All five archetypes, all owner questions answered.
+
+4. **Corrected the generation design**: the right layer is source preparation
+   (`EvaSourcePrep`, corpus package), not a test-scoped fixture. The eVA data
+   provides real dimensional variety (247+ agencies, 158+ NIGP classes) that the
+   current Phase 2 corpus (2 agencies, 2 funds, 2 commodities) cannot.
+
+5. Gate declaration written: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`.
+
+### What EvaSourcePrep does (next session implements this)
+
+**Layer:** corpus package — same layer as `PhaseTwoCorpus`, `PhaseTwoWhollySources`.
+**Location:** `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/EvaSourcePrep.scala`
+
+**Algorithm:**
+1. Stream all 12 `eva_procurement_{2016..2027}.csv` files sequentially.
+   Headers differ: 2016–2022 use spaces (`Entity Code`), 2023+ use underscores
+   (`Entity_Code`). Normalize by collapsing spaces/underscores to find columns
+   by canonical name. The 44 columns are identical in content.
+2. Per row, extract: `eVA ID` (col 37), `Entity Code` (col 1), `NIGP #` (col 3),
+   `Ordered Date` (col 22), `Most Recent Receiving Date` (col 23),
+   `Line Total Change` (col 12), `Line Total` (col 11).
+3. Parse `Ordered Date` as MM/DD/YYYY. Virginia fiscal year starts July 1:
+   fiscal Q1 = Jul–Sep, Q2 = Oct–Dec, Q3 = Jan–Mar, Q4 = Apr–Jun.
+4. Per `eVA ID` per fiscal year, accumulate:
+   - `q1Rows` — rows with `Ordered Date` in fiscal Q1
+   - `totalRows` — all rows
+   - `amendedRows` — rows where `|Line Total Change| > 0`
+   - `lagDays` — `Most Recent Receiving Date` - `Ordered Date` where both present
+5. After all files: compute per-vendor-year stats, then per-vendor trend
+   (is `lagDays_median` increasing YoY?).
+6. Assign archetype using thresholds in `EVA_SOURCE_PREP_GATE.md` §5.
+7. Write `eva_source_truth.csv` (vendor → archetype). This file never enters engine.
+8. Emit synthetic source records in the existing raw PO tab-delimited format —
+   same 19-column schema as `VA_opendata_FY2003_small.txt` (quoted tab-delimited):
+   `PONUMBER  AGENCY  ORDEREDDATE  VENDORCOMMODITYDESC  QUANTITYORDERED  PRICE
+    VENDORID  VENDORNAME  VENDORADDRESS  VENDORCITY  VENDORSTATE  VENDORPOSTALCODE
+    VENDORLOC_EMAILADDRESS  NIGPCODE  NIGPDESCRIPTION  UOMCode  UOMDesc
+    VENDORPARTNUMBER  MANPARTNUMBER`
+   The archetype signal is embedded by adjusting `ORDEREDDATE` per archetype
+   (seasonality, lag drift) and by writing revision-suffix `PONUMBER`s for friction.
+
+**Memory contract:** accumulate per-vendor-year summary only (not individual rows).
+~50K–200K distinct vendor-years → well within standard JVM heap.
+
+### Key paths
+
+- eVA source: `data/external/eva/eva_procurement_{2016..2027}.csv`
+- eVA data dictionary: `data/external/eva/eva_data_dictionary.csv`
+- Reference tables: `data/aRef{Agency,Fund,Object,Program,Source}CSV.txt`
+- Gate declaration: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`
+- Requirements: `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md` (top section updated)
+- Existing raw PO format: `data/VA_opendata_FY2003_small.txt` (19-col, tab-delim)
+- Existing PO parser: `02-foundation/va_pipeline/src/main/scala/.../transStandardize.scala`
+  (reads cols 0–18 by position after splitting on tab delimiter)
+- Phase 2 corpus: `session-run.tmp/phase2_measured_v2_20261130/validation/report/relationships.csv`
+  (5,000 vendors, 14 FY, only 2 agencies/funds/commodities — the limitation being addressed)
+
+### Implementation plan for next session
+
+```
+1. sbt test  — confirm 191 baseline tests still pass before touching anything
+
+2. Implement EvaSourcePrep.scala
+   Location: 02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/
+   Package:   org.universalledger.foundation.va.corpus
+   Structure:
+     object EvaSourcePrep {
+       case class VendorYearStats(evaId, fiscalYear, q1Rows, totalRows,
+                                  amendedRows, lagDaysList)
+       case class VendorProfile(evaId, archetype, basis, annualStats)
+       def normalizeHeader(raw: String): String  // spaces/underscores → canonical
+       def fiscalYear(orderedDate: String): Int   // MM/DD/YYYY → fiscal year
+       def fiscalQuarter(orderedDate: String): Int // 1=Jul-Sep,2=Oct-Dec,3=Jan-Mar,4=Apr-Jun
+       def parseDays(ordered: String, received: String): Option[Int]
+       def assignArchetype(profile: VendorProfile): String
+       def streamEvaFiles(files: Seq[File]): Map[(String,Int), VendorYearStats]
+       def writeTruth(profiles, out)
+       def writeSources(profiles, out)  // emits tab-delimited PO rows per archetype signal
+       def prepare(evaDir, out): Unit
+       def main(args)
+     }
+
+3. Implement EvaSourcePrepSpec.scala
+   Location: 02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/
+   Tests:
+     - normalizeHeader handles spaces and underscores
+     - fiscalYear/fiscalQuarter correct for Jul/Sep/Jan/Jun boundary dates
+     - parseDays handles missing dates, same-day, 365+ day gaps
+     - assignArchetype: each archetype fires on correct threshold
+     - streamEvaFiles: small inline CSV → correct VendorYearStats
+     - writeTruth: no archetype labels appear in source output file
+     - prepare: PREP_COMPLETE written, row counts match
+
+4. sbt test  — all tests including new spec must pass
+
+5. Update tracks/D-experiment/aim/STATUS.md and SESSION_HANDOFF.md
+```
+
+### What to NOT do
+
+- Do not run the eVA files through the financial engine directly — EvaSourcePrep
+  produces *source records* that the engine will process in a subsequent run.
+- Do not modify `transStandardize.scala` or any existing engine class.
+- Do not add the truth file to any engine-scanned input directory.
+- Do not load all 20M eVA rows into memory — stream file by file.
+
+---
+
+## 2026-11-30 23:51:00 AZT (UTC−07:00) (TRACK D / AIM): Generation design corrected — EvaSourcePrep replaces small fixture
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Design correction this session
+
+The initial design proposed a small test-scoped generation fixture (50–200 vendors)
+reading reference tables. This is the wrong layer. The right design is a **source
+preparation job** in the corpus package, reading the real eVA procurement data
+(20M PO rows, 2016–2027) and emitting source records the existing financial engine
+processes unchanged.
+
+**Why:** The Phase 2 corpus has only 2 agencies, 2 funds, 2 commodities. A small
+synthetic slice from reference tables adds no information-loss signal the QILM
+pilot hasn't already explored. The eVA data provides 247+ agencies, 158+ NIGP
+classes, real ordering seasonality, real amendment rates, and real
+commitment-to-payment lag — the dimensional variety the experiment requires.
+
+**What was discarded:**
+- `AiSubstrateFixture.scala` (test-scoped, wrong layer) — deleted
+- `AI_SUBSTRATE_FIXTURE_GATE.md` — deleted
+
+**What replaces it:**
+- `EvaSourcePrep` (corpus package, source preparation layer, same as `PhaseTwoCorpus`)
+- Gate declaration: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`
+- Design recorded in `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md` (top section)
+
+### What EvaSourcePrep does
+
+1. Reads `data/external/eva/eva_procurement_{2016..2027}.csv`
+2. Per vendor per year: derives ordering seasonality (quarter of `Ordered Date`),
+   amendment rate (`Line Total Change != 0` rows), and lag (`Ordered Date` →
+   `Most Recent Receiving Date` gap)
+3. Assigns each vendor to one of the five archetypes (deterministic, frozen seed)
+4. Writes `eva_source_truth.csv` — truth file, never enters the engine
+5. Emits synthetic source records in the existing raw eVA PO tab-delimited format
+
+The existing TTL → ARE → CKB engine processes those records unchanged.
+Output: `relationships.csv` with full real dimensional variety.
+
+### Next steps
+
+- Gate declaration: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md` (in progress)
+- `EvaSourcePrep.scala` in `02-foundation/va_pipeline/src/main/scala/.../corpus/`
+- `EvaSourcePrepSpec.scala`
+- sbt test — existing 191 tests must still pass
+
+---
+
+## 2026-11-30 23:34:51 AZT (UTC−07:00) (TRACK D / AIM): eVA procurement data downloaded; all four original owner decisions resolved
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### What completed this session
+
+Downloaded all 12 available years of eVA procurement data (2016–2027) from
+`data.virginia.gov` into `data/external/eva/`:
+
+| Years | Total rows | Total size |
+|---|---|---|
+| 2016–2027 (12 files) | ~20.1 million PO line rows | ~10 GB |
+
+Also downloaded VA FTE employment data into `data/external/dpb/va_fte_employment.xlsx`.
+
+**All four original owner decisions from `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+are now resolved:**
+
+1. ✓ **External data sources** — eVA 2016–2027 downloaded. DGS COVITS not
+   programmatically accessible; `Contract Type` field in eVA data covers the
+   statewide-vs-one-off distinction. DPB appropriations not available as bulk
+   CSV; `BudgetRules.csv` covers the signal.
+2. **Truth file format** — still open (owner decision required).
+3. **Abstention scoring** — still open (owner decision required).
+4. ✓ **Dimensional scaffolding scope** — five `aRef*` tables + `VendorMaster_real_sample.csv`
+   calibrated by eVA frequency distributions.
+
+### Key signals confirmed in eVA data
+
+- **Ordering seasonality:** Strong July–August ordering surge (new VA fiscal
+  year starts July 1) is directly observable in `Ordered Date`. Real signal
+  for the `SEASONALITY_PRESERVED_IN_COMMITMENT` archetype.
+- **Amendment signal:** `Line Total Change != 0` rows = PO was revised.
+  Real signal for `FRICTION_VISIBLE_IN_COMMITMENT`.
+- **Commitment-to-payment lag:** `Ordered Date` → `Most Recent Receiving Date`
+  gap per vendor per year. Real signal for `STRESS_SIGNAL_IN_COMMITMENT_LAG`.
+- **Contract type taxonomy:** `2-Mandatory Statewide`, `5-Optional Statewide`,
+  `51-Agency Optional`, `50-Agency Mandatory`, `60-Cooperative`, plus
+  `1-Mandatory Source` and `8-Purchasing Agreement`.
+- **247+ distinct agencies** in a single year; 158+ distinct NIGP 3-digit
+  commodity classes.
+
+### Remaining open decisions before Scala
+
+Owner decisions 2–3 in `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`:
+
+2. **Truth file format** — all five archetype labels, or just the three
+   information-loss cases (`SEASONALITY`, `FRICTION`, `LAG_DRIFT`) plus the
+   control (`NO_INFORMATION_LOSS`) for the first run?
+3. **Abstention scoring** — is `COMMITMENT_MISLEADS` in scope for the first
+   evaluation pass?
+
+### Key paths
+
+- eVA data: `data/external/eva/eva_procurement_{2016..2027}.csv`
+- Data dictionary: `data/external/eva/eva_data_dictionary.csv`
+- DPB employment: `data/external/dpb/va_fte_employment.xlsx`
+- External manifest: `data/external/README.md`
+- Updated requirements: `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+
+---
+
+## 2026-11-30 23:22:18 AZT (UTC−07:00) (TRACK D / AIM): VA reference files downloaded; dimensional scaffolding scope resolved
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### What completed this session
+
+Fetched all five `aRef*` reference tables from
+`github.com/KipTwitchell/universal_ledger/data` and placed them in `data/`:
+
+| File | Rows | Cols | Status |
+|---|---|---|---|
+| `data/aRefAgencyCSV.txt` | 326 | 3 | already populated — verified unchanged |
+| `data/aRefFundCSV.txt` | 10,645 | 5 | was empty locally — now populated |
+| `data/aRefObjectCSV.txt` | 472 | 5 | was empty locally — now populated |
+| `data/aRefProgramCSV.txt` | 2,486 | 8 | new addition |
+| `data/aRefSourceCSV.txt` | 2,275 | 6 | new addition |
+
+All row and column counts verified against GitHub source after download.
+
+**Owner decision #4 from `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+(dimensional scaffolding scope) is now resolved.** The dimensional pool for the
+first AI-substrate generation slice is: five `aRef*` tables + `VendorMaster_real_sample.csv`.
+
+An object-class-to-archetype mapping was recorded in the requirements doc:
+object class 12 (Contractual Services) → `FRICTION_VISIBLE_IN_COMMITMENT`;
+class 13 (Supplies) → `SEASONALITY_PRESERVED_IN_COMMITMENT`;
+class 14/21 (Transfer Payments, Property Improvements) → `STRESS_SIGNAL_IN_COMMITMENT_LAG`;
+class 15 (Continuous Charges) → `NO_INFORMATION_LOSS` control case;
+class 22 (Equipment) → `FRICTION_VISIBLE_IN_COMMITMENT`.
+
+### Remaining open decisions before Scala
+
+Owner decisions 1–3 in `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md` remain open:
+
+1. **Which additional VA open data sources** (eVA contract awards, DGS COVITS) to
+   pull for the commitment-to-payment lag three-layer structure — or proceed with
+   the five `aRef*` tables alone for the first slice.
+2. **Truth file archetype labels** — all five, or just the three testable
+   information-loss cases (`SEASONALITY`, `FRICTION`, `LAG_DRIFT`) plus the
+   control (`NO_INFORMATION_LOSS`) for the first run.
+3. **Abstention scoring** — is `COMMITMENT_MISLEADS` in scope for the first
+   evaluation pass?
+
+### Key paths
+
+- Downloaded reference data: `data/aRef{Agency,Fund,Object,Program,Source}CSV.txt`
+- Updated requirements: `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+
+---
+
+## 2026-11-30 21:37:01 UTC (14:37 AZT, UTC−07:00) (TRACK D / AIM): AI-substrate design revised — real VA open data as dimensional scaffolding
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Design revision established this session
+
+This session read the full monograph
+(`/Users/ktwitchell001/Library/CloudStorage/OneDrive-Personal/Documents/Monograph/
+Architecture-of-Economic-State-Monograph-Full-2026-11-29.md`) and identified a
+deeper framing problem in the AI-substrate generation design proposed in the
+previous handoff (2026-11-30 14:44 AZT). The revision below supersedes the
+dimensional design table in that entry. The generation contract and what does NOT
+need regeneration are unchanged.
+
+### The reframing: information loss, not relationship navigation
+
+The previous handoff framed the AI-substrate slice as a "structural relationship
+navigation" problem — can the model find connections between vendors across varied
+agencies? The monograph (Paper 2 §5.1, §5.3) frames the actual experiment more
+precisely: **does information destroyed by the posting step carry predictive signal
+that the pre-posting commitment layer preserves?**
+
+This is a different question. It requires the synthetic corpus to be organized
+around *what the posting step destroys*, not around *what dimensional structure the
+model must navigate*. The three things the posting step destroys that are testable:
+
+1. **Commodity timing** — when an agency ordered vs. when it paid. A vendor with
+   seasonal ordering patterns that flatten to uniform payments in the expenditure
+   ledger is the basic information-loss case. The commitment layer preserves the
+   ordering seasonality; the posted layer does not.
+
+2. **Revision rate** — how many times a PO was amended before payment. High
+   amendment rates signal procurement friction. The expenditure record carries only
+   the final payment; the commitment layer carries the full amendment history.
+
+3. **Commitment-to-payment lag** — the interval between commitment and expenditure.
+   This is the pre-default signal analog from the monograph (§1 intro): a vendor
+   whose lag increases over time shows a stress pattern invisible in the expenditure
+   ledger.
+
+**The truth file for the AI-substrate slice is not primarily about which vendors are
+connected to which agencies.** It is about: for each vendor, what commitment-layer
+signal was destroyed by posting, and is that signal predictive of something
+observable in the expenditure layer? That is what the experiment tests.
+
+### Revised design: real VA open data as dimensional scaffolding
+
+The key insight from this session: use real VA dimensional data with
+**owner-assigned associations** rather than fully synthetic dimensions.
+
+**Why this works:**
+
+The model cannot recover the real VA relationships because you are not using
+those — you are assigning the associations yourself. But the dimensional scaffolding
+(agency spending volumes, commodity frequency distributions, fund type patterns,
+contract cycle lengths) comes from real data you did not design. When the model
+recovers your planted associations despite real noise you did not control, the
+result is stronger than a fully synthetic test.
+
+**The experimental discipline this requires:**
+
+- Ground truth (which associations you planted) goes in the truth file only.
+  The model never sees the truth file.
+- Real VA dimensional data populates the visible records.
+- The planted signal (commitment-layer information) is present in the commitment
+  layer and absent from the posted layer by construction.
+- Running the same test twice — once on posted substrate, once on commitment
+  layer — measures what the posting step destroyed.
+
+### VA open data sources that provide honest variability
+
+These are publicly available VA sources that provide real dimensional scaffolding
+the generation cannot fabricate:
+
+| Source | What it provides | Why it adds honest variability |
+|---|---|---|
+| **eVA purchase orders** (already in corpus) | Vendor-commodity concentration patterns, ordering seasonality, amendment rates | The existing corpus — real NIGP class distributions and ordering timing |
+| **eVA contract awards** (`eva.virginia.gov/pages/eva-data-download.htm`) | Contract award → PO → expenditure three-layer structure; vendor performance ratings; delivery confirmations | Adds commitment-to-payment lag (real); adds commitment layer *above* PO (contract award precedes individual PO lines) |
+| **DGS COVITS statewide term contracts** (`dgs.virginia.gov/procurement-services/state-contracts/`) | Which vendors have statewide contracts vs. one-off purchases; contract expiration/renewal events with effective dates | Structurally different vendor relationship patterns; temporal signal (contract renewal) invisible in expenditure ledger |
+| **DPB appropriations** (`dpb.virginia.gov/budget/`) | Budget by agency/program/object as actual codes (not names); appropriations-to-expenditure gaps per agency | "Did an agency underspend or overspend in a commodity category" is observable; the gap is a real signal the generation cannot invent |
+| **NIGP commodity hierarchy** (open portions from state procurement portals) | Full 2-digit class → 3-digit group → 5-digit item hierarchy | Richer commodity clustering; classes that naturally co-occur within agencies vs. those that don't |
+| **VA Performs / VPAS** (`virginiaperforms.virginia.gov`) | Agency performance metrics linked to program outcomes | If a vendor's commodity connects to a measured outcome, that is real variation you didn't put there |
+
+**The honest constraint on all of these:** none has a reliable cross-system vendor
+key — the posting step was designed to discard instrument identity, and that design
+decision is visible in every VA system's architecture. Use these sources as
+*dimensional reference data*, not as source data for the financial engine.
+
+### Revised vendor archetype design
+
+Replace the previous dimensional design table (agencies 1–4 per vendor, etc.) with
+archetypes organized by **commitment-layer signal strength**:
+
+| Archetype | Commitment layer signal | Posted layer signal | Truth label |
+|---|---|---|---|
+| **Strong seasonal** | Ordering clusters Q1 of each year | Payments uniform across year | `SEASONALITY_PRESERVED_IN_COMMITMENT` |
+| **High amendment rate** | 3–5 PO amendments before payment | Single expenditure record | `FRICTION_VISIBLE_IN_COMMITMENT` |
+| **Lag drift** | Commitment-to-payment lag increases year-over-year | Expenditure amounts stable | `STRESS_SIGNAL_IN_COMMITMENT_LAG` |
+| **Null signal (control)** | Commitment and payment layers carry identical timing | Expenditure reproduces commitment | `NO_INFORMATION_LOSS` |
+| **Misleading commitment** | Commitment layer shows seasonal pattern; payments are unrelated | Payments follow a different seasonal pattern | `COMMITMENT_MISLEADS` |
+
+Dimensional scaffolding (which agencies, which NIGP classes, which funds) is drawn
+from real VA open data. The assignment of which vendor gets which archetype is the
+owner's planted ground truth.
+
+### What still requires owner decision before writing any Scala
+
+1. **Which VA open data sources to pull first.** The eVA contract awards and DGS
+   COVITS are the highest-value additions. Owner confirms which to access first.
+
+2. **Truth file format.** The archetype labels above are proposed. Owner confirms
+   whether these label types cover the first training run or whether a simpler
+   subset is sufficient.
+
+3. **How "correctly abstaining" is scored.** The `COMMITMENT_MISLEADS` archetype
+   requires the model to abstain or flag uncertainty. Owner confirms how abstention
+   performance is measured before the evaluation design is finalized.
+
+4. **Dimensional scaffolding scope.** Owner confirms: use the existing aRef* reference
+   tables plus eVA NIGP classes as the dimensional pool, or pull additional sources
+   before generation begins.
+
+### Key references
+
+- Monograph (full read this session):
+  `/Users/ktwitchell001/Library/CloudStorage/OneDrive-Personal/Documents/Monograph/
+  Architecture-of-Economic-State-Monograph-Full-2026-11-29.md`
+- Previous design entry: 2026-11-30 14:44 AZT in this file (generation contract and
+  what does NOT need regeneration are unchanged)
+- AIM corpus requirements: `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`
+- Generation proposal: `docs/PHASE_TWO_GENERATION_CKB_PROPOSAL.md`
+- VA open data artifacts (already in corpus):
+  `data/aRefAgencyCSV.txt`, `data/aRefObjectCSV.txt`, `data/aRefFundCSV.txt`,
+  `data/VendorMaster_real_sample.csv`
+
+---
+
 ## 2026-11-30 14:44 AZT (UTC−07:00) (TRACK D / AIM): Corpus redesign required for relationship exploration
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.

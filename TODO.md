@@ -128,6 +128,17 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## AI and financial exploration (Track D / AIM)
 
+- [ ] **Update Zenodo corpus with newly downloaded files:** The eVA procurement
+  data (12 years, `data/external/eva/eva_procurement_{2016..2027}.csv`, ~20.1M
+  rows, ~11 GB) and the five VA reference tables downloaded to `data/`
+  (`aRefAgencyCSV.txt`, `aRefFundCSV.txt`, `aRefObjectCSV.txt`,
+  `aRefProgramCSV.txt`, `aRefSourceCSV.txt`) were added locally but are not yet
+  in the Zenodo deposit. Update the deposit (or create a new version) to include
+  these files before the next full corpus run, so the input provenance is
+  archived and independently reachable. Verify the Zenodo manifest and checksums
+  against `data/external/README.md` after upload.
+
+
 - [x] 2026-11-29: **Report-derived evidence graph:** Scala `ReportEvidenceGraph`
   turns an accepted engine relationships report into a bounded multi-parent
   evidence graph (verbatim leaves, exact reconciled roll-ups); real FY2031/32
