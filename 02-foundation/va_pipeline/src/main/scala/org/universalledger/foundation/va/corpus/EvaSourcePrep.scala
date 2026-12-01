@@ -243,15 +243,31 @@ object EvaSourcePrep {
     profiles.length.toLong
   }
 
+  // Default target fiscal years — matches the proven Phase 2 pipeline configuration.
+  val DefaultTargetYears: Seq[Int] = 2031 to 2044
+
   /**
    * Emit synthetic tab-delimited PO source records per archetype signal into
    * per-fiscal-year files matching the existing raw format consumed by transStandardize.
+   *
+   * Output filenames: VA_opendata_FY20YY.txt (no AIM_ prefix) so the existing pipeline
+   * step 2p can find them directly by year.
+   *
+   * Vendors are distributed across targetYears — one row per vendor per year — so the
+   * full corpus is spread evenly rather than concentrated in whatever fiscal years happen
+   * to appear in the real eVA data.  The archetype signal encoding uses the synthetic
+   * target year, not the real eVA year.
    *
    * The 19-column header matches VA_opendata_FY2003_small.txt exactly.
    * Archetype signals are embedded in ORDEREDDATE placement and PONUMBER suffix;
    * no archetype label appears in the output.
    */
-  def writeSources(profiles: Vector[VendorProfile], outDir: File): Long = {
+  def writeSources(
+    profiles:    Vector[VendorProfile],
+    outDir:      File,
+    targetYears: Seq[Int] = DefaultTargetYears
+  ): Long = {
+    require(targetYears.nonEmpty, "targetYears must not be empty")
     outDir.mkdirs()
     val header = Vector("PONUMBER","AGENCY","ORDEREDDATE","VENDORCOMMODITYDESC","QUANTITYORDERED",
       "PRICE","VENDORID","VENDORNAME","VENDORADDRESS","VENDORCITY","VENDORSTATE","VENDORPOSTALCODE",
@@ -260,39 +276,44 @@ object EvaSourcePrep {
     val writers = mutable.Map[Int, PrintWriter]()
     var rowsWritten = 0L
     def pw(fy: Int): PrintWriter = writers.getOrElseUpdate(fy, {
-      val f = new File(outDir, s"VA_opendata_AIM_FY$fy.txt")
+      // Pipeline step 2p expects VA_opendata_FY20${YY}.txt (two-digit suffix).
+      // For four-digit years like 2031 the filename becomes VA_opendata_FY2031.txt,
+      // which the pipeline finds when passed --years 31.
+      val twoDigit = fy % 100
+      val f = new File(outDir, f"VA_opendata_FY20$twoDigit%02d.txt")
       val w = new PrintWriter(f, "UTF-8")
       w.println(header.map(c => s""""$c"""").mkString("\t"))
       w
     })
     def tab(cols: Vector[String]): String = cols.map(c => s""""$c"""").mkString("\t")
 
-    for (prof <- profiles if prof.archetype != INSUFFICIENT) {
-      prof.annualStats.foreach { yr =>
-        // Determine representative fiscal year for output file
-        val fy = yr.fiscalYear
-        val w  = pw(fy)
+    val assignedProfiles = profiles.filter(_.archetype != INSUFFICIENT)
+    val years = targetYears.toVector
+
+    assignedProfiles.foreach { prof =>
+      years.zipWithIndex.foreach { case (fy, yIdx) =>
+        val w = pw(fy)
         // Produce one commitment PO row per vendor-year with archetype-encoded ORDEREDDATE
         val poNumber = prof.archetype match {
-          case FRICTION => s"PO-${prof.evaId.take(12)}-${yr.fiscalYear}-R1"  // revision suffix
-          case _        => s"PO-${prof.evaId.take(12)}-${yr.fiscalYear}"
+          case FRICTION => s"PO-${prof.evaId.take(12)}-$fy-R1"  // revision suffix encodes amendment
+          case _        => s"PO-${prof.evaId.take(12)}-$fy"
         }
-        // Date placement encodes seasonality/misleads: Q1 = Aug 15
+        // Date placement encodes the archetype signal using the synthetic target year
         val orderedDate: String = prof.archetype match {
           case SEASONALITY | MISLEADS =>
-            // Commitment in Q1 (fiscal) = August of prior calendar year
+            // Commitment in fiscal Q1 = August of prior calendar year
             f"08/15/${fy - 1}"
           case STRESS =>
-            // Lag increases YoY: encode later ordered date each year
-            val baseMonth = 3
-            val shiftDay  = math.min(28, 1 + (fy - 2016) * 2)
-            f"$baseMonth%02d/$shiftDay%02d/$fy"
+            // Lag increases YoY: each successive year shifts the ordered date later
+            val shiftDay = math.min(28, 1 + yIdx * 2)
+            f"03/$shiftDay%02d/$fy"
           case _ =>
             // NO_LOSS or other: uniform mid-year
             f"01/15/$fy"
         }
-        val price = if (yr.totalRows > 0)
-          f"${1000.0 + (yr.totalRows % 9000)}%.2f" else "1000.00"
+        // Price varies by vendor to prevent degenerate identical rows
+        val priceBase = prof.annualStats.headOption.map(_.totalRows).getOrElse(0L)
+        val price = f"${1000.0 + (priceBase % 9000)}%.2f"
         w.println(tab(Vector(
           poNumber,
           s"AIM_AGENCY_${prof.evaId.take(6)}",

@@ -1,5 +1,20 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-01 07:58 AZT (UTC−07:00) — AIM-v1 admission gate ready; corpus regenerated for FY31–44.**
+`EvaSourcePrep.writeSources` redesigned: vendors now distribute across all 14
+target years (FY2031–FY2044) — one row per vendor per year — rather than landing
+in whatever real fiscal year each vendor happened to appear in the eVA data
+(which concentrated 99.7% of rows in FY2022). Output filenames now match the
+pipeline convention (`VA_opendata_FY20YY.txt`, no `AIM_` prefix) so step `2p`
+finds them directly by year. Full corpus re-run (168s): 375,732 source rows
+(26,838 vendors × 14 years), evenly spread across 14 files, ~26,838 rows each.
+213 Scala tests pass.
+Admission gate: [`AIM_V1_ADMISSION_GATE.md`](AIM_V1_ADMISSION_GATE.md).
+Run driver: [`scripts/run_aim_measured_v1.sh`](../../../scripts/run_aim_measured_v1.sh).
+Output at `data/aim_source_prep_v1/`.
+Next: freeze build, run disk admission check, then launch with
+`bash scripts/run_aim_measured_v1.sh --inputs data/aim_source_prep_v1 ...`
+
 **2026-12-01 00:28 AZT (UTC−07:00) — EvaSourcePrep amendment-signal corrected; corpus ready.**
 Two bugs found and fixed in a single session:
 1. `normalizeHeader` now strips surrounding double-quotes, so the 2024 eVA file
@@ -8,13 +23,8 @@ Two bugs found and fixed in a single session:
    is a continuous financial delta, non-zero on nearly every row); the correct
    signal is `Order #` carrying a `-V\d+` version suffix (e.g. `PO-001-V3`).
 Full corpus re-run (161s): 26,838 vendors assigned, 1,908 excluded, 26,882 source
-rows written. Archetype distribution: NO_INFORMATION_LOSS 17,975 (67.0%),
-SEASONALITY 5,587 (20.8%), FRICTION 2,646 (9.9%), COMMITMENT_MISLEADS 629 (2.3%),
-STRESS 1. 213 Scala tests pass. All gate checks pass.
-Output at `data/aim_source_prep_v1/`. Corpus is diverse and suitable for the
-commitment-vs-posted information-loss study.
-Next: AIM engine admission gate — feed `eva_prep_sources/` into the existing
-measured-run pipeline (`run_phase2_measured_v2.sh` or successor).
+rows written (prior, single-year-concentrated output — superseded by 2026-12-01
+FY31–44 regeneration above).
 
 **2026-12-01 00:07 AZT (UTC−07:00) — EvaSourcePrep implemented.**
 `EvaSourcePrep.scala` and `EvaSourcePrepSpec.scala` added to the corpus package

@@ -1,6 +1,73 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 07:58 AZT (UTC−07:00) (TRACK D / AIM): AIM-v1 admission gate ready; corpus FY31–44
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 6)
+
+Identified and fixed two structural problems in the prepared AIM corpus, then wrote
+the admission gate and run driver.
+
+**Problems found:**
+1. **Filename prefix mismatch.** `EvaSourcePrep` was writing `VA_opendata_AIM_FY{YY}.txt`
+   but the pipeline's step 2p looks for `VA_opendata_FY20{YY}.txt` (no `AIM_` prefix).
+2. **Year concentration.** 99.7% of rows were in FY2022 because `writeSources` was
+   emitting one row per vendor per *real eVA fiscal year* — most vendors only appeared
+   in the 2021/2022 eVA data. Result: 26,882 rows in FY2022, single digits elsewhere.
+
+**Fixes applied to `EvaSourcePrep.writeSources`:**
+- Output filenames now match pipeline convention: `VA_opendata_FY20{YY}.txt`
+- Added `targetYears: Seq[Int] = DefaultTargetYears` parameter (default: `2031 to 2044`)
+- Each vendor now emits one row per target year (not per observed eVA year), so
+  the full corpus is spread evenly: 26,838 vendors × 14 years = 375,732 rows
+- Archetype signal encoding uses the synthetic target year for date/PO-number placement
+- 213 Scala tests pass unchanged
+
+**Corpus regenerated (168s):**
+- `data/aim_source_prep_v1/` regenerated: 375,732 rows, 14 files, ~26,838 rows each
+- Files: `VA_opendata_FY2031.txt` … `VA_opendata_FY2044.txt`
+
+**New files:**
+- `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md` — gate declaration
+- `scripts/run_aim_measured_v1.sh` — AIM pipeline driver (FY31–44, no Phase 2 synthetic validation)
+
+### What to do next
+
+**Before launching the run:**
+1. Freeze the build:
+   ```bash
+   mkdir -p session-run.tmp/frozen_build_aim_v1
+   cd 02-foundation/va_pipeline
+   sbt "export runtime:fullClasspath" | tail -1 \
+     > ../../session-run.tmp/frozen_build_aim_v1/classpath.txt
+   echo "aim-v1-$(git rev-parse HEAD)" \
+     > ../../session-run.tmp/frozen_build_aim_v1/BUILD_ID
+   ```
+2. Check disk (need ≥ 40 GiB free):
+   ```bash
+   df -Pk . | awk 'NR==2 {printf "%.1f GiB free\n", $4/1024/1024}'
+   ```
+3. Launch:
+   ```bash
+   bash scripts/run_aim_measured_v1.sh \
+     --inputs data/aim_source_prep_v1 \
+     --frozen session-run.tmp/frozen_build_aim_v1 \
+     --out    session-run.tmp/aim_v1_run_$(date +%Y%m%d) \
+     --years  31,32,33,34,35,36,37,38,39,40,41,42,43,44 \
+     --workers 4
+   ```
+
+### Key paths
+- Corpus: `data/aim_source_prep_v1/` (375,732 rows, FY31–44)
+- Truth sidecar: `data/aim_source_prep_v1/eva_source_truth.csv`
+- Gate: `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md`
+- Driver: `scripts/run_aim_measured_v1.sh`
+
+---
+
+
 ## 2026-12-01 00:29:45 AZT (UTC−07:00) (TRACK D / AIM + DATA): Zenodo upload in progress
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
