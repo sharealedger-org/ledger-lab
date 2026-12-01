@@ -171,24 +171,23 @@ if (( sort_width > 0 )); then
 fi
 
 # ── archetype-retention gate ──────────────────────────────────────────────────
+# Collect all SortedJE*.csv files from all committed financial year directories.
 gate aim_validation
 printf 'aim_validation\n' > "$root/STATUS"
+sje_dirs=""
+for year in "${year_list[@]}"; do
+  sje_dirs+="${sje_dirs:+,}$fin/FY$year"
+done
 start=$(date +%s); rc=0
-prepared_args=(); (( sort_width == 0 )) || prepared_args=(--preparedSortPaths "$prepared")
-bash "$repo/scripts/run_phase2_validation.sh" \
-  --input   "$inputs" \
-  --financial "$fin" \
-  --out     "$root/validation" \
-  --years   "$years" \
-  --reportWorkers "$workers" \
-  --vendorMaster  "$inputs/VendorMaster.csv" \
-  --refPath "$inputs" \
-  --aimRun \
-  --truthFile "$inputs/eva_source_truth.csv" \
-  ${prepared_args[@]+"${prepared_args[@]}"} \
+java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" \
+  org.universalledger.foundation.va.corpus.AimRetentionCheck \
+  --sjeDir   "$sje_dirs" \
+  --truth    "$inputs/eva_source_truth.csv" \
+  --out      "$root/validation" \
   > "$root/logs/aim_validation.log" 2>&1 || rc=$?
 printf 'aim_validation,%s,%s,%s\n' "$start" "$(date +%s)" "$rc" >> "$root/stages.csv"
 (( rc == 0 )) || exit "$rc"
+printf 'PASS archetype-retention check complete\n' > "$root/VALIDATION_COMPLETE"
 
 find "$po_path" -type f -exec stat -f '%z %m %N' {} + | sort -k3 \
   > "$root/input_stat_after.txt" 2>/dev/null || true
