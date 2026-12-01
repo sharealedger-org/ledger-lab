@@ -94,7 +94,7 @@ printf 'utc,free_kib,load1\n'          > "$root/host_samples.csv"
 sampler=$!
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & fi
 sort_pids=()
-trap 'rc=$?; kill "$sampler" "${sort_pids[@]}" 2>/dev/null || true
+trap 'rc=$?; kill "$sampler" ${sort_pids[@]+"${sort_pids[@]}"} 2>/dev/null || true
       if (( rc != 0 )); then printf "FAILED rc=%s\n" "$rc" > "$root/FAILED"; fi' EXIT
 
 # ── helpers ──────────────────────────────────────────────────────────────────
@@ -164,7 +164,7 @@ done
 # ── wait for sorts ────────────────────────────────────────────────────────────
 if (( sort_width > 0 )); then
   printf 'sorts_finishing\n' > "$root/STATUS"
-  for p in "${sort_pids[@]}"; do
+  for p in ${sort_pids[@]+"${sort_pids[@]}"}; do
     wait "$p" || { echo "A yearly reporting sort failed" >&2; exit 1; }
   done
   compgen -G "$root/report_sort_*.fail" >/dev/null 2>&1 \
