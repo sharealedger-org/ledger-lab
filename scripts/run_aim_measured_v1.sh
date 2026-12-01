@@ -139,8 +139,7 @@ for year in "${year_list[@]}"; do
     --poPath  "$po_path" \
     --outPath "$fin/FY$year" \
     --years   "$year" \
-    --steps   ttl,2p,2m,3,20,21 \
-    --ttlType B \
+    --steps   2p,3,20,21 \
     --periodGranularity monthly \
     --curve   CCP2 \
     --profile aim-v1 \

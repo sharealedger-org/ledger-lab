@@ -29,7 +29,7 @@ TTL → ARE → CKB pipeline used for Phase 2.
 | Truth sidecar | `eva_source_truth.csv` — never engine-scanned |
 | Fiscal year range | FY31–FY44 (synthetic; matches Phase 2 pipeline configuration) |
 | Total source rows | 375,732 (26,838 vendors × 14 years) |
-| Engine steps | `ttl,2p,2m,3,20,21` (CCP2: TTL + PO standardize + merge + post + GL + permutation) |
+| Engine steps | `2p,3,20,21` (PO-only: PO standardize + post + GL + permutation; no expenditure files so `ttl` and `2m` are omitted) |
 | Workers | 4 (reporting phase) |
 | Profile | `aim-v1` |
 
@@ -47,16 +47,11 @@ data/aim_source_prep_v1/
 ```
 
 The `eva_prep_sources/` directory is passed as `--poPath` to `run_pipeline.sh`
-step `2p`. No APA expenditure payment files are needed; the AIM corpus is PO-only
-(step `2p` → `ttl` → merge → post chain, `--ttlType B` omitted → defaults to `E`
-which is correct since the AIM sources are PO-structured).
-
-**Correction:** The AIM sources are in PO format only. The pipeline runs
-`ttl,2p,2m,3,20,21` with `--ttlType B` (both expenditure+PO) as Phase 2 did,
-relying on the TTL to handle PO-sourced records normally. The `--inPath` for the
-TTL/expenditure steps points at a directory with no matching expenditure files,
-so TTL produces zero expenditure SJEs; `2p` produces all PO SJEs; `2m` merges
-them; downstream steps process the merged result.
+step `2p`. No APA expenditure payment files are needed; the AIM corpus is PO-only.
+Steps `ttl` (expenditure transform) and `2m` (merge payment + PO) are omitted.
+Step `2p` produces all PO SJEs; step 3/20/21 reads the PO file directly via the
+one-read rule (no merged file → reads all `SortedJEFY{yy}*.csv` including the
+PO file).
 
 ---
 
@@ -106,10 +101,14 @@ bash scripts/run_aim_measured_v1.sh \
   --workers 4
 ```
 
-Freeze the build first:
+Freeze the build first (already done at `session-run.tmp/frozen_build_aim_v1/`):
 ```bash
 mkdir -p session-run.tmp/frozen_build_aim_v1
 cd 02-foundation/va_pipeline && sbt "export runtime:fullClasspath" \
   | tail -1 > ../../session-run.tmp/frozen_build_aim_v1/classpath.txt
 echo "aim-v1-$(git rev-parse HEAD)" > ../../session-run.tmp/frozen_build_aim_v1/BUILD_ID
 ```
+
+**Step list change (applied 2026-12-01):** original gate said `ttl,2p,2m,3,20,21`
+but `ttl` finds no expenditure files and `2m` then fails because it falls back to
+expecting `SortedJEFY{yy}q1exp.csv`. Corrected to `2p,3,20,21` — PO-only path.
