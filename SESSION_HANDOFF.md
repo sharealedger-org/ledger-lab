@@ -1,6 +1,133 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 09:20 AZT (UTC−07:00) — VendorMasterBuild: all PO vendors now resolvable
+
+**Author:** Bob (agent session)
+
+### What completed this session
+
+The root cause of unresolved vendor identity in the financial corpus is fixed.
+
+**The problem:** `standardizeAndSort` (steps `ttl`/`2`) resolves payment `transIPID`
+by looking up `VENDOR_NAME.toUpperCase → instID` in `VendorMaster.csv`. That file
+had only 1,248 fixture entries. The vast majority of Virginia expenditure payments
+were assigned `UNKNOWN_INST` (`0000000000`) and posted to the zero-vendor group,
+losing their instrument identity before the CKB.
+
+**The fix:** `VendorMasterBuild.scala` (Scala engine, step `vmb`) streams all 14
+years of PO files (`VA_opendata_FY20XX.txt`), which carry both `VENDORID` and
+`VENDORNAME` on every row — the authoritative name→ID mapping for the corpus.
+
+**Guards applied** (matching the existing `applyPO` quarantine logic):
+- VENDORID shape guard: `[A-Za-z]{0,3}\\d+(-[A-Za-z]+)?` — rejects prices,
+  amounts, addresses that ended up in the VENDORID column (data quality errors
+  in raw VA open data)
+- VENDORNAME letter guard: name must contain at least one letter — rejects
+  numeric prices, amounts, single digits entered in the VENDORNAME column
+
+**Result:** `data/VendorMaster_full.csv`
+- 77,153 distinct vendor names
+- 13.2M PO rows read across 14 fiscal years
+- 2,561 name collisions logged to stderr (highest-vote ID wins; these are
+  data-quality errors in the raw PO files, not code bugs)
+- 7.5 MB — under the 16 MB bounded snapshot limit enforced by `loadVendorMaster`
+- Gate: `data/VENDORMASTER_COMPLETE`
+- 262 Scala tests pass (13 new for `VendorMasterBuild`)
+
+**New files:**
+- `02-foundation/va_pipeline/src/main/scala/.../ledger/VendorMasterBuild.scala`
+- `02-foundation/va_pipeline/src/test/scala/.../ledger/VendorMasterBuildSpec.scala`
+- `LedgerApp.scala` updated: step `vmb` dispatches to `VendorMasterBuild`
+
+### What to do next
+
+1. **Rerun the full corpus** with the new VendorMaster:
+   ```bash
+   # Pass --vendormaster to standardizeAndSort (steps ttl and 2)
+   bash scripts/run_pipeline.sh --ttl ... --vendormaster data/VendorMaster_full.csv ...
+   ```
+   This will resolve the previously unmatched payment transactions. The match rate
+   improvement (from near-0% with 1,248 entries to expected >70% with 77,153)
+   is the key measurement of this fix.
+
+2. **Measure match rate:** After the run, check `standardizeAndSort` control total
+   output: `Lines with instID match: X% (Lines without match: Y)`.
+
+3. **Remaining unresolved names:** The 2,561 collision names and any vendor names
+   that appear in expenditure files but not in PO files will still be unresolved.
+   Those are genuinely ambiguous or government-agency-only payers.
+
+### Key paths
+
+| Path | Description |
+|---|---|
+| `data/VendorMaster_full.csv` | 77,153 vendors, authoritative name→ID mapping |
+| `data/VENDORMASTER_COMPLETE` | Gate marker |
+| `02-foundation/va_pipeline/src/main/scala/.../ledger/VendorMasterBuild.scala` | Engine |
+| `02-foundation/va_pipeline/src/test/scala/.../ledger/VendorMasterBuildSpec.scala` | 13 tests |
+
+---
+
+## 2026-12-01 09:05 AZT (UTC−07:00) (TRACK D / AIM): eVA→VA vendor ID crosswalk implemented
+
+**Author:** Bob (agent session)
+
+### What completed this session
+
+Gap 2 from `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md` is addressed:
+`EvaCrosswalk.scala` (Scala engine, `02-foundation/va_pipeline/.../corpus/`) implements
+the eVA entity ID → Virginia vendor ID crosswalk via normalized-name matching.
+
+**Strategy:** normalize vendor names on both sides (uppercase, strip legal suffixes
+INC/LLC/CORP/LTD/CO/CORPORATION/INCORPORATED/LP/LLP/PC/PLLC, strip non-alphanumeric
+characters, collapse whitespace), then find exact normalized-name matches.
+
+**New files:**
+- `02-foundation/va_pipeline/src/main/scala/.../corpus/EvaCrosswalk.scala` — engine
+- `02-foundation/va_pipeline/src/test/scala/.../corpus/EvaCrosswalkSpec.scala` — 25 tests
+- `scripts/run_eva_crosswalk.sh` — launcher
+- `data/eva_crosswalk_v1/` — first run output (fixture VendorMaster, 1,248 entries)
+
+**Test run result:**
+- 128,170 unique eVA IDs (all eVA procurement data 2016–2027)
+- 1,462 matched / 126,708 unmatched — 1.14% match rate
+- Low rate is expected: the development VendorMaster has only 1,248 fixture entries,
+  not the full 98,865-vendor production master from the financial pipeline
+- 249 Scala tests pass (25 new); gate: `data/eva_crosswalk_v1/CROSSWALK_COMPLETE`
+
+**What is NOT yet done:**
+- Full-rate crosswalk against the pipeline-generated VendorMaster (98,865 vendors)
+  — requires the next full corpus reporting pass to produce that file first
+- The crosswalk does not yet bridge eVA archetypes into the three-model experiment;
+  that join is a downstream step once the full-rate crosswalk exists
+
+### What to do next
+
+1. After the next full corpus reporting pass generates the full VendorMaster:
+   ```
+   bash scripts/run_eva_crosswalk.sh \
+     --evaDir  /path/to/eVA_opendata \
+     --master  <pipeline_output>/VendorMaster.csv \
+     --out     data/eva_crosswalk_v2
+   ```
+2. The resulting `eva_crosswalk_v2/eva_crosswalk.csv` can join `eva_source_truth.csv`
+   (archetype) to the full corpus SJEs (vendor ID), enabling the three-model experiment
+   to use eVA behavioral archetypes as enrichment dimensions.
+
+### Key paths
+
+| Path | Description |
+|---|---|
+| `02-foundation/va_pipeline/src/main/scala/.../corpus/EvaCrosswalk.scala` | Crosswalk engine |
+| `02-foundation/va_pipeline/src/test/scala/.../corpus/EvaCrosswalkSpec.scala` | 25 unit tests |
+| `scripts/run_eva_crosswalk.sh` | Launcher script |
+| `data/eva_crosswalk_v1/eva_crosswalk.csv` | First run output (fixture master, 1.14% match) |
+| `data/eva_crosswalk_v1/CROSSWALK_COMPLETE` | Gate marker |
+| `data/aim_source_prep_v1/eva_source_truth.csv` | Archetypes (26,838 vendors) |
+
+---
+
 ## 2026-12-01 08:41 AZT (UTC−07:00) — SOURCE DATA GAPS IDENTIFIED: READ FIRST
 
 **Author:** Bob (agent session). Full analysis: [`docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`](docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md)

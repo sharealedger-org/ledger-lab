@@ -51,6 +51,7 @@ object LedgerApp {
   // ── banner labels (same step names as scripts/dashboard_full_corpus.sh) ───
   def stepLabel(step: String): String = step match {
     case "ttl" => "Pay JEs (APA transform)"
+    case "vmb" => "VendorMaster build"
     case "2"   => "Standardize & Journalize"
     case "2p"  => "PO JEs"
     case "2m"  => "Merge payment + PO JEs"
@@ -204,6 +205,12 @@ object LedgerApp {
       // --inPath  must point to the directory containing "FY 2003 Expenditure" etc.
       // --refPath must point to the directory containing aRef*.txt (default = inPath/../)
       case "ttl" => standardizeAndSort.applyAPA(params + ("inPath" -> inPath, "outPath" -> outPath, "year" -> year))
+
+      // Step vmb: VendorMasterBuild — stream all PO files, produce VendorMaster_full.csv.
+      // Must run once before any step 2/ttl pass on a new corpus root.
+      // --poPath  directory containing VA_opendata_FY20XX.txt files
+      // --out     destination path for VendorMaster_full.csv
+      case "vmb" => VendorMasterBuild(params + ("poPath" -> inPath))
 
       // Step 2: standardize raw VA payment files + external merge-sort → SortedJE
       case "2"  => standardizeAndSort(params + ("inPath" -> inPath, "outPath" -> outPath, "year" -> year))

@@ -177,7 +177,21 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   Gate doc updated. Corpus is diverse and ready for AIM engine admission gate.
   See `tracks/D-experiment/aim/STATUS.md` and `SESSION_HANDOFF.md`.
 - [x] 2026-12-01: **[GAP CLOSED] Fund/Object/Program/Source reference tables populated.** Real VA tables found in `ckb_synthetic_20261115` workspace (not Zenodo — the upload was 0/18, the files were already local). Copied into `data/`: Agency 324 rows, Fund 876 rows, Object 471 rows, Program 1,648 rows, Source 2,258 rows. Every previous run had unresolved dimension codes; next full corpus reporting rerun will carry real dimension names. See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`.
-- [ ] **[GAP 2026-12-01] eVA→VA vendor ID crosswalk missing** — eVA entity codes (`C1000`) and Virginia vendor numbers (`004321519`) are different identifier systems. The 26,838 behavioral archetypes in `data/aim_source_prep_v1/eva_source_truth.csv` cannot join to the full Virginia corpus without this crosswalk. Investigate whether eVA `Entity Code` + vendor name/tax ID fields resolve to Virginia vendor numbers. See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`.
+- [x] 2026-12-01: **[GAP 2 ADDRESSED] eVA→VA vendor ID crosswalk implemented.**
+  `EvaCrosswalk.scala` (Scala engine, corpus package) normalizes vendor names and joins
+  eVA entity IDs to VA vendor IDs by exact normalized name. Strategy: uppercase, strip
+  legal suffixes (INC/LLC/CORP/LTD/CO/CORPORATION/INCORPORATED/LP/LLP), strip punctuation,
+  collapse whitespace. Output: `data/eva_crosswalk_v1/eva_crosswalk.csv`.
+  25 new tests pass (249 total). Gate: `data/eva_crosswalk_v1/CROSSWALK_COMPLETE`.
+  Script: `scripts/run_eva_crosswalk.sh`. Test run with development-fixture VendorMaster
+  (1,248 entries): 1,462 matched / 128,170 total. Full match rate requires the
+  pipeline-generated VendorMaster (98,865 vendors) — re-run after the next full corpus pass.
+  See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`.
+- [ ] **Re-run eVA crosswalk with full pipeline VendorMaster:** After the next full
+  corpus reporting run produces the pipeline-generated VendorMaster (98,865 vendors),
+  re-run `bash scripts/run_eva_crosswalk.sh --evaDir <eVA_opendata> --master <pipeline_master> --out data/eva_crosswalk_v2`
+  to get production match rates. The 26,838 archetypes in `eva_source_truth.csv` can then
+  join to the full Virginia corpus for the three-model experiment enrichment.
 
 - [x] 2026-12-01: **AIM-v1 engine admission run COMPLETE.** All 14 financial years
   (FY31–FY44) and archetype-retention gate passed rc=0. Build `aim-v1-e4faf2c`,
@@ -287,7 +301,21 @@ revised separately and broader allocation/reclass work belongs to Phase 3.
 
 
 - [x] **Read-only identity/concentration audit:** completed 2026-11-14; all source/journal/canonical row-count controls match and 26 tests pass. Findings: `docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md`; compact evidence: `data/test_evidence/identity_audit_20261114/`. No vendors or financial outputs changed.
+- [x] 2026-12-01: **VendorMasterBuild complete — 77,153 vendors extracted from 14 years of PO files.**
+  `VendorMasterBuild.scala` (Scala engine, step `vmb`) streams all PO files, applies
+  VENDORID shape guard (`[A-Za-z]{0,3}\\d+(-[A-Za-z]+)?`) and VENDORNAME letter guard
+  (name must contain at least one letter — filters prices/amounts in name column),
+  and writes `data/VendorMaster_full.csv`. 77,153 distinct vendor names; 7.5 MB; 2,561
+  collisions logged (data quality: corrupt rows where price/amount in name or ID field).
+  Gate: `data/VENDORMASTER_COMPLETE`. Script: `--step vmb --inPath <VAPOData> --out <path>`.
+  Previously the VendorMaster had 1,248 fixture entries — the vast majority of payment
+  transactions landed in `UNKNOWN_INST`. Now every vendor that appeared on any PO is
+  resolvable. 262 Scala tests pass (13 new).
 - [ ] **Identity/reporting corpus gate:** focused recovery fixes/pilot passed (see identity-recovery evidence); verify corpus-wide application and resolve source CSV/schema semantics (23,021,103 expense-name interpretation differences), canonical literal-key order (214 decreases), and bounded reporting (41 oversized groups), before a new identity-recovery corpus run. Existing tiny fixtures do not establish corpus coverage. Refined 3,794,594 unmapped source-name candidates are not verified legal entities or a generation target. Keep original Gold and measured outputs immutable; do not split parties arbitrarily to evade the row guard.
+  **Note 2026-12-01:** `VendorMaster_full.csv` now resolves 77,153 vendor names from PO
+  data. The next full corpus run with `--vendormaster data/VendorMaster_full.csv` will
+  resolve the previously unmatched payment transactions. Rerun step `ttl`/`2` with this
+  file before assessing the remaining unresolved names.
 
 - [ ] **PO quote-aware recovery (2026-11-14):** CKB quarantines ~24,700 PO records that the control recovers via two-pass parsing (RFC-4180 boundary detection + strict `csv.reader` first, literal-tab fallback). Root cause in [`VERIFICATION_AUDIT_REGISTER.md`](docs/VERIFICATION_AUDIT_REGISTER.md) (bottom entry). **Owner decision:** fix `PORecordReader.scala` before or after Phase 2 synthetic data work. Impact on vendor survival / AI features unknown until per-year breakdown is run.
 

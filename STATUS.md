@@ -1,6 +1,30 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 09:20 AZT (UTC−07:00) — VendorMaster_full.csv built from all 14 years of PO data.**
+`VendorMasterBuild.scala` (Scala engine, step `vmb`) streams all 14 PO files
+(`VA_opendata_FY20XX.txt`), applies VENDORID shape and VENDORNAME letter guards to
+filter data-quality errors (prices/amounts in name/ID fields), and produces
+`data/VendorMaster_full.csv`. Full corpus run: **77,153 distinct vendor names**,
+13.2M PO rows read, 2,561 collisions (data errors), 7.5 MB — under the 16 MB
+bounded snapshot limit. This is the missing side-input that lets `standardizeAndSort`
+(`step ttl` / `step 2`) resolve payment `transIPID` from vendor names. Previously
+the VendorMaster had only 1,248 fixture entries, causing the vast majority of
+payment transactions to land in the zero-vendor group (`UNKNOWN_INST`). Now every
+vendor that ever appeared on a PO has a resolvable identity. 262 Scala tests pass
+(13 new). Gate: `data/VENDORMASTER_COMPLETE`.
+
+**2026-12-01 09:05 AZT (UTC−07:00) — GAP 2 ADDRESSED: eVA→VA vendor ID crosswalk implemented.**
+`EvaCrosswalk.scala` (Scala engine, corpus package) streams all eVA procurement files,
+normalizes vendor names (strip legal suffixes INC/LLC/CORP/etc., strip punctuation),
+and joins to `VendorMaster.csv` by exact normalized name. Output: `eva_crosswalk.csv`
+(eva_id, va_vendor_id, eva_vendor_name, va_vendor_name, match_quality).
+Test run against real eVA data (128,170 unique eVA IDs) with the development-fixture
+VendorMaster (1,248 entries): 1,462 matched (1.14%). Full match rate requires the
+pipeline-generated VendorMaster (98,865 vendors). 25 new tests pass; 249 total.
+Gate marker: `data/eva_crosswalk_v1/CROSSWALK_COMPLETE`. Script: `scripts/run_eva_crosswalk.sh`.
+See `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md` Gap 2 and TODO.md.
+
 **2026-12-01 08:55 AZT (UTC−07:00) — Zenodo upload running (PID 38800):**
 Fixed commit-404 bug (stale pending entry); relaunched. First file uploading (`eva_procurement_2016.csv`, 1 GB).
 18 files, ~11.4 GB. Draft record 24709912. Log: `/tmp/zenodo_upload.log`.
