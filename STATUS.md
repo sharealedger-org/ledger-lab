@@ -1,6 +1,13 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 08:55 AZT (UTC−07:00) — Zenodo upload running (PID 38800):**
+Fixed commit-404 bug (stale pending entry); relaunched. First file uploading (`eva_procurement_2016.csv`, 1 GB).
+18 files, ~11.4 GB. Draft record 24709912. Log: `/tmp/zenodo_upload.log`.
+Progress: `zenodo_eva_ref_progress.json`. Do NOT publish until all 18 files confirmed (`uploaded` list = 18).
+Check: `python3 -c "import json; p=json.load(open('zenodo_eva_ref_progress.json')); print(len(p.get('uploaded',[])), '/ 18')"`
+To resume if interrupted: `python3 scripts/upload_eva_reference_zenodo.py --data-root /Users/ktwitchell001/workspace/va_fresh_root`
+
 **2026-12-01 08:48 AZT (UTC−07:00) — GAP 1 CLOSED: reference tables populated.**
 Real VA Fund/Object/Program/Source/Agency tables found in `ckb_synthetic_20261115` workspace and copied into `data/` (5,577 rows total). Zenodo upload was 0/18 — the files were already local, not in Zenodo. Next full corpus reporting rerun will carry real dimension names.
 Two gaps remain: (2) eVA→VA vendor ID crosswalk missing; (3) three-model experiment not run. See [`docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`](docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md).
