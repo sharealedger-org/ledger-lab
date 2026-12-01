@@ -176,12 +176,13 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   FRICTION 10%, MISLEADS 2%. 213 Scala tests pass. Output: `data/aim_source_prep_v1/`.
   Gate doc updated. Corpus is diverse and ready for AIM engine admission gate.
   See `tracks/D-experiment/aim/STATUS.md` and `SESSION_HANDOFF.md`.
-- [ ] **AIM engine admission gate (owner decision: fiscal years to pilot):** Source
-  files `data/aim_source_prep_v1/eva_prep_sources/VA_opendata_AIM_FY{2018..2022}.txt`
-  are ready for the existing measured-run pipeline. Write the AIM-v1 admission gate
-  declaring workload identity, input paths, truth sidecar, fiscal year scope, and
-  archetype-retention controls. Owner must decide which fiscal year(s) to run first
-  (single-year pilot vs. all 5) before the gate is written and the run is admitted.
+- [x] 2026-12-01: **AIM-v1 engine admission run COMPLETE.** All 14 financial years
+  (FY31–FY44) and archetype-retention gate passed rc=0. Build `aim-v1-e4faf2c`,
+  229 s total wall. `AimRetentionCheck` CKB: 375,634 vendors checked, 0 failures.
+  `VALIDATION_COMPLETE` at `session-run.tmp/aim_v1_run_20261201/`. PO-only corpus
+  (~751K SJEs); synthetic is an enhancement on Phase 2 foundation, not a replacement.
+  Owner decision required: how eVA archetype signals connect to Phase 2 financial
+  outputs for AI training. See `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md`.
 - [ ] **QILM Phase 2 follow-on (owner decision):** Quantity signal is confirmed
   load-bearing on Phase 2 populations (ablation checks pass). Investigate
   whether a re-balanced fixture (equal vendor/agency/period/none distribution)

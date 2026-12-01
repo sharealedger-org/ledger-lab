@@ -1,6 +1,15 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 08:27 AZT (UTC−07:00) — AIM-v1 engine admission run COMPLETE:**
+All 14 financial years (FY31–FY44) and `AimRetentionCheck` CKB gate passed.
+375,634 vendors checked, 0 archetype-retention failures. Build `aim-v1-e4faf2c`,
+229 s total wall. `VALIDATION_COMPLETE` at `session-run.tmp/aim_v1_run_20261201/`.
+Owner direction: synthetic AIM corpus enhances the Phase 2 foundation; it does not
+replace the Virginia corpus. Next: owner decision on how eVA archetype signals connect
+to Phase 2 financial outputs for AI training.
+See [Track D / AIM](tracks/D-experiment/aim/STATUS.md).
+
 **2026-12-01 Zenodo upload in progress (eVA 2016–2027 + VA reference tables):**
 Draft record 24709912 at `https://zenodo.org/uploads/24709912`. Script:
 `scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.

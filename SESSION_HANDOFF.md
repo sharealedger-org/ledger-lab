@@ -1,6 +1,56 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 08:27 AZT (UTC−07:00) (TRACK D / AIM): AIM-v1 engine admission run COMPLETE
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 7)
+
+AIM-v1 engine admission run completed. All 14 financial years and archetype-retention
+gate passed. Three bugs found and fixed during launch:
+
+1. **Bash 3.2 `sort_pids[@]` unbound-variable** in `run_aim_measured_v1.sh` (same
+   class as the `72a604a` fix in `run_phase2_measured_v2.sh`).
+2. **Wrong step list** — `ttl,2p,2m,3,20,21` fails because AIM corpus has no
+   expenditure files; `2m` falls back to expecting a nonexistent `SortedJEFY{yy}q1exp.csv`.
+   Corrected to `2p,3,20,21` (PO-only path; step 3 reads PO file via one-read rule).
+3. **`run_phase2_validation.sh` does not support `--aimRun`** — requires Phase 2
+   synthetic corpus control files (`source_lineage.csv`, `config.csv`) not present for AIM.
+   Fixed by writing `AimRetentionCheck.scala` — a proper Scala CKB streaming pass that
+   side-loads `eva_source_truth.csv` and checks archetype-retention thresholds directly.
+
+**Run result (`session-run.tmp/aim_v1_run_20261201/`):**
+- Build: `aim-v1-e4faf2c` (commit `e4faf2c`)
+- Host: Intel Mac i7-5557U 3.1 GHz, 4 CPU, 16 GiB, AC power
+- All 14 financial years rc=0 (FY31–FY44); all 14 report sorts rc=0
+- `AimRetentionCheck`: 375,634 vendors checked, **0 failures**
+- `VALIDATION_COMPLETE` written
+- Total wall: 229 s (3.8 min)
+- Per-year SJEs: ~53,662; GL rows: ~6,140; total SJEs across 14 years: ~751K
+
+**New Scala:** `AimRetentionCheck.scala` — CKB streaming archetype-retention gate.
+11 new tests; 224 total baseline pass, 3 canceled unchanged.
+
+### Owner note
+
+The AIM-v1 corpus is PO-only (one synthetic PO per vendor per year, signal-encoded).
+Owner direction: the synthetic is an *enhancement* on top of the Virginia corpus foundation,
+not a replacement. The Phase 2 fictional corpus (FY31–44, 2.4M sources) is the primary
+financial substrate for AI training; AIM adds real eVA vendor behavioral archetypes on top.
+Next step requires owner decision: how the eVA archetype signals connect to the Phase 2
+financial outputs for AI training (see open TODO item "AIM engine admission gate").
+
+### Key paths
+- Run output: `session-run.tmp/aim_v1_run_20261201/`
+- Validation: `session-run.tmp/aim_v1_run_20261201/validation/RETENTION_CHECK_COMPLETE`
+- Completion marker: `session-run.tmp/aim_v1_run_20261201/VALIDATION_COMPLETE`
+- Gate: `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md`
+- Check: `02-foundation/va_pipeline/src/main/scala/.../corpus/AimRetentionCheck.scala`
+
+---
+
+
 ## 2026-12-01 07:58 AZT (UTC−07:00) (TRACK D / AIM): AIM-v1 admission gate ready; corpus FY31–44
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.

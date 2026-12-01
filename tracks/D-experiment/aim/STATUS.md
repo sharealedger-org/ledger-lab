@@ -1,5 +1,17 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-01 08:27 AZT (UTC−07:00) — AIM-v1 engine admission run COMPLETE.**
+All 14 financial years (FY31–FY44) and archetype-retention gate passed rc=0.
+Build `aim-v1-e4faf2c`, host Intel Mac i7-5557U, AC power, 229 s total wall.
+`AimRetentionCheck` CKB pass: 375,634 vendors checked, 0 failures.
+`VALIDATION_COMPLETE` written at `session-run.tmp/aim_v1_run_20261201/`.
+Per-year: ~53,662 SJEs, ~6,140 GL rows; ~751K SJEs across 14 years (PO-only corpus).
+Owner direction recorded: synthetic AIM corpus is an enhancement on top of the Virginia
+corpus foundation — the Phase 2 fictional corpus (FY31–44) is the primary AI training
+substrate. Next step requires owner decision on how eVA archetype signals connect to
+Phase 2 financial outputs for AI training.
+See `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md` and `SESSION_HANDOFF.md`.
+
 **2026-12-01 07:58 AZT (UTC−07:00) — AIM-v1 admission gate ready; corpus regenerated for FY31–44.**
 `EvaSourcePrep.writeSources` redesigned: vendors now distribute across all 14
 target years (FY2031–FY2044) — one row per vendor per year — rather than landing
