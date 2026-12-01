@@ -1,0 +1,324 @@
+AGY_AGENCY_CODE,AGY_AGENCY_KEY,AGY_AGENCY_NAME
+990,189,Appropriation Vetoes-Operating
+143,99,Attorney General - Division of Debt Collection
+141,91,Attorney General and Department of Law
+133,82,Auditor of Public Accounts
+754,46,Augusta Correctional Center
+871,449,Autism Advisory Council
+761,65,Baskerville Correctional Center
+718,203,Bland Correctional Center
+291,31,Blue Ridge Community College
+226,256,Board of Accountancy
+233,259,Board of Bar Examiners
+507,320,Board of Towing and Recovery Operators
+858,323,Brown v Board of Education Scholarship Awards Comm
+730,213,Brunswick Correctional Center
+749,264,Buckingham Correctional Center
+820,112,Capital Square Preservation Council
+724,208,Catawba Hospital
+949,174,Central Appropriations - Capital Outlay
+951,176,Central Appropriations - Debt Bonds 9(D)
+950,175,Central Appropriations - Revenue Bonds 9(C)
+995,197,Central Appropriations-Administration
+760,64,Central Region Correctional Field Units
+703,137,Central State Hospital
+292,32,Central Virginia Community College
+707,149,Central Virginia Training Center
+842,123,Chesapeake Bay Commission
+408,78,Chesapeake Bay Local Assistance Department
+319,49,Chippokes Plantation Farm Foundation
+242,271,Christopher Newport University
+113,43,Circuit Courts
+836,117,Citizen Advisory Commission - Executive Mansion
+998,200,City and County Treasurers
+773,86,Coffeewood Correctional Center
+116,52,Combined District Courts
+870,430,Commission on Civics Education
+863,363,Commission On Electric Utility Restructuring
+968,290,Commission on Local Government
+866,366,Commission On Prevention Of Human Trafficking
+860,325,Commission on Unemployment Compensation
+413,89,Commission on Virginia Alcohol Safety Action Program
+145,100,Commissioners for Promotion of Uniformity of Legislation
+957,177,Commonwealth Attorneys' Services Council
+794,103,Commonwealth Center for Behavioral Rehabilitation
+708,156,Commonwealth Center for Children and Adolescents
+169,154,Commonwealth Competition Council
+149,109,Commonwealth Employees Health Insurance Fund
+157,133,Compensation Board
+200,227,Comprehensive Services for At-Risk Youth and Families
+234,260,Cooperative Extension and Agricultural Research Service
+756,59,Corrections - Division of Institutions
+125,70,Court of Appeals of Virginia
+287,28,Dabney S. Lancaster Community College
+279,21,Danville Community College
+752,44,Deep Meadow Correctional Center
+753,45,Deerfield Correctional Center
+163,145,Department for the Aging
+751,6,Department for the Deaf & Hard-of-Hearing
+762,288,Department for the Rights of Virginians with Disabilities
+151,119,Department of Accounts
+162,284,Department of Accounts Transfer Payments
+997,199,Department of Accounts-Statewide Activities
+301,40,Department of Agriculture and Consumer Services
+999,230,Department of Alcoholic Beverage Control
+841,122,Department of Aviation
+325,57,Department of Business Assistance
+173,166,Department of Charitable Gaming
+199,226,Department of Conservation & Recreation
+750,5,Department of Correctional Education
+742,235,Department Of Corrections - Employee Relations and Training
+799,111,Department of Corrections Central Activities
+795,110,Department of Corrections Division of Institutions
+701,129,Department of Corrections-Central Administration
+140,90,Department of Criminal Justice Services
+201,228,Department of Education - Central Office Operations
+197,225,Department of Education - Direct Aid to Public Education
+127,71,Department of Emergency Management
+962,182,Department of Employment Dispute Resolution
+440,104,Department of Environmental Quality
+960,178,Department of Fire Programs
+778,301,Department of Forensic Science
+411,88,Department of Forestry
+403,69,Department of Game and Inland Fisheries
+194,224,Department of General Services
+601,115,Department of Health
+223,255,Department of Health Professions
+423,97,Department of Historic Resources
+165,146,Department of Housing and Community Development
+129,72,Department of Human Resource Management
+138,282,Department of Information Technology
+777,94,Department of Juvenile Justice
+181,179,Department of Labor and Industry
+602,127,Department of Medical Assistance Services
+123,63,Department of Military Affairs
+409,87,Department of Mines Minerals and Energy
+232,361,Department of Minority Business Enterprise
+154,124,Department of Motor Vehicles
+510,372,Department of Motor Vehicles Transfer Payment
+122,62,Department of Planning and Budget
+222,254,Department of Professional and Occupational Regulation
+505,113,Department of Rail and Public Transportation
+262,277,Department of Rehabilitative Services
+765,66,Department of Social Services
+156,126,Department of State Police
+161,144,Department of Taxation
+137,281,Department of Technology Planning
+150,283,Department of the State Internal Auditor
+152,120,Department of the Treasury
+996,198,Department of the Treasury-Statewide Activities
+501,106,Department of Transportation
+994,196,Department of Treasury-Trust Funds
+131,292,Department of Veterans Affairs
+912,360,Department of Veterans Services
+720,406,Dept. of Behavioral Health & Developmental Services
+720,205,Dept. of Mental Health Mental Retardation and Substance Abuse Services - Central Office
+770,80,Dillwyn Correctional Center
+837,302,Disability Commission
+961,181,Division of Capitol Police
+767,74,Division of Community Corrections
+109,19,Division of Legislative Automated Systems
+107,14,Division of Legislative Services
+790,95,DMHMRSAS - Grants to Localities
+845,131,Dr. Martin Luther King Memorial Commission
+284,25,Eastern Shore Community College
+704,138,Eastern State Hospital
+274,11,Eastern Virginia Medical School
+312,410,Economic Development Incentive Payments
+861,326,Enterprise Application Public - Private Partner Prj
+743,239,Fluvanna Women's Correctional Center
+239,269,Frontier Culture Museum of Virginia
+114,50,General District Courts
+247,274,George Mason University
+297,37,Germanna Community College
+855,151,Governors Commission on Government Finance Reform for the 21st Century
+785,409,Grayson County Correctional Center
+776,322,Green Rock Correctional Center
+769,79,Greensville Correctional Center
+417,96,Gunston Hall
+772,85,Haynesville Correctional Center
+900,152,Health and Human Resources Capital Clearing Account
+989,305,Higher Education Research Initiative
+980,374,Higher Education Tuition Moderation Incentive
+748,263,Hiram W. Davis Medical Center
+101,2,House of Delegates
+170,155,Human Rights Council
+771,84,Indian Creek Correctional Center
+934,397,Innovation & Entreprenuership Investment Authority
+934,162,Innovative Technology Authority
+885,291,Institute for Advanced Learning and Research
+921,161,Interstate Organization Contributions
+283,24,J. Sargeant Reynolds Community College
+216,248,James Madison University
+719,204,James River Correctional Center
+400,67,Jamestown 2007
+425,98,Jamestown-Yorktown Foundation
+936,398,Jefferson Science Associates LLC
+290,30,John Tyler Community College
+865,365,Joint Commission On Administrative Rules
+844,130,Joint Commission on Health Care
+847,132,Joint Commission on Technology and Science
+110,20,Joint Legislative Audit & Review Commission
+104,9,Judicial Department Reversion Clearing Account
+112,42,Judicial Inquiry and Review Commission
+115,51,Juvenile & Domestic Relations District Courts
+768,75,Keen Mountain Correctional Center
+102,7,Legislative Department Reversion Clearing Account
+119,55,Lieutenant Governor
+214,246,Longwood University
+298,38,Lord Fairfax Community College
+774,93,Lunenburg Correctional Center
+103,8,Magistrate System
+864,364,Manufacturing Development Commission
+402,68,Marine Resources Commission
+747,262,Marion Correctional Treatment Center
+744,240,Mecklenburg Correctional Center
+220,252,Melchers-Monroe Memorials - Mary Washington College
+792,101,Mental Health Treatment Centers
+793,102,Mental Retardation Training Centers
+305,286,Milk Commission
+506,114,Motor Vehicle Dealer Board
+299,39,Mountain Empire Community College
+938,304,New College Institute
+275,12,New River Community College
+986,188,Nonstate Agencies
+213,245,Norfolk State University
+759,287,Northern Region Correctional Field Units
+280,22,Northern Virginia Community College
+728,211,Northern Virginia Mental Health Institute
+725,209,Northern Virginia Training Center
+745,261,Nottoway Correctional Center
+853,143,Office for Substance Abuse Prevention
+454,105,Office of Commonwealth Preparedness
+722,300,Office of Inspector General Mental Health
+121,61,Office of the Governor
+221,253,Old Dominion University
+285,26,Patrick Henry Community College
+277,17,Paul D. Camp Community College
+850,140,Personal Property Tax Relief Act
+729,212,Piedmont Geriatric Hospital
+282,23,Piedmont Virginia Community College
+992,194,Planned Reversions
+775,321,Pocahontas State Correctional Center
+709,157,Powhatan Correctional Center
+721,206,Powhatan Reception and Classification Center
+X00,299,Private College or University
+848,139,Public Defender Commission
+901,159,Public Safety Capital Clearing Account
+217,249,Radford University
+278,18,Rappahannock Community College
+741,234,Red Onion State Prison
+241,270,Richard Bland College
+935,163,Roanoke Higher Education Authority
+180,172,Secretary of Administration
+193,285,Secretary of Agriculture and Forestry
+192,223,Secretary of Commerce and Trade
+185,186,Secretary of Education
+190,221,Secretary of Finance
+188,192,Secretary of Health & Human Resources
+183,184,Secretary of Natural Resources
+187,191,Secretary of Public Safety
+184,185,Secretary of Technology
+166,153,Secretary of the Commonwealth
+186,190,Secretary of Transportation
+100,1,Senate
+922,370,Sitter-Barfoot Veterans Care Center
+862,362,Small Business Commission
+717,202,Southampton Correctional Center
+740,233,Southampton Reception and Classification Center
+740,327,Southampton Work Center
+936,167,Southeastern University Research Association Inc.
+723,207,Southeastern Virginia Training Center
+937,303,Southern Virginia Higher Education Center
+739,220,Southern Virginia Mental Health Institute
+276,16,Southside Virginia Community College
+726,210,Southside Virginia Training Center
+294,34,Southwest Virginia Community College
+948,173,Southwest Virginia Higher Education Center
+705,147,Southwestern Virginia Mental Health Institute
+738,219,Southwestern Virginia Training Center
+737,218,St. Brides Correctional Center
+132,81,State Board of Elections
+171,164,State Corporation Commission
+245,272,State Council of Higher Education for Virginia
+172,165,State Lottery Department
+971,187,State Water Commission
+731,214,Staunton Correctional Center
+111,41,Supreme Court
+733,215,Sussex I State Prison
+734,216,Sussex II State Prison
+204,237,The College of William and Mary in Virginia
+202,229,The Library of Virginia
+146,107,The Science Museum of Virginia
+293,33,Thomas Nelson Community College
+295,35,Tidewater Community College
+851,141,Tobacco Indemnification & Revitalization Commission
+155,125,Treasury Board
+993,195,Treasury Construction Financing
+991,193,Unconstitutional Appropriations
+215,247,University of Mary Washington
+246,273,University of Virginia - College at Wise
+209,242,University of Virginia Medical Center
+207,238,University of Virginia-Academic Division
+867,373,VA Bicentennial of American War of 1812
+869,429,VA Comm Centennial of the Woodrow Wilson Presidency
+307,47,Virginia Agricultural Council
+854,150,Virginia Baseball Stadium Authority
+606,128,Virginia Board for People with Disabilities
+118,54,Virginia Coal & Energy Commission
+108,15,Virginia Code Commission
+941,168,Virginia College Building Authority
+174,170,Virginia College Savings Plan
+148,108,Virginia Commission for the Arts
+868,408,VIRGINIA COMMISSION ON ENERGY AND ENVIRONMENT
+105,13,Virginia Commission on Intergovernmental Cooperation
+839,118,Virginia Commission on Youth
+236,267,Virginia Commonwealth University - Academic Division
+260,275,Virginia Community College System
+270,10,Virginia Community College System - Utility
+261,276,Virginia Community College System- System Office
+716,201,Virginia Correctional Center for Women
+711,158,Virginia Correctional Enterprises
+142,92,Virginia Crime Commission
+160,135,Virginia Criminal Sentencing Commission
+702,136,Virginia Department for the Blind and Vision Impaired
+310,48,Virginia Economic Development Partnership
+182,180,Virginia Employment Commission
+834,116,Virginia Freedom of Information Advisory Council
+296,36,Virginia Highlands Community College
+840,121,Virginia Housing Study Commission
+135,280,Virginia Information Providers Network Authority
+136,83,Virginia Information Technologies Agency
+268,4,Virginia Institute of Marine Science
+963,183,Virginia Liaison Office
+211,243,Virginia Military Institute
+238,268,Virginia Museum of Fine Arts
+942,169,Virginia Museum of Natural History
+311,375,Virginia National Defense Industrial Authority
+175,171,Virginia Office for Protection and Advocacy
+766,73,Virginia Parole Board
+208,241,Virginia Polytechnic Institute And State University
+229,257,Virginia Polytechnic Institute And State University VA Cooperative Extension And Agricultural Experiment Station Division
+407,77,Virginia Port Authority
+911,289,Virginia Public Broadcasting Board
+405,76,Virginia Racing Commission
+263,3,Virginia Rehabilitation Center for the Blind and Vision Impaired
+158,134,Virginia Retirement System
+218,250,Virginia School for Deaf and Blind at Staunton
+219,251,Virginia School for Deaf Blind and Multi-Disabled at Hampton
+859,324,Virginia Sesquicentennial American Civil War Commission
+117,53,Virginia State Bar
+212,244,Virginia State University
+852,142,Virginia Tobacco Settlement Foundation
+320,56,Virginia Tourism Authority
+128,371,Virginia Veterans Care Center
+128,279,Virginia Veterans Care Center Board of Trustees
+286,27,Virginia Western Community College
+191,222,Virginia Workers' Compensation Commission
+330,58,Virginia-Israel Advisory Board
+735,217,Wallens Ridge State Prison
+757,60,Western Region Correctional Field Units
+706,148,Western State Hospital
+203,236,Woodrow Wilson Rehabilitation Center
+326,340,Workforce Development Agency
+288,29,Wytheville Community College
