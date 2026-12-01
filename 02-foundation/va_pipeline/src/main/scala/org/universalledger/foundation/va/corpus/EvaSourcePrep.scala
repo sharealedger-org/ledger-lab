@@ -64,8 +64,11 @@ object EvaSourcePrep {
 
   // ── header normalisation ─────────────────────────────────────────────────────
 
-  /** Normalise a CSV header token: collapse spaces and underscores, lowercase. */
-  def normalizeHeader(raw: String): String = raw.trim.replaceAll("[ _]+", "_").toLowerCase
+  /** Normalise a CSV header token: strip surrounding quotes, collapse spaces/underscores, lowercase. */
+  def normalizeHeader(raw: String): String = {
+    val stripped = raw.trim.stripPrefix("\"").stripSuffix("\"").trim
+    stripped.replaceAll("[ _]+", "_").toLowerCase
+  }
 
   private val ExpectedCanonicals = Vector(
     "entity_code", "nigp_#", "line_total", "line_total_change",
@@ -155,7 +158,13 @@ object EvaSourcePrep {
   /**
    * Stream all eVA files in order; return map keyed by (evaId, fiscalYear) → VendorYearStats.
    * Files with unrecognised headers are skipped with a warning to stderr.
+   *
+   * Amendment detection: a row is an amendment when its Order # carries a version
+   * suffix matching -V\d+ (e.g. "A204_Z0007707-V3"). Line_Total_Change is a continuous
+   * financial delta — not a flag — and is not used for amendment detection.
    */
+  private val AmendmentSuffix = java.util.regex.Pattern.compile("-V\\d+$", java.util.regex.Pattern.CASE_INSENSITIVE)
+
   def streamEvaFiles(files: Seq[File]): Map[(String, Int), VendorYearStats] = {
     val acc = mutable.Map[(String, Int), (Long, Long, Long, mutable.ArrayBuffer[Int])]()
     for (file <- files) {
@@ -166,28 +175,29 @@ object EvaSourcePrep {
         else {
           val idx = headerIndex(lines.next())
           val required = Seq("eva_id", "entity_code", "nigp_#", "line_total",
-                             "line_total_change", "ordered_date", "most_recent_receiving_date")
+                             "order_#", "ordered_date", "most_recent_receiving_date")
           if (!required.forall(idx.contains)) {
             System.err.println(s"[EvaSourcePrep] missing required columns in ${file.getName}, skipping")
           } else {
             val colEva      = idx("eva_id")
-            val colChange   = idx("line_total_change")
+            val colOrder    = idx("order_#")
             val colOrdered  = idx("ordered_date")
             val colReceived = idx("most_recent_receiving_date")
+            val minCol = Seq(colEva, colOrder, colOrdered, colReceived).max
             for (line <- lines if line.nonEmpty) {
               val cols = line.split(",", -1)
-              if (cols.length > math.max(colEva, math.max(colChange, math.max(colOrdered, colReceived)))) {
-                val evaId   = cols(colEva).trim
-                val ordered = cols(colOrdered).trim
+              if (cols.length > minCol) {
+                val evaId   = cols(colEva).trim.stripPrefix("\"").stripSuffix("\"")
+                val ordered = cols(colOrdered).trim.stripPrefix("\"").stripSuffix("\"")
                 val fy      = fiscalYear(ordered)
                 if (evaId.nonEmpty && fy > 0) {
                   val key = (evaId, fy)
                   val (q1r, tot, amd, lags) = acc.getOrElseUpdate(key, (0L, 0L, 0L, mutable.ArrayBuffer()))
-                  val fq     = fiscalQuarter(ordered)
-                  val isQ1   = fq == 1
-                  val changeRaw = cols(colChange).trim.replaceAll("[\"$,]", "")
-                  val changed  = try math.abs(changeRaw.toDouble) > 0.0 catch { case _: Exception => false }
-                  val lag    = parseDays(ordered, cols(colReceived).trim)
+                  val fq      = fiscalQuarter(ordered)
+                  val isQ1    = fq == 1
+                  val orderNo = cols(colOrder).trim.stripPrefix("\"").stripSuffix("\"")
+                  val changed = AmendmentSuffix.matcher(orderNo).find()
+                  val lag     = parseDays(ordered, cols(colReceived).trim.stripPrefix("\"").stripSuffix("\""))
                   lag.foreach(lags += _)
                   acc(key) = (q1r + (if (isQ1) 1 else 0), tot + 1, amd + (if (changed) 1 else 0), lags)
                 }

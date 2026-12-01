@@ -1,6 +1,14 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 Zenodo upload in progress (eVA 2016–2027 + VA reference tables):**
+Draft record 24709912 at `https://zenodo.org/uploads/24709912`. Script:
+`scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.
+18 files, ~11.4 GB. Upload running in background. Do not publish until
+all 18 files are confirmed uploaded (`"uploaded"` list length = 18 in
+`zenodo_eva_ref_progress.json`). See TODO.md and SESSION_HANDOFF.md.
+
+
 **2026-11-30 QILM Phase 2 pilot complete:** `frozen-language-encoder` protocol
 ran against 5000 Phase 2 vendor populations (FY2031–FY2035 annual change-step
 fixture, `QilmPhase2Fixture`). Native quantity mean: **63.78%**; prose 54.62%;

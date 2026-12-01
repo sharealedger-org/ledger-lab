@@ -1,0 +1,5 @@
+"PONUMBER"	"AGENCY"	"ORDEREDDATE"	"VENDORCOMMODITYDESC"	"QUANTITYORDERED"	"PRICE"	"VENDORID"	"VENDORNAME"	"VENDORADDRESS"	"VENDORCITY"	"VENDORSTATE"	"VENDORPOSTALCODE"	"VENDORLOC_EMAILADDRESS"	"NIGPCODE"	"NIGPDESCRIPTION"	"UOMCode"	"UOMDesc"	"VENDORPARTNUMBER"	"MANPARTNUMBER"
+"PO-Self-Registe-2019"	"AIM_AGENCY_Self-R"	"01/15/2019"	"Procurement services"	"1"	"1009.00"	"Self-Registered"	"Vendor Self-Regis"	"1 Main St"	"Richmond"	"VA"	"23219"	""	"06000"	"Procurement services"	"EA"	"each"	""	""
+"PO-VA10040910-2019"	"AIM_AGENCY_VA1004"	"01/15/2019"	"Procurement services"	"1"	"1002.00"	"VA10040910"	"Vendor VA10040910"	"1 Main St"	"Richmond"	"VA"	"23219"	""	"06000"	"Procurement services"	"EA"	"each"	""	""
+"PO-VA10044143-2019"	"AIM_AGENCY_VA1004"	"01/15/2019"	"Procurement services"	"1"	"1001.00"	"VA10044143"	"Vendor VA10044143"	"1 Main St"	"Richmond"	"VA"	"23219"	""	"06000"	"Procurement services"	"EA"	"each"	""	""
+"PO-VA10070962-2019"	"AIM_AGENCY_VA1007"	"01/15/2019"	"Procurement services"	"1"	"1002.00"	"VA10070962"	"Vendor VA10070962"	"1 Main St"	"Richmond"	"VA"	"23219"	""	"06000"	"Procurement services"	"EA"	"each"	""	""

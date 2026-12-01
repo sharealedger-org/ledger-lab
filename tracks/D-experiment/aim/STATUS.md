@@ -1,5 +1,21 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-01 00:28 AZT (UTC−07:00) — EvaSourcePrep amendment-signal corrected; corpus ready.**
+Two bugs found and fixed in a single session:
+1. `normalizeHeader` now strips surrounding double-quotes, so the 2024 eVA file
+   (which reverted to pre-2023 `"Entity Code"` quoted style) is processed.
+2. Amendment detection replaced: `Line_Total_Change != 0` was wrong (that field
+   is a continuous financial delta, non-zero on nearly every row); the correct
+   signal is `Order #` carrying a `-V\d+` version suffix (e.g. `PO-001-V3`).
+Full corpus re-run (161s): 26,838 vendors assigned, 1,908 excluded, 26,882 source
+rows written. Archetype distribution: NO_INFORMATION_LOSS 17,975 (67.0%),
+SEASONALITY 5,587 (20.8%), FRICTION 2,646 (9.9%), COMMITMENT_MISLEADS 629 (2.3%),
+STRESS 1. 213 Scala tests pass. All gate checks pass.
+Output at `data/aim_source_prep_v1/`. Corpus is diverse and suitable for the
+commitment-vs-posted information-loss study.
+Next: AIM engine admission gate — feed `eva_prep_sources/` into the existing
+measured-run pipeline (`run_phase2_measured_v2.sh` or successor).
+
 **2026-12-01 00:07 AZT (UTC−07:00) — EvaSourcePrep implemented.**
 `EvaSourcePrep.scala` and `EvaSourcePrepSpec.scala` added to the corpus package
 (`02-foundation/va_pipeline/src/main/scala/.../corpus/`). 21 new tests pass;

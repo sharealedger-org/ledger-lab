@@ -1,6 +1,193 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 00:29:45 AZT (UTC−07:00) (TRACK D / AIM + DATA): Zenodo upload in progress
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 5)
+
+Launched upload of new eVA 2016–2027 procurement data and VA reference tables to Zenodo.
+
+**What was done:**
+
+1. Confirmed all prior Zenodo records (23846362, 24015791, 24021539, 24022681, 24022832,
+   24023167) are published (`state=done submitted=True`).
+
+2. Diagnosed that the existing `zenodo_upload.py` used the legacy deposit API (bucket URL);
+   Zenodo now uses InvenioRDM — files must be uploaded via `/api/records/{id}/draft/files`.
+
+3. Wrote `scripts/upload_eva_reference_zenodo.py` — creates one new draft record and uploads
+   18 files (12 eVA procurement CSVs 2016–2027 + eva_data_dictionary.csv + 5 VA reference
+   tables). Uses InvenioRDM files API (register → PUT content → commit). Resumes safely.
+   Fixed dry-run not to persist progress.
+
+4. Created draft record **24709912** on Zenodo.
+
+5. Upload running in background (PID 7035) — currently on `eva_procurement_2016.csv`
+   (1017 MB). With 11.4 GB total expect 15–30+ minutes.
+
+### What to do next session (or when upload completes)
+
+```
+# 1. Verify upload completed:
+kill -0 7035 2>/dev/null && echo RUNNING || echo EXITED
+cat /tmp/zenodo_eva_upload.log
+
+# 2. Check progress file has all 18 files:
+python3 -c "import json; p=json.load(open('zenodo_eva_ref_progress.json')); print(len(p.get('uploaded',[])), 'uploaded')"
+
+# 3. Confirm Zenodo draft has 18 files:
+curl -s -H "Authorization: Bearer $ZENODO_TOKEN" \
+  "https://zenodo.org/api/records/24709912/draft/files" \
+  | python3 -c "import json,sys; r=json.load(sys.stdin); entries=r.get('entries',[]); print(len(entries), 'files on Zenodo')"
+
+# 4. If upload was interrupted, resume:
+python3 scripts/upload_eva_reference_zenodo.py
+
+# 5. When all 18 files are confirmed, review and publish:
+#    https://zenodo.org/uploads/24709912
+#    Then update TODO.md (tick off the Zenodo item) and STATUS.md.
+```
+
+### Key paths
+
+- Script: `scripts/upload_eva_reference_zenodo.py`
+- Progress: `zenodo_eva_ref_progress.json`
+- Draft: `https://zenodo.org/uploads/24709912`
+
+---
+
+
+## 2026-12-01 00:28:05 AZT (UTC−07:00) (TRACK D / AIM): EvaSourcePrep — amendment signal corrected, corpus final
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 4)
+
+Investigated why FRICTION dominated 99.1% of vendors; found and corrected two bugs.
+
+**Bugs fixed:**
+
+1. **Quoted-header 2024 file** (fix 1, prior entry): `normalizeHeader` strips quotes — already done.
+
+2. **Wrong amendment signal:** `Line_Total_Change != 0` was used as the amendment flag.
+   That field is a continuous financial delta (original order total minus final amount) —
+   it is non-zero on virtually every PO line because prices and quantities change. The
+   correct amendment indicator is `Order #` carrying a `-V\d+` version suffix
+   (e.g. `A204_Z0007707-V3`). 18.4% of rows in the 2023 sample carry this suffix;
+   the original check fired on ~100% of rows.
+
+**Changes:**
+- [`EvaSourcePrep.scala`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/EvaSourcePrep.scala):
+  replaced `line_total_change` required column and `abs(change) > 0` logic with
+  `order_#` column and `AmendmentSuffix` regex (`-V\d+$`). Also added field-level
+  quote stripping on evaId, ordered, received, and orderNo values.
+- [`EvaSourcePrepSpec.scala`](02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/EvaSourcePrepSpec.scala):
+  all three inline-CSV tests updated to use minimal 7-column headers and `-V` suffix rows.
+- [`EVA_SOURCE_PREP_GATE.md`](tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md):
+  amendment definition corrected; observed distribution recorded.
+
+**213 Scala tests pass.**
+
+**Final corpus (`data/aim_source_prep_v1/`):**
+
+| Archetype | Count | % assigned |
+|---|---|---|
+| NO_INFORMATION_LOSS | 17,975 | 67.0% |
+| SEASONALITY | 5,587 | 20.8% |
+| FRICTION | 2,646 | 9.9% |
+| COMMITMENT_MISLEADS | 629 | 2.3% |
+| STRESS | 1 | <0.1% |
+| INSUFFICIENT_DATA | 1,908 | (excluded) |
+
+Corpus is diverse and suitable for the commitment-vs-posted information-loss study.
+
+### What to do next session
+
+The corpus source files (`eva_prep_sources/VA_opendata_AIM_FY{YYYY}.txt`) are ready
+to feed into the existing measured-run pipeline. Next step is writing the AIM engine
+admission gate for that run — analogous to the existing Phase 2 measured-run gate.
+
+That gate needs to declare:
+- workload identity (AIM-v1)
+- input source: `data/aim_source_prep_v1/eva_prep_sources/`
+- truth sidecar: `data/aim_source_prep_v1/eva_source_truth.csv`
+- which fiscal years to run (FY2018–FY2022, matching available files)
+- controls: per-year reconciliation + archetype-retention check (verify truth labels
+  survive through to the reporting output)
+
+Owner decision needed: which fiscal year(s) to run first (single-year pilot vs. all 5).
+
+---
+
+
+## 2026-12-01 00:19:52 AZT (UTC−07:00) (TRACK D / AIM): EvaSourcePrep — full-corpus run complete
+
+**Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.
+
+### Session summary (2026-12-01, session 3)
+
+Ran `EvaSourcePrep.prepare` against the full 12-year eVA procurement corpus.
+
+**Completed:**
+
+1. **Bug fixed — quoted-header 2024 file:** `eva_procurement_2024.csv` reverted to the
+   pre-2023 quoted-column style (`"Entity Code"` with surrounding quotes). After splitting
+   on `,`, tokens arrived as `"entity_code"` (with quotes), not `entity_code`, so the
+   required-column check failed and the file was silently skipped. Fixed `normalizeHeader`
+   to strip surrounding double-quotes before collapsing spaces. Added one new test.
+   213 Scala tests pass (212 prior + 1 new).
+
+2. **Full-corpus run:** All 12 eVA files processed (170s).
+   Output: `data/aim_source_prep_v1/`
+   - `PREP_COMPLETE`: `vendors=28722 excluded=24 source_rows=28924`
+   - `eva_source_truth.csv`: 28,746 rows (header + 28,745 vendor rows)
+   - `eva_prep_sources/`: 5 fiscal-year files (FY2018–FY2022), 28,929 total rows
+   - `prep_metrics.csv`: full archetype distribution
+
+3. **All gate checks pass:**
+   - No archetype labels in any `VA_opendata_AIM_FY*.txt` file
+   - `eva_source_truth.csv` row count matches `prep_metrics.csv` total_vendors
+   - Output in `data/aim_source_prep_v1/`, not in `data/external/eva/`
+
+4. **Finding — archetype skew:** FRICTION 28,463 (99.1%), SEASONALITY 80, NO_LOSS 171,
+   COMMITMENT_MISLEADS 8, STRESS 0. Nearly all multi-year eVA vendors have amendment
+   rates ≥ 20% (FRICTION threshold). Archetype diversity is too low for a valid
+   commitment-vs-posted information-loss study on this corpus as configured.
+
+### What to do next session
+
+```
+Owner decision required (one of):
+
+A. Threshold review: raise FRICTION amendment_rate threshold (e.g. 0.50 or 0.70)
+   so only genuinely high-revision vendors are classified FRICTION, leaving more
+   room for SEASONALITY, NO_LOSS and MISLEADS to emerge.
+
+B. Re-balanced design: instead of assigning each real vendor to its natural
+   archetype, build a stratified corpus that forces a desired distribution
+   (e.g. 20% per archetype) by sampling vendors selectively per archetype.
+
+C. Proceed with existing skewed corpus and treat it as a "FRICTION-dominant"
+   real-world finding; note the limitation in the AIM evidence.
+
+After owner decision, the next implementation step is one of:
+  - Adjust thresholds in EvaSourcePrep.assignArchetype and re-run
+  - Add a rebalance() pass to buildProfiles
+  - Write the AIM engine admission gate for the existing output
+```
+
+### Key paths
+
+- Fix: `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/EvaSourcePrep.scala` (normalizeHeader)
+- New test: `02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/EvaSourcePrepSpec.scala`
+- Corpus output: `data/aim_source_prep_v1/`
+- Gate: `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`
+
+---
+
+
 ## 2026-12-01 00:07:40 AZT (UTC−07:00) (TRACK D / AIM): EvaSourcePrep — implemented and tested
 
 **Author:** Bob (agent session). Read STATUS.md and tracks/D-experiment/aim/STATUS.md first.

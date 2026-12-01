@@ -19,6 +19,20 @@
 #    24022832  APA revenue     FY2010-FY2016                                      84 files
 #    (24023167 eVA supplier directory snapshot: not a pipeline input; not fetched here)
 #
+#  Pending publication (record created 2026-12-01, not yet published):
+#    24709912  eVA procurement data 2016-2027 (12 CSV + data dictionary) +         18 files
+#              VA reference tables (aRefAgencyCSV.txt, aRefFundCSV.txt,            ~11.4 GB
+#              aRefObjectCSV.txt, aRefProgramCSV.txt, aRefSourceCSV.txt)
+#              These files land INSIDE the repo:
+#                data/external/eva/eva_procurement_{2016..2027}.csv
+#                data/external/eva/eva_data_dictionary.csv
+#                data/aRef{Agency,Fund,Object,Program,Source}CSV.txt
+#              Download support for this record is NOT yet implemented in this script.
+#              After record 24709912 is published, add a fetch_new_format_record()
+#              call below that downloads directly into the repo's data/ tree and
+#              verifies SHA-256. See scripts/upload_eva_reference_zenodo.py for the
+#              upload manifest and zenodo_eva_ref_progress.json for file names.
+#
 #  Five partial duplicate records (23851758, 24014676, 24014839, 24014938, 24015422) from the
 #  2026-11-06 retry failures were deleted on 2026-11-09; they now return HTTP 410 (tombstone).
 #  The two zero-byte placeholder CSVs are not on Zenodo; they are recreated empty.

@@ -1,0 +1,11 @@
+metric,value
+total_vendors,28746
+assigned_vendors,26838
+excluded_insufficient,1908
+source_rows_written,26882
+archetype_seasonality_preserved_in_commitment_count,5587
+archetype_friction_visible_in_commitment_count,2646
+archetype_stress_signal_in_commitment_lag_count,1
+archetype_no_information_loss_count,17975
+archetype_commitment_misleads_count,629
+archetype_insufficient_data_count,1908

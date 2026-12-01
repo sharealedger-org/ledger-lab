@@ -128,15 +128,24 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## AI and financial exploration (Track D / AIM)
 
-- [ ] **Update Zenodo corpus with newly downloaded files:** The eVA procurement
-  data (12 years, `data/external/eva/eva_procurement_{2016..2027}.csv`, ~20.1M
-  rows, ~11 GB) and the five VA reference tables downloaded to `data/`
-  (`aRefAgencyCSV.txt`, `aRefFundCSV.txt`, `aRefObjectCSV.txt`,
-  `aRefProgramCSV.txt`, `aRefSourceCSV.txt`) were added locally but are not yet
-  in the Zenodo deposit. Update the deposit (or create a new version) to include
-  these files before the next full corpus run, so the input provenance is
-  archived and independently reachable. Verify the Zenodo manifest and checksums
-  against `data/external/README.md` after upload.
+- [-] **Zenodo upload in progress (eVA 2016–2027 + VA reference tables):**
+  Draft record 24709912 at `https://zenodo.org/uploads/24709912`. Script:
+  `scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.
+  18 files, ~11.4 GB. Upload running (PID 7035). After upload completes, verify
+  18 files on Zenodo, review, and publish. Then tick this item and add the DOI.
+  ```
+  # Verify:
+  python3 -c "import json; p=json.load(open('zenodo_eva_ref_progress.json')); print(len(p.get('uploaded',[])), '/ 18')"
+  curl -s -H "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/records/24709912/draft/files" | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('entries',[])), 'files on Zenodo')"
+  # Publish: https://zenodo.org/uploads/24709912
+  ```
+- [ ] **Update download script for new Zenodo record 24709912:** After record
+  24709912 is published, implement download support in `scripts/download_corpus_zenodo.sh`.
+  New files land inside the repo (not the external data root):
+  `data/external/eva/eva_procurement_{2016..2027}.csv`, `data/external/eva/eva_data_dictionary.csv`,
+  `data/aRef{Agency,Fund,Object,Program,Source}CSV.txt`. Add a new `--types eva_new`
+  option (or equivalent) that fetches from record 24709912 into these repo paths and
+  verifies SHA-256. The download script header already documents the pending record.
 
 
 - [x] 2026-11-29: **Report-derived evidence graph:** Scala `ReportEvidenceGraph`
@@ -159,6 +168,20 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   disabled −20.5pp, shuffled −30.5pp. Quantity signal present on real
   Phase 2 populations; thresholds fall short. Single Intel Mac replicate.
   [Evidence](data/test_evidence/qilm_phase2_exploration_20261130/README.md).
+- [x] 2026-12-01: **EvaSourcePrep complete — two bugs found and fixed.** (1) 2024 file
+  used quoted-header style; `normalizeHeader` now strips quotes. (2) `Line_Total_Change != 0`
+  was wrong as an amendment signal (non-zero on ~100% of rows); replaced with
+  `Order # -V\d+` suffix check (18.4% of rows in real data). Full corpus re-run
+  (161s): 26,838 assigned, 1,908 excluded. Distribution: NO_LOSS 67%, SEASONALITY 21%,
+  FRICTION 10%, MISLEADS 2%. 213 Scala tests pass. Output: `data/aim_source_prep_v1/`.
+  Gate doc updated. Corpus is diverse and ready for AIM engine admission gate.
+  See `tracks/D-experiment/aim/STATUS.md` and `SESSION_HANDOFF.md`.
+- [ ] **AIM engine admission gate (owner decision: fiscal years to pilot):** Source
+  files `data/aim_source_prep_v1/eva_prep_sources/VA_opendata_AIM_FY{2018..2022}.txt`
+  are ready for the existing measured-run pipeline. Write the AIM-v1 admission gate
+  declaring workload identity, input paths, truth sidecar, fiscal year scope, and
+  archetype-retention controls. Owner must decide which fiscal year(s) to run first
+  (single-year pilot vs. all 5) before the gate is written and the run is admitted.
 - [ ] **QILM Phase 2 follow-on (owner decision):** Quantity signal is confirmed
   load-bearing on Phase 2 populations (ablation checks pass). Investigate
   whether a re-balanced fixture (equal vendor/agency/period/none distribution)

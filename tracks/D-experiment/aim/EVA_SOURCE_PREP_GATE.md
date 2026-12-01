@@ -28,15 +28,18 @@ processes the output unchanged. No new engine. No new cost point.
 
 ## 3. Physical Process
 
-**Input:** `data/external/eva/eva_procurement_{2016..2027}.csv`
-(12 files, ~20M PO line rows, 42-column eVA schema, downloaded 2026-12-01)
+**Input:** `$UL_DATA_ROOT/VAPOData/eVA_opendata/eva_procurement_{2016..2027}.csv`
+(12 files, ~20M PO line rows, 44-column eVA schema, downloaded 2026-12-01;
+on this machine: `~/workspace/va_fresh_root/VAPOData/eVA_opendata/`)
 
 **Process:**
 One-pass streaming read across all 12 eVA files. Groups by `eVA ID` (vendor key).
 Per vendor per fiscal year (derived from `Ordered Date`), computes:
 - `ordering_q1_share` — fraction of annual PO rows with `Ordered Date` in fiscal
   Q1 (July–September)
-- `amendment_rate` — fraction of rows where `Line Total Change != 0`
+- `amendment_rate` — fraction of rows where `Order #` carries a `-V\d+` version
+  suffix (e.g. `A204_Z0007707-V3`), indicating the row is a PO amendment.
+  (`Line_Total_Change` is a continuous financial delta, not an amendment flag.)
 - `lag_days_median` — median of (`Most Recent Receiving Date` − `Ordered Date`)
   in days across rows with both dates present
 
@@ -105,6 +108,10 @@ Vendors not meeting any threshold are excluded (`INSUFFICIENT_DATA`). Priority
 order when multiple thresholds fire: FRICTION > STRESS > SEASONALITY >
 COMMITMENT_MISLEADS > NO_INFORMATION_LOSS.
 
+**Observed distribution (2026-12-01, full 12-year corpus, 28,746 total vendors):**
+NO_INFORMATION_LOSS 17,975 (67.0%), SEASONALITY 5,587 (20.8%), FRICTION 2,646 (9.9%),
+COMMITMENT_MISLEADS 629 (2.3%), STRESS 1 (<0.1%), INSUFFICIENT_DATA 1,908 (excluded).
+
 ---
 
 ## 6. What This Does NOT Do
@@ -132,12 +139,19 @@ never held in memory; they are streamed line-by-line.
 ## 8. Validation Sequence
 
 1. `sbt compile` — touched package only
-2. `sbt test` — unchanged baseline must still pass (191 tests at last count)
+2. `sbt test` — unchanged baseline must still pass (213 tests as of 2026-12-01)
 3. `EvaSourcePrepSpec` — new spec passes
-4. Inspect `PREP_COMPLETE` for vendor count and archetype distribution
-5. Verify `eva_source_truth.csv` row count matches `prep_metrics.csv` vendor total
-6. Verify no archetype labels appear in any `VA_opendata_AIM_*.txt` file
-7. Confirm output files are in the declared directory, not in an engine-scanned path
+4. Run full prep (from `02-foundation/va_pipeline/`):
+   ```
+   sbt "runMain org.universalledger.foundation.va.corpus.EvaSourcePrep \
+     --evaDir $UL_DATA_ROOT/VAPOData/eVA_opendata \
+     --out ../../data/aim_source_prep_v1"
+   ```
+   (On this machine: `--evaDir ~/workspace/va_fresh_root/VAPOData/eVA_opendata`)
+5. Inspect `PREP_COMPLETE` for vendor count and archetype distribution
+6. Verify `eva_source_truth.csv` row count matches `prep_metrics.csv` vendor total
+7. Verify no archetype labels appear in any `VA_opendata_AIM_*.txt` file
+8. Confirm output files are in `data/aim_source_prep_v1/`, not in an engine-scanned path
 
 ---
 

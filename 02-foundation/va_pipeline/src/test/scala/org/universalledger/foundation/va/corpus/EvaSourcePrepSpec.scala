@@ -28,6 +28,13 @@ class EvaSourcePrepSpec extends AnyFunSuite {
     assert(EvaSourcePrep.normalizeHeader("line  total")  == "line_total")
   }
 
+  test("normalizeHeader strips surrounding double quotes (2024-style quoted CSV headers)") {
+    assert(EvaSourcePrep.normalizeHeader("\"Entity Code\"") == "entity_code")
+    assert(EvaSourcePrep.normalizeHeader("\"eVA ID\"")      == "eva_id")
+    assert(EvaSourcePrep.normalizeHeader("\"NIGP #\"")      == "nigp_#")
+    assert(EvaSourcePrep.normalizeHeader("\"Line Total Change\"") == "line_total_change")
+  }
+
   // ── fiscalYear / fiscalQuarter ───────────────────────────────────────────────
 
   test("fiscalYear assigns July–December to the next calendar year") {
@@ -122,29 +129,18 @@ class EvaSourcePrepSpec extends AnyFunSuite {
   // ── streamEvaFiles ───────────────────────────────────────────────────────────
 
   test("streamEvaFiles accumulates per-vendor-year stats from inline CSV") { temp { d =>
-    // Write a minimal CSV with space-headers (pre-2023 style) and two vendors.
-    // Header: col0=eVA ID, col11=Line Total, col12=Line Total Change,
-    //         col21=Ordered Date, col22=Most Recent Receiving Date.
-    // Data rows: cols 13-20 are blank filler so ordered date lands at col21.
-    val hdr =
-      "eVA ID,Entity Code,NIGP #,Description,Quantity,Sub Object,Unit Cost,Amount Spent" +
-      ",Procurement Category,Procurement Sub Category,Source of Funds,Line Total" +
-      ",Line Total Change,Requisition Date,PO Date,Document Type,Amendment Number" +
-      ",Amendment Date,PO Status,PO Status Date,Award Type,Ordered Date" +
-      ",Most Recent Receiving Date,Delivery Date,Delivery Status,Invoice Number" +
-      ",Invoice Date,Invoice Amount,Invoice Status,Payment Date,Payment Amount" +
-      ",Payment Status,Payment Method,Fiscal Year,Quarter,Agency Name,Department Name" +
-      ",Agency Location Code,Entity Name"
-    // cols 0-12 explicit; then 9 commas (cols 13-20 empty + separator into col21), then col21=od, col22=rd.
-    // Rule: to place od at col21 from col12: need 21-12=9 commas between $ltc and $od.
-    def row(id: String, lt: String, ltc: String, od: String, rd: String): String =
-      s"$id,E001,06000,Svc,1,SVC,100.00,100.00,GOODS,SUB,GENERAL,$lt,$ltc,,,,,,,,,$od,$rd,,,,,,,,,,,,,"
+    // Minimal CSV: col0=eVA ID, col1=Entity Code, col2=NIGP #, col3=Line Total,
+    //              col4=Order #, col5=Ordered Date, col6=Most Recent Receiving Date.
+    // Amendment detection: Order # with -V suffix → amended row.
+    val hdr = "eVA ID,Entity Code,NIGP #,Line Total,Order #,Ordered Date,Most Recent Receiving Date"
+    def row(id: String, orderNo: String, od: String, rd: String): String =
+      s"$id,E001,06000,100.00,$orderNo,$od,$rd"
     val csv = hdr + "\n" +
-      // VA1 — 2 rows in fiscal Q1 (Aug 2021 → FY2022), no amendments
-      row("VA1", "100.00", "0.00", "8/1/2021",  "9/1/2021")  + "\n" +
-      row("VA1", "200.00", "0.00", "8/15/2021", "10/1/2021") + "\n" +
-      // VA2 — 1 row in fiscal Q3 (Feb 2022 → FY2022), amended
-      row("VA2", "50.00",  "10.00", "2/1/2022", "3/1/2022")  + "\n"
+      // VA1 — 2 rows in fiscal Q1 (Aug 2021 → FY2022), neither is an amendment
+      row("VA1", "PO-001",    "8/1/2021",  "9/1/2021")  + "\n" +
+      row("VA1", "PO-002",    "8/15/2021", "10/1/2021") + "\n" +
+      // VA2 — 1 row in fiscal Q3 (Feb 2022 → FY2022), is an amendment (-V1 suffix)
+      row("VA2", "PO-003-V1", "2/1/2022",  "3/1/2022")  + "\n"
 
     val f = new File(d, "eva_procurement_2021.csv")
     Files.write(f.toPath, csv.getBytes("UTF-8"))
@@ -160,16 +156,10 @@ class EvaSourcePrepSpec extends AnyFunSuite {
   }}
 
   test("streamEvaFiles handles underscore-header files (2023+ style)") { temp { d =>
-    val header = "eVA_ID,Entity_Code,NIGP_#,Description,Quantity,Sub_Object,Unit_Cost,Amount_Spent" +
-      ",Procurement_Category,Procurement_Sub_Category,Source_of_Funds,Line_Total" +
-      ",Line_Total_Change,Requisition_Date,PO_Date,Document_Type,Amendment_Number" +
-      ",Amendment_Date,PO_Status,PO_Status_Date,Award_Type,Ordered_Date" +
-      ",Most_Recent_Receiving_Date,Delivery_Date,Delivery_Status,Invoice_Number" +
-      ",Invoice_Date,Invoice_Amount,Invoice_Status,Payment_Date,Payment_Amount" +
-      ",Payment_Status,Payment_Method,Fiscal_Year,Quarter,Agency_Name,Department_Name" +
-      ",Agency_Location_Code,Entity_Name\n"
-    // col21=Ordered_Date, col22=Most_Recent_Receiving_Date; 9 commas between col12 and col21.
-    val row = "VB1,E003,09000,IT,1,IT,500.00,500.00,IT,IT,GEN,500.00,25.00,,,,,,,,,11/1/2023,12/15/2023,,,,,,,,,,,,,"
+    // Minimal underscore-header CSV matching 2023+ eVA style.
+    val header = "eVA_ID,Entity_Code,NIGP_#,Line_Total,Order_#,Ordered_Date,Most_Recent_Receiving_Date\n"
+    // VB1: Nov 2023 → FY2024, one amendment row (Order # has -V2)
+    val row = "VB1,E003,09000,500.00,A204_Z0007707-V2,11/1/2023,12/15/2023"
     val f = new File(d, "eva_procurement_2023.csv")
     Files.write(f.toPath, (header + row).getBytes("UTF-8"))
     val result = EvaSourcePrep.streamEvaFiles(Seq(f))
@@ -207,33 +197,28 @@ class EvaSourcePrepSpec extends AnyFunSuite {
   // ── prepare integration ──────────────────────────────────────────────────────
 
   test("prepare writes PREP_COMPLETE, row counts match, and no archetype labels appear in source files") { temp { d =>
-    // Build a minimal eVA directory with one real-enough file
+    // Build a minimal eVA directory with one real-enough file.
+    // Minimal columns: eVA ID, Entity Code, NIGP #, Line Total, Order #, Ordered Date, Most Recent Receiving Date.
+    // Amendment detection: Order # with -V suffix.
     val evaDir = new File(d, "eva")
     evaDir.mkdirs()
-    val header = "eVA ID,Entity Code,NIGP #,D,Qty,SO,UC,AS,PC,PSC,SOF,Line Total" +
-      ",Line Total Change,RD,PD,DT,AN,AD,PS,PSD,AT,Ordered Date" +
-      ",Most Recent Receiving Date,DD,DS,IN,ID,IA,IS,PaD,PA,PaS,PM,FY,Q,AN2,DN,ALC,EN\n"
-    // Three vendors; enough rows so each gets assigned.
-    // col0=eVA ID, col11=Line Total, col12=Line Total Change, col21=Ordered Date, col22=Most Recent Receiving Date.
-    // Between col2 and col11: 8 commas (cols 3-10 empty).
-    // Between col12 and col21: 8 commas (cols 13-20 empty).
-    // Distance col2→col11 = 9 commas; distance col12→col21 = 9 commas.
-    def mkRow(id: String, lt: String, ltc: String, od: String, rd: String): String =
-      s"$id,A1,06000,,,,,,,,,$lt,$ltc,,,,,,,,,$od,$rd,,,,,,,,,,,,,"
+    val header = "eVA ID,Entity Code,NIGP #,Line Total,Order #,Ordered Date,Most Recent Receiving Date\n"
+    def mkRow(id: String, orderNo: String, od: String, rd: String): String =
+      s"$id,A1,06000,100.00,$orderNo,$od,$rd"
     val rows = Seq(
-      // VC1: amendment_rate >= 0.20 → FRICTION (3 amended out of 5)
-      mkRow("VC1","100.00","25.00","8/1/2021","9/1/2021"),
-      mkRow("VC1","200.00","30.00","8/2/2021","9/5/2021"),
-      mkRow("VC1","50.00","10.00","9/15/2021","10/1/2021"),
-      mkRow("VC1","150.00","0.00","9/20/2021","10/5/2021"),
-      mkRow("VC1","80.00","0.00","9/25/2021","11/1/2021"),
+      // VC1: amendment_rate >= 0.20 → FRICTION (3 amended out of 5; -V suffix = amendment)
+      mkRow("VC1","PO-VC1-001-V1","8/1/2021","9/1/2021"),
+      mkRow("VC1","PO-VC1-002-V1","8/2/2021","9/5/2021"),
+      mkRow("VC1","PO-VC1-003-V1","9/15/2021","10/1/2021"),
+      mkRow("VC1","PO-VC1-004",   "9/20/2021","10/5/2021"),
+      mkRow("VC1","PO-VC1-005",   "9/25/2021","11/1/2021"),
       // VC2: q1 < 0.30, amendment < 0.10, lag stable → NO_LOSS
-      mkRow("VC2","100.00","0.00","2/1/2022","2/15/2022"),
-      mkRow("VC2","100.00","0.00","3/1/2022","3/16/2022"),
-      mkRow("VC2","100.00","0.00","4/1/2022","4/16/2022"),
-      // VC3: medium q1, medium amendment → INSUFFICIENT
-      mkRow("VC3","100.00","5.00","3/15/2022","4/1/2022"),
-      mkRow("VC3","100.00","0.00","3/20/2022","4/5/2022")
+      mkRow("VC2","PO-VC2-001","2/1/2022","2/15/2022"),
+      mkRow("VC2","PO-VC2-002","3/1/2022","3/16/2022"),
+      mkRow("VC2","PO-VC2-003","4/1/2022","4/16/2022"),
+      // VC3: medium q1 (1/3 in Q1), medium amendment (1/2) → INSUFFICIENT
+      mkRow("VC3","PO-VC3-001-V1","3/15/2022","4/1/2022"),
+      mkRow("VC3","PO-VC3-002",   "3/20/2022","4/5/2022")
     ).mkString("\n")
     Files.write(new File(evaDir, "eva_procurement_2021.csv").toPath, (header + rows + "\n").getBytes("UTF-8"))
 
