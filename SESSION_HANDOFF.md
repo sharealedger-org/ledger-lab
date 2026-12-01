@@ -1293,7 +1293,7 @@ with constructed supplier identities. The financial diversity in the graph is re
 test on this corpus is worthwhile.
 ### Follow-up
 
-See the [MILM design](docs/MILM_DESIGN.md) for the proposed constructed iteration and the [handoff archive](docs/archive/SESSION_HANDOFF_ARCHIVE_2026-11.md#november-30-qilm-graph-frontier-follow-up-proposal) for the earlier graph-frontier proposal.
+See the [MILM design](docs/MILM_DESIGN.md) for the proposed constructed iteration and the [handoff archive](docs/archive/QILM_GRAPH_FRONTIER_PROPOSAL_2026-11-30.md) for the earlier graph-frontier proposal.
 
 ### Key paths
 - Run root: `session-run.tmp/phase2_measured_v2_20261130/`
