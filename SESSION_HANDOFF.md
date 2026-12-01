@@ -1291,19 +1291,9 @@ The Phase 2 corpus is a **two-class design**: `wholly_generated` (recipe-driven)
 with constructed supplier identities. The financial diversity in the graph is real.
 5,000 attributed vendors with genuine VA spending variation. The QILM DAG-frontier
 test on this corpus is worthwhile.
+### Follow-up
 
-### What to do next session
-
-1. Read `tracks/D-experiment/aim/Q2_PROCESS.md` and `Q2_DEVELOPMENT_2026-11-29.md`.
-2. Declare the QILM workload contract (AGENTIC_ARCHITECTURE_GATES.md) before Python:
-   - Input: Phase 2 `aggregate_nodes.csv` / `aggregate_links.csv` per vendor-year
-   - Train/test split: by vendor — hold out named set before any training
-   - Consider `wholly_generated` vs `reassigned_activity` as a natural split axis
-   - Task: partial graph context → predict next frontier node
-   - Controls: quantity disablement, shuffled payload, abstention
-   - Frozen BERT-tiny revision pinned in manifest
-3. Scala fixture step first (Python reads only Scala-verified bounded summaries).
-4. Python: train/score, three encoding variants, record evidence.
+See the [MILM design](docs/MILM_DESIGN.md) for the proposed constructed iteration and the [handoff archive](docs/archive/SESSION_HANDOFF_ARCHIVE_2026-11.md#november-30-qilm-graph-frontier-follow-up-proposal) for the earlier graph-frontier proposal.
 
 ### Key paths
 - Run root: `session-run.tmp/phase2_measured_v2_20261130/`
