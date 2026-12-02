@@ -199,10 +199,10 @@ while true; do
   [[ -f "$O/REPORT/REPORT_COMPLETE"  ]] && rpt_state="DONE"
   [[ -f "$M/views.fail"              ]] && rpt_state="FAILED"
 
-  # pre-worker stage cell: shows "Ns ok" when done, "RUN Mm:Ss" when running, "-" when not started
+  # pre-worker stage cell: shows "Ns" when done, "RUN M:SS" when running, "waiting" when not started
   rpt_stage_cell() {
-    local log="$attempt/$1.log" label="$2" t="-"
-    [[ -f "$log" ]] || { printf '%-16s' "$label:-"; return; }
+    local log="$attempt/$1.log" label="$2" t="waiting"
+    [[ -f "$log" ]] || { printf '%-16s' "$label:waiting"; return; }
     local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
     if [[ -z "$secs" ]]; then
       # running — show elapsed from log mtime
@@ -218,31 +218,31 @@ while true; do
   rpt_stage_cell ranges ranges
   echo
 
-  # per-worker grid: two parallel waves (extract, then reduce), then combine
-  nworkers=0
-  [[ -d "$attempt/workers" ]] && nworkers=$(ls -d "$attempt/workers"/[0-9]* 2>/dev/null | wc -l | tr -d ' ')
+  # worker count: from wallclock header (known before workers dir exists)
+  nworkers=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "$W" 2>/dev/null || true)
+  nworkers="${nworkers:-0}"
+
+  # worker_cell <wi> <phase>  → fixed-width cell: waiting / RUN M:SS[+Nsp] / NNNs (done)
+  worker_cell() {
+    local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
+    local log="$attempt/${phase}_${wi}.log" done_marker
+    [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
+    local cell
+    if [[ -f "$done_marker" ]]; then
+      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
+      cell="${secs:+${secs}s}${secs:-done}"
+    elif [[ -f "$log" ]]; then
+      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
+      local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
+      local detail=""; (( spills > 0 )) && detail="+${spills}sp"
+      cell="RUN $(fmt_ms $(( now - mt )))${detail}"
+    else
+      cell="waiting"
+    fi
+    printf 'w%-2d %-11s' "$wi" "$cell"
+  }
+
   if (( nworkers > 0 )); then
-    # worker_cell <wi> <phase>  → prints a fixed-width cell for one worker
-    worker_cell() {
-      local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
-      local log="$attempt/${phase}_${wi}.log" done_marker
-      [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
-      local cell
-      if [[ -f "$done_marker" ]]; then
-        # done — show elapsed from log /usr/bin/time line
-        local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-        cell="${secs:+${secs}s}${secs:-done}"
-      elif [[ -f "$log" ]]; then
-        # running — show elapsed from log mtime + spill count if available
-        local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
-        local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
-        local detail=""; (( spills > 0 )) && detail="+${spills}sp"
-        cell="RUN $(fmt_ms $(( now - mt )))${detail}"
-      else
-        cell="-"
-      fi
-      printf 'w%-2d %-11s' "$wi" "$cell"
-    }
     printf '       | extract (%d, parallel): ' "$nworkers"
     for (( wi=0; wi<nworkers; wi++ )); do worker_cell "$wi" extract; done; echo
     printf '       | reduce  (%d, parallel): ' "$nworkers"
