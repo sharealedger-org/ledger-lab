@@ -144,7 +144,7 @@ while true; do
   printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n\n' "$(date '+%H:%M:%S')" \
     "$(awk -v e=$(( now - ${T0:-$now} )) 'BEGIN{printf "%d:%02d:%02d", e/3600, (e%3600)/60, e%60}')" \
     "$(pgrep -f run_full_corpus.sh >/dev/null && echo ALIVE || echo STOPPED)"
-  printf '%-6s | %-32s | %-32s |\n' '' 'JE GENERATION' 'POSTING'
+  printf '%-6s | %-32s | %-32s | %-7s | %s\n' '' 'JE GENERATION' 'POSTING' '' ''
   printf '%-6s | %-10s %-10s %-10s | %-10s %-10s %-10s | %-7s | %s\n' YEAR 'Pay JEs' 'PO JEs' 'Merge' 'Post' 'GL Bal' 'Permute' Total STATE
   printf -- '-------+----------------------------------+----------------------------------+---------+---------------\n'
   nprep=0; nchain=0; grows=0
@@ -163,12 +163,57 @@ while true; do
     [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
     totc="-"; (( tot > 0 )) && totc="$(fmt_ms "$tot")"
     printf 'FY20%s | %-10s %-10s %-10s | %-10s %-10s %-10s | %-7s | %s\n' "$y" "${cells[0]}" "${cells[1]}" "${cells[2]}" "${cells[3]}" "${cells[4]}" "${cells[5]}" "$totc" "$state"
-    grows=$(( grows + rtot )); rtotc="-"; (( rtot > 0 )) && rtotc="$(fmt_n "$rtot")"
-    printf '  rows | %-10s %-10s %-10s | %-10s %-10s %-10s | %-7s |\n' "${rows[0]}" "${rows[1]}" "${rows[2]}" "${rows[3]}" "${rows[4]}" "${rows[5]}" "$rtotc"
+    grows=$(( grows + rtot ))
   done
-  # ── cross-year views pass (5v): one pass over every year's merged file, starts after the chain ──
+  printf -- '-------+----------------------------------+----------------------------------+---------+---------------\n'
+
+  # ── report-sort phase: per year, parallel pool, starts after each chain.ok ──
+  nsorted=0
+  printf '%-6s | %-74s | %s\n' '' 'REPORT SORT (parallel, per year after chain.ok)' ''
+  printf -- '-------+----------------------------------------------------------------------------+-------\n'
+  rline=""
+  for (( j=0; j<ntot; j++ )); do
+    y="${yl[j]}"; rlog="$L/run2_report_sort_fy$y.log"
+    rstate="-"
+    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
+      rstate="done"; nsorted=$((nsorted+1))
+    elif [[ -f "$M/report_sort_$y.fail" ]]; then rstate="FAIL"
+    elif [[ -f "$rlog" ]]; then
+      t0=$(date -j -f '%Y-%m-%d %H:%M:%S' \
+        "$(grep -m1 'report_sort_start' "$L/corpus_wallclock_"*.csv 2>/dev/null | awk -F, '{print $3}' || true)" \
+        +%s 2>/dev/null || true)
+      rstate="RUN"
+    fi
+    rline+="$(printf 'FY%s:%-5s' "$y" "$rstate")  "
+  done
+  printf '  %s\n' "$rline"
+  printf -- '-------+----------------------------------------------------------------------------+-------\n'
+
+  # ── reporting phase: global (extract workers → combine → REPORT_COMPLETE) ──
+  printf '%-6s | %-74s | %s\n' '' 'REPORTING (extract workers → combine → REPORT_COMPLETE)' ''
+  printf -- '-------+----------------------------------------------------------------------------+-------\n'
+  report_dir="$O/REPORT"
+  rpt_state="waiting"
+  [[ -f "$L/run2_views.log" ]]                   && rpt_state="running"
+  [[ -f "$report_dir/EXTRACT_COMPLETE" ]]         && rpt_state="extract done"
+  [[ -f "$report_dir/REPORT_COMPLETE" ]]          && rpt_state="DONE"
+  [[ -f "$M/views.fail" ]]                        && rpt_state="FAILED"
+  # count active extract worker logs
+  nworkers=$(ls "$L"/run2_extract_*.log 2>/dev/null | wc -l | tr -d ' ')
+  wdetail=""
+  (( nworkers > 0 )) && wdetail="  ($nworkers worker logs)"
+  # elapsed since views_start
+  vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
+  rpt_elapsed=""
+  if [[ -n "$vs" ]]; then
+    re=$(( now - vs )); rpt_elapsed="  elapsed $(fmt_ms "$re")"
+  fi
+  printf '  state: %-15s%s%s\n' "$rpt_state" "$wdetail" "$rpt_elapsed"
+  printf -- '-------+----------------------------------------------------------------------------+-------\n'
+
+  # ── 5v cross-year views (non-expanded runs) ──
   stat "$L/run2_views.log" 5v; vst="$ST"
-  vcell="$(cell)"; vrows="$(rcell)"; vtot=0
+  vcell="$(cell)"; vtot=0
   if [[ "$ST" == ok ]]; then
     vtot=$(( RI + RO )); grows=$(( grows + vtot ))
     vres=$(grep -E "RESULT step=5v year=[0-9]+ rc=" "$L/run2_views.log" 2>/dev/null | tail -n 1)
@@ -177,24 +222,22 @@ while true; do
       n=$(sed -nE "s/.*[ ]${key}=([0-9]+).*/\1/p" <<<"$vres"); [[ -n "$n" ]] && vdet="$vdet ${key#view_}=$(fmt_n "$n")"
     done
   fi
-  printf -- '-------+----------------------------------+----------------------------------+---------+---------------\n'
-  printf 'VIEWS  | %-10s (5v, all %s years: one pass over the merged files)%s\n' "$vcell" "$ntot" "$( [[ "$vst" == none ]] && echo '  - waiting for every JE-generation year to commit' )"
-  (( vtot > 0 )) && printf '  rows | %s read>written%s   (total %s)\n' "$vrows" "${vdet:+;$vdet}" "$(fmt_n "$vtot")"
+  printf 'VIEWS  | %-10s (5v, all %s years: one cross-year pass)%s\n' "$vcell" "$ntot" "$( [[ "$vst" == none ]] && echo '  - waiting for every prep.ok' )"
+  (( vtot > 0 )) && printf '       | %s%s\n' "$vdet" "   (total $(fmt_n "$vtot"))"
   echo
   case "$vst" in none) vword=waiting ;; run) vword=running ;; ok) vword=done ;; fail) vword=FAILED ;; esac
-  echo "JE generation done: $nprep/$ntot    posting done: $nchain/$ntot    views (5v): $vword"
-  echo "rows handled (read + written, all finished steps, all years): $(printf '%s' "$grows" | awk '{s=$1; o=""; while (length(s)>3) {o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3)} print s o}')"
+  echo "JE gen: $nprep/$ntot   posting: $nchain/$ntot   rpt sort: $nsorted/$ntot   reporting: $rpt_state   5v: $vword"
+  echo "rows handled (read+written, all finished steps): $(printf '%s' "$grows" | awk '{s=$1; o=""; while (length(s)>3) {o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3)} print s o}')"
   if (( nchain == ntot )) && [[ "$vst" != none ]]; then
     case "$vst" in
-      none) echo "projection: all years posted; the 5v pass has not started (no estimate)" ;;
-      run) echo "projection: all years posted; 5v running (no estimate)" ;;
-      *) echo "projection: all years posted; 5v $vst" ;;
+      run) echo "projection: all years posted; reporting running" ;;
+      ok)  echo "projection: all years posted; reporting done" ;;
+      *)   echo "projection: all years posted; 5v $vst" ;;
     esac
   elif (( known == 0 )); then
     echo "projection: not enough completed steps yet"
   else
-    echo "projection (rough, excludes 5v): JE generation ~$(date -r $(( now + je_rem / LANES )) +%H:%M)   posting ~$(date -r $(( now + eta )) +%H:%M)   (about $(fmt_hm "$eta") from now)"
-    echo "            mean of last 3 completed years per step; later years are larger, so expect later"
+    echo "projection (rough): JE gen ~$(date -r $(( now + je_rem / LANES )) +%H:%M)   posting ~$(date -r $(( now + eta )) +%H:%M)   (about $(fmt_hm "$eta") from now)"
   fi
   echo "launch retries: $(cat "$L"/run2_*.log 2>/dev/null | grep -c 'RETRY ')    fail markers: $(find "$M" -name '*.fail' 2>/dev/null | wc -l | tr -d ' ')"
   echo "output: $(du -sh "$O" 2>/dev/null | cut -f1)    free: $(df -h "$HOME" | awk 'NR==2{print $4}')    $(uptime | sed 's/.*load/load/')    java: $(pgrep -f 'java.*sbt' | wc -l | tr -d ' ')"
