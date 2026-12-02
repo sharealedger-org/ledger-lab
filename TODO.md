@@ -17,6 +17,22 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **LRU eviction for `Spills` and `ReportingSums` — scales correctly as DAG views multiply.**
+  Current policy: full-buffer dump when any new key arrives at capacity (`spillRows=50000`).
+  Hot cross-cutting keys (General Fund, top agencies) are evicted and re-entered on every flush.
+  Worker 1 on the full corpus: 55 flushes × 50,000 entries = 2.75M spill rows; reduce phase merges all.
+  As more DAG output views are added to `closeVendor()` — each adding cross-vendor keys to `spills`
+  or new `reportSums(...)` partial directories — the hot-key re-eviction cost multiplies linearly.
+  Fix: replace the backing `mutable.HashMap` in `Spills` and `ReportingSums` with
+  `java.util.LinkedHashMap(capacity, 0.75f, accessOrder=true)` and override `removeEldestEntry`
+  to spill only the single LRU entry when size exceeds capacity, rather than flushing the whole buffer.
+  Hot keys (frequently updated across many vendors) stay resident for the full run.
+  Cold keys (single-vendor unique dimensions) evict immediately.
+  `HistoricalDateCache` already uses this exact `LinkedHashMap` pattern (line 12 of that file).
+  Scope: `ReportingSupport.Spills` + `ReportingSums` only. No schema, row-count, or financial changes.
+  Measure: compare spill file row counts and reduce wall-time before and after on the full corpus.
+  Elapsed-time review per AGENTS.md required. Record before/after `spill_chunks` and `partial_rows`.
+
 - [ ] **Sparse row-position index (GenevaERS precomputed BST) for `ReportingRanges.boundary()`.**
   `ReportingSort` writes a `.rowindex` sidecar file (sampled 1-in-1000 rows: `vendorID,byteOffset`)
   alongside each sorted output file at sort-completion time. `ReportingRanges.boundary()` loads the
