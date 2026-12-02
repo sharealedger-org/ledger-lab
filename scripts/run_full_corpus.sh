@@ -32,7 +32,7 @@
 #  USAGE:
 #    bash scripts/run_full_corpus.sh [--root DIR] [--logs DIR] [--years 03,04,...,16] [--lanes N]
 #                                    [--chainWidth N] [--periodGranularity monthly|annual]
-#                                    [--reportWorkers N] [--reportSortWidth N (default 2)]
+#                                    [--reportWorkers N] [--reportSortWidth N]
 #                                    [--ttlType E|R|B] [--vendorMaster FILE]
 #                                    [--outRoot DIR] (default: ROOT/output_full)
 #                                    [--noDashboard] (macOS opens a dashboard by default)
@@ -42,6 +42,8 @@
 #    (default 2048) and VA_ADMISSION_JOB_CPUS (1) size the per-job allowance.
 #    VA_ADMISSION_RESERVE_MIB and VA_ADMISSION_RESERVE_CPUS both default to 0:
 #    the full machine is used and the OS manages contention with other tasks.
+#    --reportWorkers and --reportSortWidth both default to VA_ADMISSION_SLOTS
+#    (computed at launch from available CPUs and memory). Override explicitly to fix.
 #    Memory is a planning allowance, not an RSS limit. The JVM CPU setting is
 #    injected via JAVA_TOOL_OPTIONS; conflicting explicit settings are rejected.
 #    An inherited VA_ADMISSION_DIR and VA_ADMISSION_SLOTS join an existing budget.
@@ -148,7 +150,7 @@ VENDOR_MASTER=""
 OUT_ROOT=""
 OPEN_DASHBOARD=1
 REPORT_WORKERS=""
-REPORT_SORT_WIDTH=2
+REPORT_SORT_WIDTH=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)  ROOT="$2";  shift 2 ;;
@@ -170,7 +172,7 @@ done
 
 OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
-for limit in "$LANES" "$CHAIN_WIDTH" "$REPORT_SORT_WIDTH" "${REPORT_WORKERS:-1}"; do
+for limit in "$LANES" "$CHAIN_WIDTH" "${REPORT_SORT_WIDTH:-2}" "${REPORT_WORKERS:-1}"; do
   if [[ ! "$limit" =~ ^[1-9][0-9]{0,3}$ ]]; then
     echo "Lane, chain and report widths must be integers in 1..9999" >&2; exit 1
   fi
@@ -199,6 +201,12 @@ if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
 fi
 source "$SCRIPT_DIR/job_admission.sh"
 initialize_job_admission "$LOGS/admission_$STAMP" || exit 1
+# Auto-derive reporting parallelism from admission slots when not explicitly set.
+# --reportWorkers: use all admitted slots (each worker is one JVM, same budget as other jobs).
+# --reportSortWidth: also use all admitted slots (sort is I/O + CPU; OS manages contention).
+# Both can be overridden by passing --reportWorkers N or --reportSortWidth N explicitly.
+[[ -n "$REPORT_WORKERS"    ]] || REPORT_WORKERS="$VA_ADMISSION_SLOTS"
+[[ -n "$REPORT_SORT_WIDTH" ]] || REPORT_SORT_WIDTH="$VA_ADMISSION_SLOTS"
 if ! mkdir "$MARKERS"; then echo "marker directory already exists: $MARKERS" >&2; exit 1; fi
 if [[ -n "${VA_ADMISSION_FAILURE_DIR+x}" ]]; then
   if [[ -z "$VA_ADMISSION_FAILURE_DIR" || ! -d "$VA_ADMISSION_FAILURE_DIR" ]]; then
