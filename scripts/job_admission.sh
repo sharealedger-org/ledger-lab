@@ -48,8 +48,8 @@ initialize_job_admission() {
   else
     mode=fresh
     job_mib="${VA_ADMISSION_JOB_MIB-2048}"
-    reserve_mib="${VA_ADMISSION_RESERVE_MIB-4096}"
-    reserve_cpus="${VA_ADMISSION_RESERVE_CPUS-1}"
+    reserve_mib="${VA_ADMISSION_RESERVE_MIB-0}"
+    reserve_cpus="${VA_ADMISSION_RESERVE_CPUS-0}"
     job_cpus="${VA_ADMISSION_JOB_CPUS-1}"
   fi
   for value in "$job_mib" "$reserve_mib" "$reserve_cpus" "$job_cpus"; do

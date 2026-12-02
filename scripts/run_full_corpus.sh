@@ -39,8 +39,9 @@
 #    Defaults: root=$HOME/workspace/va_fresh_root  logs=$HOME/workspace/va_fresh_logs
 #              years=03..16  lanes=4  chainWidth=2  periodGranularity=monthly
 #    Prep, chain and 5v share machine-sized admission. VA_ADMISSION_JOB_MIB
-#    (default 2048), VA_ADMISSION_RESERVE_MIB (4096) and
-#    VA_ADMISSION_RESERVE_CPUS (1) and VA_ADMISSION_JOB_CPUS (1) size the budget.
+#    (default 2048) and VA_ADMISSION_JOB_CPUS (1) size the per-job allowance.
+#    VA_ADMISSION_RESERVE_MIB and VA_ADMISSION_RESERVE_CPUS both default to 0:
+#    the full machine is used and the OS manages contention with other tasks.
 #    Memory is a planning allowance, not an RSS limit. The JVM CPU setting is
 #    injected via JAVA_TOOL_OPTIONS; conflicting explicit settings are rejected.
 #    An inherited VA_ADMISSION_DIR and VA_ADMISSION_SLOTS join an existing budget.
