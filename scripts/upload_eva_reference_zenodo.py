@@ -192,19 +192,23 @@ def upload_file_rdm(rec_id, token, local_path, zenodo_name):
     if r.status_code not in (200, 201):
         raise RuntimeError(f"Register failed {r.status_code}: {r.text[:200]}")
 
-    # Step 3: get entry links
-    r2 = session.get(f"{ZENODO_BASE}/api/records/{rec_id}/draft/files/{zenodo_name}",
-                     headers={"Authorization": f"Bearer {token}"}, timeout=30)
-    if r2.status_code != 200:
-        raise RuntimeError(f"Get file entry failed {r2.status_code}: {r2.text[:200]}")
-    entry = r2.json()
-    content_url = entry["links"]["content"]
-    commit_url  = entry["links"]["commit"]
+    # Step 3: construct canonical content/commit URLs directly (don't rely on links object
+    # which can lag behind registration in Zenodo's CDN layer).
+    content_url = f"{ZENODO_BASE}/api/records/{rec_id}/draft/files/{zenodo_name}/content"
+    commit_url  = f"{ZENODO_BASE}/api/records/{rec_id}/draft/files/{zenodo_name}/commit"
 
-    # Step 4: upload content
-    with open(local_path, "rb") as fh:
-        r3 = session.put(content_url, data=fh, headers=headers_bin, timeout=3600)
-    if r3.status_code not in (200, 201):
+    # Step 4: upload content — retry on 404 (CDN propagation lag after register)
+    r3 = None
+    for attempt in range(6):
+        if attempt > 0:
+            time.sleep(2 ** attempt)  # 2s, 4s, 8s, 16s, 32s
+        with open(local_path, "rb") as fh:
+            r3 = session.put(content_url, data=fh, headers=headers_bin, timeout=3600)
+        if r3.status_code in (200, 201):
+            break
+        if r3.status_code == 404 and attempt < 5:
+            print(f"\n    [retry {attempt+1}/5 after 404]", end="", flush=True)
+            continue
         raise RuntimeError(f"Upload failed {r3.status_code}: {r3.text[:200]}")
 
     # Step 5: commit
@@ -314,7 +318,7 @@ def main():
         zenodo_url = f"https://zenodo.org/uploads/{rec_id}"
         prog["draft_url"] = zenodo_url
         save_progress(prog)
-        print(f"\nAll {len(FILES)} files uploaded. Draft record: {zenodo_url}")
+        print(f"\nAll {len(files)} files uploaded. Draft record: {zenodo_url}")
         print("Review and publish manually at the URL above, or via the Zenodo web UI.")
         print("Progress saved to", PROGRESS_FILE)
 

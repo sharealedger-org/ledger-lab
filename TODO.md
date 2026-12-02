@@ -128,16 +128,19 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## AI and financial exploration (Track D / AIM)
 
-- [-] **Zenodo upload in progress (eVA 2016–2027 + VA reference tables):**
+- [-] **Zenodo upload in progress (eVA 2016–2027 + VA reference tables) — OWNER APPROVED TO PUBLISH:**
   Draft record 24709912 at `https://zenodo.org/uploads/24709912`. Script:
   `scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.
-  18 files, ~11.4 GB. Upload running (PID 7035). After upload completes, verify
-  18 files on Zenodo, review, and publish. Then tick this item and add the DOI.
+  18 files, ~11.4 GB. Upload running (PID 38801, as of 2026-12-01 09:24 AZT; on file 1/18).
+  Owner approved publish on 2026-12-01. After all 18 files confirm uploaded, publish via
+  the Zenodo UI or API, then tick this item and add the DOI.
   ```
-  # Verify:
+  # Verify upload count:
   python3 -c "import json; p=json.load(open('zenodo_eva_ref_progress.json')); print(len(p.get('uploaded',[])), '/ 18')"
   curl -s -H "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/records/24709912/draft/files" | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('entries',[])), 'files on Zenodo')"
-  # Publish: https://zenodo.org/uploads/24709912
+  # Publish (once 18/18):
+  curl -X POST -H "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/records/24709912/draft/actions/publish"
+  # Or: https://zenodo.org/uploads/24709912
   ```
 - [ ] **Update download script for new Zenodo record 24709912:** After record
   24709912 is published, implement download support in `scripts/download_corpus_zenodo.sh`.
@@ -200,12 +203,15 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   (~751K SJEs); synthetic is an enhancement on Phase 2 foundation, not a replacement.
   Owner decision required: how eVA archetype signals connect to Phase 2 financial
   outputs for AI training. See `tracks/D-experiment/aim/AIM_V1_ADMISSION_GATE.md`.
-- [ ] **QILM Phase 2 follow-on (owner decision):** Quantity signal is confirmed
-  load-bearing on Phase 2 populations (ablation checks pass). Investigate
-  whether a re-balanced fixture (equal vendor/agency/period/none distribution)
-  or longer change-step window (>4 steps) brings absolute accuracy and
-  text-relative advantage above the declared thresholds before moving the
-  QILM mechanism claim to the Phase 2 corpus. Preserve current evidence.
+- [x] 2026-12-01: **AIM archetype connection design completed.** eVA archetypes connect to the full Virginia corpus via `EvaCrosswalk` (eVA entity code → VA vendor ID by normalized name). After full corpus rerun, archetypes become an evaluation lens on the three-model experiment: SEASONALITY/FRICTION/NO_LOSS vendors test whether Model 3 (pre-posting SJE) recovers more signal than Model 1 (posted GL). No synthetic insertion needed; the crosswalk is the connection.
+- [x] 2026-12-01: **Synthetic source populations gate declared (owner decision: do before vendor work).** Three populations approved: (A) synthetic employees decomposing real payroll batch totals, (B) synthetic tax remitters decomposing real revenue aggregates, (C) synthetic deed transactors. All anchored to real posted control totals. Same archetype signals as eVA work (SEASONALITY/FRICTION/NO_LOSS/MISLEADS). Gate: `tracks/D-experiment/aim/SYNTHETIC_SOURCE_POPULATIONS_GATE.md`.
+- [x] 2026-12-01: **Typed instrument schema gate declared.** TTL fallback to change `UNKNOWN_INST` → typed instrument IDs for PERSONAL SERVICES / COST_ALLOC / INT_TRANSFER / revenue-source rows. 185M-row zero-vendor group splits into bounded typed groups. Gate: `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md`.
+- [x] 2026-12-01: **Revenue TTL workload gate declared.** 17.75M APA revenue rows through the existing TTL path; `REV*` accounts in GL and LDGR; real net income computable. Gate: `tracks/D-experiment/aim/REVENUE_TTL_GATE.md`.
+- [ ] **IMPLEMENT: Typed instrument schema change** — `standardizeAndSort.scala` `buildExpensePairs` / `buildRevenuePairs`: add `typedFallbackInstId` helper so PERSONAL SERVICES, COST_ALLOC, INT_TRANSFER, and revenue-source rows get deterministic instrument IDs from `StablePartyIdentity.opaque` instead of `0000000000`. Gate: `TYPED_INSTRUMENT_SCHEMA_GATE.md`. Must be done before synthetic populations and before full corpus run.
+- [ ] **IMPLEMENT: `SyntheticPayrollPrep.scala`** — decomposes real payroll batch totals (streamed APA expenditure rows where VENDOR_NAME = "Payroll" etc.) into synthetic employee source records in APA expenditure format. Control: sum per AGENCY × OBJECT_2DIGIT × MONTH = real batch total. Embeds SEASONALITY/FRICTION/NO_LOSS/MISLEADS archetype signals. Gate: `SYNTHETIC_SOURCE_POPULATIONS_GATE.md`.
+- [ ] **IMPLEMENT: `SyntheticRevenuePrep.scala`** — decomposes real revenue aggregates (TAXES source type: EMPLOYER WITHHOLDING, ESTIMATED INCOME TAX, MOTOR VEHICLE RENTAL TAX, DEEDS OF CONVEYANCE) into synthetic payer source records in APA revenue format. Control: sum per SOURCE × MONTH = real aggregate. Gate: `SYNTHETIC_SOURCE_POPULATIONS_GATE.md`.
+- [ ] **IMPLEMENT: APA quote-aware CSV parser fix** — `standardizeAndSort.apaTTL`: 23M rows with misidentified VENDOR_NAME due to comma-in-quoted-field. Fix the APA CSV parser to handle RFC-4180 properly. Preserve existing measured baseline. Gate: existing `docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md`.
+- [ ] **QILM Phase 2 follow-on — DEFERRED (owner direction, 2026-12-01):** Decision deferred until after the full corpus reporting rerun with `VendorMaster_full.csv`. The resulting report data will inform whether the QILM re-balanced fixture investigation is worth the investment. Current evidence preserved at `data/test_evidence/qilm_phase2_exploration_20261130/`.
 - [x] 2026-11-29: **First bounded linked-aggregate representation/interaction:**
   Scala fixture/reader validates 47 nodes/78 links, shared intersections, exact
   signed/zero/unavailable values and matched three-way evidence below 32 KiB.
@@ -230,19 +236,14 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   response-type label. v2 format defined in README. Ready for Phase 2
   industrialisation (50–600+ conversations).
   [Evidence](data/q2-development/continuation_conversations_v1/README.md).
-- [ ] **Continuation conversations Phase 2 (industrialise):** Apply the v2
-  response format systematically across the 5000-vendor, 14-year corpus.
-  Target: 50–60 conversations minimum for a first training run; 600+ for a
-  full training set with proper held-out split. Reserve entire vendor groups
-  and fiscal-year ranges before training begins — do not use a row-random split.
-  Owner decision required before starting: confirm v2 format is acceptable.
+- [x] 2026-12-01: **Continuation conversations Phase 2 — CLOSED (owner direction).** The proposed format generated yahoo-style question-answer pairs that are not the right training data design for this project. The 8 development conversations in `data/q2-development/continuation_conversations_v1/` are retained as historical evidence; no Phase 2 industrialisation. The AI training substrate question is re-opened under the three-model experiment design.
 - [ ] **Phase 2 aggregate-DAG exploration (owner, 2026-11-29):** Declare a bounded
   working graph/frontier and memory budget; preserve node scope, typed measures,
   availability and explicit non-additive links in all three matched encodings.
   Test useful unseen paths/combinations, quantity/graph ablations and unsupported
   requests/abstention before freezing fresh grouped evaluation cases. The existing
   fixed-branch selector is not this model. [Initial scope](tracks/D-experiment/aim/Q2_PROCESS.md).
-- [ ] **2026-11-18 proposed continuation pilot:** Author 6–10 development conversations asking for useful next financial responses and associated measures without requiring users to specify categories. Separate retrieved facts from predicted responses; review usefulness, numerical accuracy and abstention before selecting a matched training design. See [Q2 process](tracks/D-experiment/aim/Q2_PROCESS.md#proposed-next-step-a-small-continuation-pilot).
+- [x] 2026-12-01: **2026-11-18 continuation pilot — CLOSED (owner direction).** Same reason as above: the pilot would generate the same yahoo-like question-answer format. Closed without execution.
 
 - **Native-AI exploration (owner, 2026-11-14; historical Phase 1b wording):** Design reusable conditional exploration of corpus dimensions, measures and learned concepts; define exact versus estimated answers, held-out question combinations and a bounded Intel pilot. Keep prior task-specific tests as limited evidence. See `tracks/D-experiment/CODEX_REFLECTIONS.md`, 2026-11-14 entry. Do not select a runtime/model or claim capacity without investigation.
 

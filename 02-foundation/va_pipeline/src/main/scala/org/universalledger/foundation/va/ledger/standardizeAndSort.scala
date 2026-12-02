@@ -8,6 +8,7 @@ import java.util.Calendar
 import org.apache.commons.csv.{CSVFormat, CSVParser}
 
 import org.universalledger.foundation.va.corpus.CorpusProfile
+import org.universalledger.foundation.va.corpus.StablePartyIdentity
 
 import scala.collection.mutable
 import scala.io.Source
@@ -196,6 +197,40 @@ object standardizeAndSort {
   private val CCY_TGT       = "USD"
   private val CCY_TYPE_TGT  = "BASE-LE"
   private val UNKNOWN_INST  = "0000000000"
+
+  // ── Typed instrument fallback for non-vendor expense rows ───────────────────
+  //
+  // When the VendorMaster lookup misses AND the object code maps to a known
+  // non-vendor instrument class, return a deterministic typed instID instead
+  // of UNKNOWN_INST.  The returned Boolean is true when a typed ID was assigned.
+  //
+  // Object-class → instrument type mapping (from TYPED_INSTRUMENT_SCHEMA_GATE.md):
+  //   class 11 (PERSONAL SERVICES)      → PAYROLL_BATCH    prefix PB
+  //   class 14 (TRANSFER PAYMENTS)      → INT_TRANSFER     prefix IT
+  //   class 15 (CONTINUOUS CHARGES)     → COST_ALLOC       prefix CA
+  //   class 13 (SUPPLIES internal)      → INT_SUPPLIES     prefix IS
+  //
+  // Revenue rows that miss the VendorMaster use:
+  //   revenue-source:{agency}|{sourceKey}  prefix RS
+  //
+  // These IDs are deterministic: the same agency/object/program always produces
+  // the same ID regardless of run order.
+  private def typedFallbackInstId(objCode: String, agency: String, prog: String): Option[String] = {
+    // Derive the leading two digits of the object code (APA object codes may be
+    // 4-digit "1101", "1401", etc.; the first two digits give the class).
+    val cls = if (objCode.length >= 2) objCode.take(2) else objCode
+    cls match {
+      case "11" => Some(StablePartyIdentity.opaque("PAYROLL_BATCH",  agency + ":" + prog, "PB"))
+      case "14" => Some(StablePartyIdentity.opaque("INT_TRANSFER",   agency + ":" + prog, "IT"))
+      case "15" => Some(StablePartyIdentity.opaque("COST_ALLOC",     agency + ":" + prog, "CA"))
+      case "13" => Some(StablePartyIdentity.opaque("INT_SUPPLIES",   agency + ":" + prog, "IS"))
+      case _    => None
+    }
+  }
+
+  private def typedFallbackRevInstId(agency: String, srcKey: String): String =
+    StablePartyIdentity.opaque("revenue-source", agency + "|" + srcKey, "RS")
+
   private val DEFAULT_VM_1  = "data/VendorMaster_full.csv"
   private val DEFAULT_VM_2  = "data/VendorMaster_enriched.csv"
   private val DEFAULT_VM_3  = "data/VendorMaster.csv"
@@ -669,9 +704,19 @@ object standardizeAndSort {
 
   // APA publishes one logical record per physical line. Reject malformed quoting
   // rather than shifting columns or consuming the following source event.
+  //
+  // CSVFormat.RFC4180 is used rather than CSVFormat.DEFAULT so that:
+  //   (a) backslash is never treated as an escape character (APA files use "" doubling only)
+  //   (b) commas inside quoted fields (e.g. "LAUNDRY & LINEN SERVICES, NEC") are
+  //       parsed correctly without shifting VENDOR_NAME into the wrong column.
+  //
+  // Before this was RFC4180, 23M APA expenditure rows had their VENDOR_NAME field shifted
+  // because a comma in OBJECT_NAME or FUND_NAME caused CSVFormat.DEFAULT's backslash-escape
+  // interpretation to silently mis-align the remaining columns.
+  // See: docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md §2
   private def apaCsv(line: String): Array[String] = {
     import scala.collection.JavaConverters._
-    val parser = CSVParser.parse(line.stripPrefix("\uFEFF"), CSVFormat.DEFAULT)
+    val parser = CSVParser.parse(line.stripPrefix("\uFEFF"), CSVFormat.RFC4180)
     try {
       val records = parser.getRecords.asScala
       require(records.size == 1, "Expected one APA CSV record")
@@ -893,8 +938,13 @@ object standardizeAndSort {
       case _ => return Seq.empty
     }
 
-    val amt     = BigDecimal(rawAmt.replace(",", ""))
-    val instId  = vendorMap.getOrElse(vendor.toUpperCase, UNKNOWN_INST)
+    val amt = BigDecimal(rawAmt.replace(",", ""))
+    val instId = vendorMap.getOrElse(vendor.toUpperCase, UNKNOWN_INST) match {
+      case UNKNOWN_INST =>
+        // Typed fallback: resolve known non-vendor object classes to deterministic IDs.
+        typedFallbackInstId(objCode, agency, prog).getOrElse(UNKNOWN_INST)
+      case id => id
+    }
     val matched = instId != UNKNOWN_INST
     val jid     = s"ID$seqNo$acctDate"
     val vDesc   = vendor.replace(",", " ")
@@ -930,8 +980,15 @@ object standardizeAndSort {
       case _ => return Seq.empty
     }
 
-    val amt     = BigDecimal(rawAmt.replace(",", ""))
-    val instId  = vendorMap.getOrElse(agency.toUpperCase, UNKNOWN_INST)
+    val amt = BigDecimal(rawAmt.replace(",", ""))
+    // Revenue rows never have a vendor name — they carry an agency key.
+    // The VendorMaster lookup on agency almost always misses; use the typed
+    // revenue-source fallback so these rows get deterministic instIDs instead
+    // of collapsing into UNKNOWN_INST.
+    val instId = vendorMap.getOrElse(agency.toUpperCase, UNKNOWN_INST) match {
+      case UNKNOWN_INST => typedFallbackRevInstId(agency, src)
+      case id           => id
+    }
     val matched = instId != UNKNOWN_INST
     val jid     = s"ID${seqNo}${acctDate}REV"
     val debitAccount = evaluateExpression(accountingRule.debitAccountExpression, "", "", src)

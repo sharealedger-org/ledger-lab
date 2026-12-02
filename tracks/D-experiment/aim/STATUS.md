@@ -1,5 +1,42 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-01 12:05 AZT (UTC−07:00) — Full corpus run interrupted; output_full clean; re-launch ready.**
+Full corpus run (Step 5) launched with VendorMaster_full.csv (77,153 vendors), ttlType B, 4 prep lanes.
+FY03 completed all TTL steps (12 expense months + revenue merge) before interrupt. No `.ok` marker committed.
+Partial output cleared; `$HOME/workspace/va_fresh_root/output_full/` is empty and ready for re-launch.
+290 Scala tests pass. Re-launch command is in `SESSION_HANDOFF.md` (top entry).
+
+**2026-12-01 11:47 AZT (UTC−07:00) — APA CSV parser fix: CSVFormat.RFC4180; 290 tests pass.**
+`apaCsv` in `standardizeAndSort.scala` switched from `CSVFormat.DEFAULT` to `CSVFormat.RFC4180`.
+Prevents backslash from being treated as an escape character in APA source files; ensures commas
+inside quoted fields (e.g. "LAUNDRY & LINEN SERVICES, NEC" in OBJECT_NAME) do not shift
+VENDOR_NAME and later columns. This is the production fix for the 23M misidentified rows from
+`IDENTITY_AUDIT_FINDINGS_2026-11-14.md §2`. Regression test added to `ApaTtlSpec` (Test 10):
+proves that a row with comma-in-object-name is accepted, produces 2 SJE rows, and VendorMaster
+lookup resolves ACME CORP correctly from col(6). 290 tests pass (289 baseline + 1 new).
+Next: full corpus run with VendorMaster_full.csv + typed instruments + revenue TTL.
+
+**2026-12-01 09:52 AZT (UTC−07:00) — Typed schema + Populations A/B/C implemented; 289 tests pass.**
+Typed instrument schema wired into `buildExpensePairs` / `buildRevenuePairs` via
+`typedFallbackInstId` (object classes 11/13/14/15 → deterministic `PB`/`IS`/`IT`/`CA` prefixed IDs)
+and `typedFallbackRevInstId` (revenue rows → `RS`-prefixed IDs). Both implemented in
+`standardizeAndSort.scala` using `StablePartyIdentity.opaque`.
+`SyntheticPayrollPrep.scala` (Population A — 15 tests) and `SyntheticRevenuePrep.scala`
+(Populations B+C — 12 tests) added to the corpus package. Steps `spp` and `srp` registered
+in `LedgerApp.dispatch`. All 289 tests pass (262 baseline + 27 new). No regressions.
+Next: APA quote-aware CSV parser fix (Step 4) → full corpus run with VendorMaster + typed instruments + revenue TTL.
+
+**2026-12-01 09:50 AZT (UTC−07:00) — Synthetic source populations designed; three gate declarations written.**
+Owner approved three items (2026-12-01): (1) synthetic source populations before vendor work,
+(2) typed instrument schema replacing `UNKNOWN_INST` for payroll/allocation/revenue rows,
+(3) revenue TTL workload for 17.75M APA revenue rows. Gate documents written:
+`SYNTHETIC_SOURCE_POPULATIONS_GATE.md`, `TYPED_INSTRUMENT_SCHEMA_GATE.md`, `REVENUE_TTL_GATE.md`.
+Continuation conversations closed (yahoo-style Q&A, wrong design). QILM deferred to after
+full corpus rerun. Zenodo upload approved to publish once complete.
+
+**Implementation order:** typed instrument schema → `SyntheticPayrollPrep` → `SyntheticRevenuePrep`
+→ APA parser fix → full corpus run with `VendorMaster_full.csv` + revenue TTL → eVA crosswalk v2.
+
 **2026-12-01 08:27 AZT (UTC−07:00) — AIM-v1 engine admission run COMPLETE.**
 All 14 financial years (FY31–FY44) and archetype-retention gate passed rc=0.
 Build `aim-v1-e4faf2c`, host Intel Mac i7-5557U, AC power, 229 s total wall.

@@ -1,6 +1,279 @@
 # Ledger Lab Handoff
 
 
+## 2026-12-01 12:05 AZT (UTC−07:00) — Full corpus run started then interrupted; output_full clean
+
+**Author:** Bob (agent session)
+
+### What happened this session
+
+**Full corpus run launched** (Step 5) with all pre-run work in place:
+- Build: `va_pipeline-assembly-0.1.0-SNAPSHOT.jar` (assembly hash `64491ff`, compiled incremental 3s)
+- Arguments: `--root $HOME/workspace/va_fresh_root --vendorMaster data/VendorMaster_full.csv --ttlType B --reportWorkers 3 --noDashboard`
+- `VA_PIPELINE_CLASSPATH` set from the assembly jar
+- Stamp: `20261201_060030`; wall-clock record: `$HOME/workspace/va_fresh_logs/corpus_wallclock_20261201_060030.csv`
+- 4 prep lanes started in parallel (FY03–06); FY03 had completed all 12 expenditure months + revenue merge (SortedJEFY03rev.csv) when interrupted; FY04 was mid-expenditure; FY05/06 had just started
+- **No year reached a committed `.ok` marker** — no partial committed output
+
+**Interrupted by owner** (`kill -TERM`); partial output cleared:
+- `$HOME/workspace/va_fresh_root/output_full/` is now empty (ready for a clean re-launch)
+- Stale `run2_*.log` files from this attempt are in `$HOME/workspace/va_fresh_logs/prev_run2_before_20261201_060030/`
+- Admission fail markers in `$HOME/workspace/va_fresh_logs/markers_20261201_060030/` are historical evidence of the interrupt
+
+### What to do next session (Step 5 — re-launch)
+
+The run was clean up to interrupt; re-launch with the same command:
+
+```bash
+cd /Users/ktwitchell001/workspace/sharealedger/ledger-lab
+VA_PIPELINE_CLASSPATH="$(pwd)/02-foundation/va_pipeline/target/scala-2.12/va_pipeline-assembly-0.1.0-SNAPSHOT.jar" \
+bash scripts/run_full_corpus.sh \
+  --root "$HOME/workspace/va_fresh_root" \
+  --vendorMaster "$(pwd)/data/VendorMaster_full.csv" \
+  --ttlType B \
+  --reportWorkers 3 \
+  --noDashboard
+```
+
+Confirm before launch:
+1. `ls $HOME/workspace/va_fresh_root/output_full/` → empty (confirmed clean)
+2. `ls data/VendorMaster_full.csv` → present (77,153 vendors)
+3. `sbt test` in `02-foundation/va_pipeline` passes 290 tests (last confirmed this session)
+
+After run completes: **Step 6** — re-run eVA crosswalk with the pipeline-generated VendorMaster:
+```bash
+bash scripts/run_eva_crosswalk.sh \
+  --evaDir data/external/eva \
+  --master <pipeline_output>/VendorMaster_full.csv \
+  --out data/eva_crosswalk_v2
+```
+
+### Key paths
+
+| Path | Description |
+|---|---|
+| `scripts/run_full_corpus.sh` | Main corpus orchestration script |
+| `data/VendorMaster_full.csv` | 77,153 vendors from 14 years of PO files |
+| `$HOME/workspace/va_fresh_root/VARawFiles/` | Raw source files FY03–FY16 |
+| `$HOME/workspace/va_fresh_root/output_full/` | Output root (now clean) |
+| `$HOME/workspace/va_fresh_logs/` | Logs, wall-clock record, markers |
+| `scripts/run_eva_crosswalk.sh` | Step 6 after corpus run |
+
+---
+
+## 2026-12-01 11:47 AZT (UTC−07:00) — APA CSV parser fix (Step 4): CSVFormat.RFC4180; 290 tests pass
+
+**Author:** Bob (agent session)
+
+### What completed this session
+
+**APA quote-aware CSV parser fix** (`standardizeAndSort.scala`):
+
+- [`apaCsv`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/standardizeAndSort.scala) changed from `CSVFormat.DEFAULT` → `CSVFormat.RFC4180`
+- `RFC4180` = strict `""` doubling only, no backslash escape — matching the actual APA source file encoding
+- Effect: commas inside quoted fields (e.g. `"LAUNDRY & LINEN SERVICES, NEC"` in OBJECT_NAME) are now parsed as a single field rather than splitting the row; VENDOR_NAME lands in col(6) where it belongs
+- Root cause of 23M misidentified vendor rows from `IDENTITY_AUDIT_FINDINGS_2026-11-14.md §2` is now fixed
+
+**New regression test** (`ApaTtlSpec` Test 10):
+- Builds a fixture row with `"LAUNDRY & LINEN SERVICES, NEC"` as OBJECT_NAME
+- Asserts the row is accepted (not `schema_width`-rejected)
+- Asserts ACME CORP resolves from VendorMaster → instID `0000000001` (not `UNKNOWN_INST`)
+- Locks this behavior against future parser changes
+
+**Tests: 290 pass** (289 baseline + 1 new). No regressions.
+
+### What to do next
+
+**Step 5 — Full corpus run with VendorMaster_full.csv + typed instruments + revenue TTL:**
+```bash
+bash scripts/run_full_corpus.sh \
+  --root "$HOME/workspace/va_fresh_root" \
+  --vendorMaster "$(pwd)/data/VendorMaster_full.csv" \
+  --ttlType B \
+  --reportWorkers 3 \
+  --noDashboard
+```
+
+**Step 6 — Re-run eVA crosswalk with pipeline VendorMaster.**
+
+### Key paths for next session
+
+| Path | Description |
+|---|---|
+| `02-foundation/va_pipeline/src/main/scala/.../ledger/standardizeAndSort.scala` | `apaCsv` (RFC4180 fix), `typedFallbackInstId`, `buildExpensePairs`, `buildRevenuePairs` |
+| `02-foundation/va_pipeline/src/test/scala/.../ledger/ApaTtlSpec.scala` | Test 10 — quoted-comma regression guard |
+| `docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md` | Audit evidence: 23M shifted rows |
+
+---
+
+## 2026-12-01 09:52 AZT (UTC−07:00) — Synthetic data gen: typed schema + Populations A, B, C implemented
+
+**Author:** Bob (agent session)
+
+### What completed this session
+
+Three gate items implemented back-to-back:
+
+1. **Typed instrument schema** (`standardizeAndSort.scala`):
+   - `typedFallbackInstId` resolves object class 11→`PAYROLL_BATCH` (prefix `PB`), 14→`INT_TRANSFER` (IT), 15→`COST_ALLOC` (CA), 13→`INT_SUPPLIES` (IS) via `StablePartyIdentity.opaque`.
+   - `typedFallbackRevInstId` resolves every revenue row that misses VendorMaster to a deterministic `RS`-prefixed instID keyed on `agency + "|" + sourceKey`.
+   - Both wired into `buildExpensePairs` and `buildRevenuePairs`; `UNKNOWN_INST` is now a true last resort.
+
+2. **`SyntheticPayrollPrep.scala`** (Population A — synthetic employees):
+   - Streams real APA expenditure CSVs; identifies payroll batch rows via VENDOR_NAME prefix.
+   - `aggregateBatches`: groups by AGENCY × OBJ_2DIGIT × MONTH.
+   - `decomposeBatch`: splits batch total into N synthetic employee rows; amounts sum to batch total (tolerance 0.01).
+   - `assignArchetype`: SEASONALITY (fiscal Q1 hire slot), FRICTION (correction-ref voucher), NO_LOSS (steady).
+   - `writeSources`: emits APA expenditure CSV (`VA_APA_EXP_SYNTHETIC_FY{YYYY}.csv`), one per year.
+   - `writeEmployeeTruth`: sidecar (`employee_truth.csv`) — never engine-scanned.
+   - Hard control: sum(employee amounts) per batch key = real batch total.
+   - Step `spp` registered in `LedgerApp.dispatch`.
+
+3. **`SyntheticRevenuePrep.scala`** (Populations B + C — tax remitters and deed transactors):
+   - Streams real APA revenue CSVs; filters to 6 high-signal SOURCE instruments (EWT, estimated income, motor vehicle, deeds of conveyance, recording deeds, deeds of trust).
+   - `aggregateRevenueBatches`: groups by AGENCY × SOURCE × MONTH.
+   - `decomposeBatch`: splits aggregate into N synthetic remitters; amounts sum exactly.
+   - `assignArchetype`: SEASONALITY (deed-Q1, EWT-summer), FRICTION (amendment-month slot), NO_LOSS (steady).
+   - `writeSources`: APA revenue CSV (`VA_APA_REV_SYNTHETIC_FY{YYYY}.csv`), one per year.
+   - `writeTruth`: sidecar (`remitter_truth.csv`).
+   - Step `srp` registered in `LedgerApp.dispatch`.
+
+**Tests: 289 pass** (262 baseline + 27 new). No regressions.
+
+New test classes:
+- `SyntheticPayrollPrepSpec.scala` — 15 tests
+- `SyntheticRevenuePrepSpec.scala` — 12 tests
+
+### What to do next (ordered)
+
+**Step 4 — APA quote-aware CSV parser fix:**
+23M rows in APA expenditure files have misidentified VENDOR_NAME due to comma inside a
+quoted field shifting columns. Fix `apaTTL` to use proper RFC-4180 parsing.
+Gate: `docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md`
+
+**Step 5 — Full corpus run with new VendorMaster + typed instruments + revenue TTL:**
+```bash
+bash scripts/run_full_corpus.sh \
+  --root "$HOME/workspace/va_fresh_root" \
+  --vendorMaster "$(pwd)/data/VendorMaster_full.csv" \
+  --ttlType B \
+  --reportWorkers 3 \
+  --noDashboard
+```
+
+**Step 6 — Re-run eVA crosswalk with pipeline VendorMaster.**
+
+### Key paths for next session
+
+| Path | Description |
+|---|---|
+| `02-foundation/va_pipeline/src/main/scala/.../corpus/SyntheticPayrollPrep.scala` | Population A — employees |
+| `02-foundation/va_pipeline/src/main/scala/.../corpus/SyntheticRevenuePrep.scala` | Populations B+C — tax remitters, deed transactors |
+| `02-foundation/va_pipeline/src/main/scala/.../ledger/standardizeAndSort.scala` | `typedFallbackInstId`, `typedFallbackRevInstId`, `buildExpensePairs`, `buildRevenuePairs` |
+| `tracks/D-experiment/aim/SYNTHETIC_SOURCE_POPULATIONS_GATE.md` | Full gate spec |
+| `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md` | TTL typed fallback gate |
+| `tracks/D-experiment/aim/REVENUE_TTL_GATE.md` | Revenue path gate |
+| `LedgerApp.dispatch` steps `spp`, `srp` | CLI entry points for the two new corpus preps |
+
+---
+
+## 2026-12-01 09:50 AZT (UTC−07:00) — Synthetic source populations designed; do before vendor work
+
+**Author:** Bob (agent session)
+
+### What completed this session
+
+Three architectural decisions made by owner (2026-12-01):
+
+1. **Synthetic source populations before vendor work.** Three new Scala corpus preparation
+   components will decompose real posted data into synthetic source events, anchored to real
+   control totals. These run before the full corpus rerun with `VendorMaster_full.csv`.
+
+2. **Typed instrument schema.** The TTL `UNKNOWN_INST` fallback is replaced with typed,
+   deterministic instrument IDs for PERSONAL SERVICES (payroll batches), COST_ALLOC
+   (usages/cost allocations), INT_TRANSFER (journal vouchers), and revenue-source rows.
+   This splits the 185M-row `0000000000` group into bounded typed groups.
+
+3. **Revenue TTL workload approved.** 17.75M APA revenue rows run through the existing TTL
+   path for all 14 fiscal years. Adds `REV*` accounts to GL/LDGR. D9 (net income) becomes
+   computable from real corpus data.
+
+**Three gate declarations written:**
+- [`SYNTHETIC_SOURCE_POPULATIONS_GATE.md`](tracks/D-experiment/aim/SYNTHETIC_SOURCE_POPULATIONS_GATE.md)
+- [`TYPED_INSTRUMENT_SCHEMA_GATE.md`](tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md)
+- [`REVENUE_TTL_GATE.md`](tracks/D-experiment/aim/REVENUE_TTL_GATE.md)
+
+**Other decisions recorded:**
+- Continuation conversations closed — yahoo-style Q&A is not the right training data design.
+  8 development examples in `data/q2-development/continuation_conversations_v1/` are
+  retained as evidence only.
+- QILM Phase 2 follow-on deferred until after full corpus reporting rerun.
+- Zenodo upload approved to publish once 18/18 files confirm (upload running, PID 38801,
+  on file 1/18 as of 09:24 AZT).
+
+### What to do next (ordered)
+
+**Step 1 — Typed instrument schema (Scala, no new tests framework needed):**
+Add `typedFallbackInstId` helper to `standardizeAndSort.scala`. When VENDOR_NAME lookup
+misses and OBJECT_NAME 2-digit code is in {11, 14, 15} or recType=R, generate a
+deterministic instID via `StablePartyIdentity.opaque` instead of `UNKNOWN_INST`.
+Gate: `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md`
+
+**Step 2 — `SyntheticPayrollPrep.scala` (corpus package):**
+Streams real APA expenditure files, finds rows where VENDOR_NAME ∈ {"Payroll", "payroll",
+"STRAIGHT TIME", "Wages", "WAGES"}. Groups by AGENCY × OBJECT_NAME × VOUCHER_NUMBER.
+For each group, decomposes the batch total into N synthetic employee source records (N
+derived from object class and plausible salary bands). Assigns archetypes (SEASONALITY =
+seasonal hire/term pattern, FRICTION = prior-period correction, NO_LOSS = steady employee).
+Writes APA expenditure format CSV keyed on synthetic employee IDs.
+Control: sum of synthetic records per AGENCY × OBJECT_2DIGIT × MONTH = real batch total.
+Gate: `SYNTHETIC_SOURCE_POPULATIONS_GATE.md`
+
+**Step 3 — `SyntheticRevenuePrep.scala` (corpus package):**
+Streams real APA revenue files. Targets four high-signal SOURCE values:
+  - EMPLOYER WITHHOLDING TAXES (payroll frequency signal)
+  - ESTIMATED INCOME TAX (quarterly filing signal)
+  - MOTOR VEHICLE RENTAL TAX (summer seasonality)
+  - DEEDS OF CONVEYANCE / RECORDING DEEDS & CONTRACTS (real estate cycles)
+Decomposes daily/monthly aggregates into synthetic remitter source records in APA revenue
+format. Each remitter gets a stable synthetic payer ID; archetype assigned from remittance
+pattern across years.
+Control: sum of synthetic records per SOURCE × MONTH = real aggregate.
+Gate: `SYNTHETIC_SOURCE_POPULATIONS_GATE.md`
+
+**Step 4 — APA quote-aware CSV parser fix:**
+23M rows in APA expenditure files have misidentified VENDOR_NAME due to comma inside a
+quoted field shifting columns. Fix `apaTTL` to use proper RFC-4180 parsing.
+Gate: `docs/IDENTITY_AUDIT_FINDINGS_2026-11-14.md`
+
+**Step 5 — Full corpus run with new VendorMaster + typed instruments + revenue TTL:**
+```bash
+bash scripts/run_full_corpus.sh \
+  --root "$HOME/workspace/va_fresh_root" \
+  --vendorMaster "$(pwd)/data/VendorMaster_full.csv" \
+  --ttlType B \   # expenditure + revenue
+  --reportWorkers 3 \
+  --noDashboard
+```
+
+**Step 6 — Re-run eVA crosswalk with pipeline VendorMaster.**
+
+### Key paths for next session
+
+| Path | Description |
+|---|---|
+| `tracks/D-experiment/aim/SYNTHETIC_SOURCE_POPULATIONS_GATE.md` | Full gate: employees, tax remitters, deed transactors |
+| `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md` | TTL typed fallback for 185M unattributed rows |
+| `tracks/D-experiment/aim/REVENUE_TTL_GATE.md` | Revenue path gate |
+| `02-foundation/va_pipeline/src/main/scala/.../ledger/standardizeAndSort.scala` | TTL implementation — `buildExpensePairs`, `buildRevenuePairs` |
+| `02-foundation/va_pipeline/src/main/scala/.../corpus/StablePartyIdentity.scala` | `opaque()` for deterministic synthetic IDs |
+| `VARawFiles/FY {year} Expenditure/*.csv` | Real payroll anchor data |
+| `VARawFiles/FY {year} Revenue/*.csv` | Real revenue anchor data |
+| `data/aRefObjectCSV.txt` | 2-digit object code hierarchy (471 rows) |
+| `data/aRefSourceCSV.txt` | Revenue source taxonomy (2,258 rows) |
+
+---
+
 ## 2026-12-01 09:20 AZT (UTC−07:00) — VendorMasterBuild: all PO vendors now resolvable
 
 **Author:** Bob (agent session)

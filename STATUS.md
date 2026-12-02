@@ -1,6 +1,29 @@
 # Ledger Lab: Status (read this first)
 
 
+**2026-12-01 04:51:49 AZT (UTC−07:00) — Session complete: APA parser fix + synthetic data gen; 290 tests pass.**
+
+**Author: Bob (agent session, Dec 1 2026 session 2).**
+
+Three gate items implemented this session against the SYNTHETIC_SOURCE_POPULATIONS_GATE and TYPED_INSTRUMENT_SCHEMA_GATE:
+
+1. **Typed instrument schema** (`standardizeAndSort.scala`).
+   `typedFallbackInstId` resolves APA expenditure rows that miss the VendorMaster to deterministic instrument IDs by object class (11→`PB`, 13→`IS`, 14→`IT`, 15→`CA`). `typedFallbackRevInstId` resolves every revenue row that misses the VendorMaster to a stable `RS`-prefixed ID keyed on `agency|sourceKey`. Both wired into `buildExpensePairs` and `buildRevenuePairs`. `UNKNOWN_INST` is now a true last resort, not the default for all non-vendor expense rows and all revenue rows.
+
+2. **Population A — `SyntheticPayrollPrep.scala`**.
+   Streams real APA expenditure CSVs, identifies payroll batch rows by VENDOR_NAME prefix, groups by AGENCY×OBJ_2DIGIT×MONTH, decomposes each batch total into N synthetic employee records with deterministic `PE`-prefixed IDs (via `StablePartyIdentity.opaque`). Control: sum(employee amounts per batch key) = real batch total (tolerance 0.01). Writes `VA_APA_EXP_SYNTHETIC_FY{YYYY}.csv` and `employee_truth.csv` sidecar. Step `spp` registered.
+
+3. **Populations B+C — `SyntheticRevenuePrep.scala`**.
+   Streams real APA revenue CSVs, filters to 6 high-signal instruments (employer withholding, estimated income, motor vehicle, deeds of conveyance, recording deeds, deeds of trust), decomposes monthly aggregates into synthetic remitters with `RS`-prefixed IDs. Control: sum(remitter amounts per SOURCE×MONTH) = real aggregate. Writes `VA_APA_REV_SYNTHETIC_FY{YYYY}.csv` and `remitter_truth.csv` sidecar. Step `srp` registered.
+
+4. **APA CSV parser fix** (`apaCsv` in `standardizeAndSort.scala`).
+   Changed from `CSVFormat.DEFAULT` → `CSVFormat.RFC4180`. Fixes 23M misidentified vendor rows where a comma inside a quoted OBJECT_NAME or FUND_NAME field (e.g. `"LAUNDRY & LINEN SERVICES, NEC"`) shifted VENDOR_NAME and all columns to the right, causing either a schema_width reject or a wrong VendorMaster lookup. `RFC4180` = strict `""` doubling only, no backslash escape. Regression guard added (ApaTtlSpec Test 10).
+
+**Result: 290 tests pass** (262 session-start baseline + 28 new, no regressions).
+**Next: Step 5 — full corpus run with VendorMaster_full.csv + typed instruments + revenue TTL.**
+
+Evidence of work: SESSION_HANDOFF.md top entry (11:47 AZT); tracks/D-experiment/aim/STATUS.md top two entries.
+
 **2026-12-01 09:20 AZT (UTC−07:00) — VendorMaster_full.csv built from all 14 years of PO data.**
 `VendorMasterBuild.scala` (Scala engine, step `vmb`) streams all 14 PO files
 (`VA_opendata_FY20XX.txt`), applies VENDORID shape and VENDORNAME letter guards to

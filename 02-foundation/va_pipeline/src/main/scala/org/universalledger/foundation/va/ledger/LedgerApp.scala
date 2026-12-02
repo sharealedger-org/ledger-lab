@@ -52,6 +52,8 @@ object LedgerApp {
   def stepLabel(step: String): String = step match {
     case "ttl" => "Pay JEs (APA transform)"
     case "vmb" => "VendorMaster build"
+    case "spp" => "Synthetic Payroll Prep (Population A)"
+    case "srp" => "Synthetic Revenue Prep (Populations B+C)"
     case "2"   => "Standardize & Journalize"
     case "2p"  => "PO JEs"
     case "2m"  => "Merge payment + PO JEs"
@@ -211,6 +213,34 @@ object LedgerApp {
       // --poPath  directory containing VA_opendata_FY20XX.txt files
       // --out     destination path for VendorMaster_full.csv
       case "vmb" => VendorMasterBuild(params + ("poPath" -> inPath))
+
+      // Step spp: SyntheticPayrollPrep — decompose real payroll batch totals into
+      // synthetic employee source records (Population A).
+      // --inPath     root containing "FY YYYY Expenditure" subdirectories
+      // --outPath    destination directory (must not exist)
+      // --population namespace for deterministic ID generation (default: synthetic-payroll-v1)
+      // --years      comma-separated fiscal years (default: 2003..2016)
+      case "spp" =>
+        val popName = params.getOrElse("population", "synthetic-payroll-v1")
+        val years   = params.get("years")
+          .map(_.split(",").map(_.trim.toInt).toSeq)
+          .getOrElse((2003 to 2016).toSeq)
+        org.universalledger.foundation.va.corpus.SyntheticPayrollPrep.prepare(
+          new java.io.File(inPath), new java.io.File(outPath), years, popName)
+
+      // Step srp: SyntheticRevenuePrep — decompose real revenue aggregates into
+      // synthetic tax/deed source records (Populations B + C).
+      // --inPath     root containing "FY YYYY Revenue" subdirectories
+      // --outPath    destination directory (must not exist)
+      // --population namespace for deterministic ID generation (default: synthetic-revenue-v1)
+      // --years      comma-separated fiscal years (default: 2003..2016)
+      case "srp" =>
+        val popName = params.getOrElse("population", "synthetic-revenue-v1")
+        val years   = params.get("years")
+          .map(_.split(",").map(_.trim.toInt).toSeq)
+          .getOrElse((2003 to 2016).toSeq)
+        org.universalledger.foundation.va.corpus.SyntheticRevenuePrep.prepare(
+          new java.io.File(inPath), new java.io.File(outPath), years, popName)
 
       // Step 2: standardize raw VA payment files + external merge-sort → SortedJE
       case "2"  => standardizeAndSort(params + ("inPath" -> inPath, "outPath" -> outPath, "year" -> year))

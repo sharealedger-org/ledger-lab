@@ -483,4 +483,66 @@ class ApaTtlSpec extends AnyFunSuite {
       assert(log.contains("data_lines=1 source=1 unresolved_ref=0 blank=0"), s"per-file reconciliation line missing:\n$log")
     }
   }
+
+  // ── Test 10: comma inside a quoted OBJECT_NAME field does not shift VENDOR_NAME ──
+  //
+  // This is the regression guard for IDENTITY_AUDIT_FINDINGS_2026-11-14.md §2.
+  // Before apaCsv used CSVFormat.RFC4180, 23M APA expenditure rows had their VENDOR_NAME
+  // field shifted when OBJECT_NAME or FUND_NAME contained a literal comma inside quotes.
+  //
+  // Example row (OBJECT_NAME = "LAUNDRY & LINEN SERVICES, NEC"):
+  //   "College of WM",45.32,"HIGHER EDUCATION OPERATING","VIRGINIA",
+  //   "LAUNDRY & LINEN SERVICES, NEC","CUSTODIAL SERVICE","ACME CORP","VCH001","07-08-02"
+  //
+  // A naive split-on-comma would yield cols(6) = "CUSTODIAL SERVICE" instead of "ACME CORP",
+  // then cols.length == 10 (not 9) → schema_width reject.  Under RFC-4180 parsing:
+  //   cols.length == 9, cols(4) == "LAUNDRY & LINEN SERVICES, NEC", cols(6) == "ACME CORP".
+  test("apaTTL: comma inside quoted OBJECT_NAME does not shift VENDOR_NAME (RFC-4180 parser)") {
+    withTempDirectory("ttl-quoted-comma-") { tempDir =>
+      val inDir  = Files.createDirectory(tempDir.resolve("VARawFiles"))
+      val fyDir  = Files.createDirectory(inDir.resolve("FY 2003 Expenditure"))
+      val refDir = Files.createDirectory(tempDir.resolve("data"))
+      val outDir = Files.createDirectory(tempDir.resolve("out"))
+      writeRefTables(refDir)
+
+      // Write VendorMaster with the correct vendor name so VENDOR_NAME lookup proves the column
+      val masterFile = tempDir.resolve("vm.csv").toFile
+      java.nio.file.Files.write(masterFile.toPath,
+        "instID,instHolderName\n0000000001,ACME CORP\n".getBytes("UTF-8"))
+
+      // Row where OBJECT_NAME contains a comma inside double-quotes
+      val rowWithCommaInObject =
+        "\"The College of William and Mary in Virginia\",45.32," +
+        "\"HIGHER EDUCATION OPERATING\",\"VIRGINIA\"," +
+        "\"LAUNDRY & LINEN SERVICES, NEC\"," +           // comma inside quotes
+        "\"CUSTODIAL SERVICE\"," +
+        "\"ACME CORP\"," +
+        "\"VCH001\"," +
+        "\"07-08-02\""
+      writeExpFile(fyDir, "Jul 2002", rowWithCommaInObject)
+
+      standardizeAndSort.applyAPA(Map(
+        "inPath"       -> inDir.toString,
+        "refPath"      -> refDir.toString,
+        "outPath"      -> outDir.toString,
+        "vendormaster" -> masterFile.getAbsolutePath,
+        "year"         -> "2003",
+        "type"         -> "E"
+      ))
+
+      // The row must be accepted (not schema_width-rejected): expect exactly 2 SJE rows
+      val q1File = outDir.resolve("SortedJEFY03q1exp.csv").toFile
+      assert(q1File.exists(), "SortedJEFY03q1exp.csv must be created — row was not rejected")
+      val src  = Source.fromFile(q1File, "UTF-8")
+      val rows = try src.getLines().filter(_.trim.nonEmpty).toVector finally src.close()
+      assert(rows.length == 2,
+        s"Expected 2 SJE rows from 1 source row with quoted-comma object; got ${rows.length}")
+
+      // transIPID (col 0) must be the vendormaster entry for ACME CORP (not UNKNOWN_INST)
+      // — this proves that VENDOR_NAME was resolved correctly from col(6)
+      val instIds = rows.map(_.split(",", -1)(0))
+      assert(instIds.forall(_ == "0000000001"),
+        s"instID should be '0000000001' (ACME CORP lookup); got $instIds — VENDOR_NAME may be shifted")
+    }
+  }
 }
