@@ -141,58 +141,78 @@ while true; do
   eta=$post_rem; (( je_fin > eta )) && eta=$je_fin
 
   clear
-  printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n\n' "$(date '+%H:%M:%S')" \
+  # read parallelism config from wallclock header
+  rtsw=$(sed -nE 's/^# .* report_sort_width=([0-9]+).*/\1/p' "$W" 2>/dev/null || true); rtsw="${rtsw:-1}"
+  printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n' "$(date '+%H:%M:%S')" \
     "$(awk -v e=$(( now - ${T0:-$now} )) 'BEGIN{printf "%d:%02d:%02d", e/3600, (e%3600)/60, e%60}')" \
     "$(pgrep -f run_full_corpus.sh >/dev/null && echo ALIVE || echo STOPPED)"
-  printf '%-6s | %-32s | %-32s | %s\n' '' 'JE GENERATION' 'POSTING' 'STATE'
-  printf '%-6s | %-10s %-10s %-10s | %-10s %-10s %-10s | %s\n' YEAR 'Pay JEs' 'PO JEs' 'Merge' 'Post' 'GL Bal' 'Permute' ''
-  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
-  nprep=0; nchain=0; grows=0
+  printf '    parallelism: JE gen lanes=%s  chain width=%s  rpt sort width=%s  rpt workers=%s  cpus=%s slots=%s\n\n' \
+    "$LANES" "$CW" "$rtsw" \
+    "$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '-')" \
+    "$(sed -nE 's/^# .* cpus=([0-9]+) .*/\1/p' "$W" 2>/dev/null || echo '?')" \
+    "$(sed -nE 's/^# .* shared_slots=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '?')"
+
+  # compound timing helpers: sum seconds across a range of step indices
+  compound_cell() {   # j start end  → "Ns ok" | "RUN M:SS" | "waiting"
+    local j=$1 k_start=$2 k_end=$3
+    local tot=0 any_run=0 any_ok=0 any_fail=0 any_none=0
+    for (( k=k_start; k<=k_end; k++ )); do
+      local st="${SS[j*6+k]}" sv="${SSV[j*6+k]}"
+      case "$st" in
+        ok)   tot=$(( tot + sv )); any_ok=1 ;;
+        run)  tot=$(( tot + sv )); any_run=1 ;;
+        fail) any_fail=1 ;;
+        none) any_none=1 ;;
+      esac
+    done
+    if   (( any_fail )); then printf '%-12s' 'FAILED'
+    elif (( any_run  )); then printf '%-12s' "RUN $(fmt_ms $tot)"
+    elif (( any_ok && !any_none )); then printf '%-12s' "$(fmt_ms $tot)"
+    else printf '%-12s' 'waiting'
+    fi
+  }
+
+  printf '%-6s | %-12s | %-12s | %-12s | %s\n' YEAR 'SJE gen' 'Post' 'Sort' 'STATE'
+  printf -- '-------+--------------+--------------+--------------+---------------\n'
+  nprep=0; nchain=0; nsorted=0; grows=0
   for (( j=0; j<ntot; j++ )); do
-    y="${yl[j]}"; cells=(); rows=(); rtot=0
+    y="${yl[j]}"; rtot=0
     for k in 0 1 2 3 4 5; do
-      ST="${SS[j*6+k]}"; SV="${SSV[j*6+k]}"; RI="${SRI[j*6+k]}"; RO="${SRO[j*6+k]}"; cells[k]="$(cell)"; rows[k]="$(rcell)"
+      ST="${SS[j*6+k]}"; SV="${SSV[j*6+k]}"; RI="${SRI[j*6+k]}"; RO="${SRO[j*6+k]}"
       [[ "$ST" == ok ]] && rtot=$(( rtot + RI + RO ))
     done
-    state="queued"
-    [[ -f "$L/run2_prep_fy$y.log" ]] && state="JE gen"
-    [[ -f "$M/prep_$y.ok" ]] && { state="JEs done"; nprep=$((nprep+1)); }
-    [[ -f "$L/run2_chain_fy$y.log" ]] && state="Posting"
-    [[ "${SS[j*6+5]}" == ok ]] && { state="DONE"; nchain=$((nchain+1)); }
-    [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
-    printf 'FY20%s | %-10s %-10s %-10s | %-10s %-10s %-10s | %s\n' "$y" "${cells[0]}" "${cells[1]}" "${cells[2]}" "${cells[3]}" "${cells[4]}" "${cells[5]}" "$state"
-    grows=$(( grows + rtot ))
-  done
-  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
 
-  # ── report-sort phase: parallel pool (width from wallclock header) ──
-  rtsw=$(sed -nE 's/^# .* report_sort_width=([0-9]+).*/\1/p' "$W" 2>/dev/null || true); rtsw="${rtsw:-1}"
-  nsorted=0
-  printf 'RTSORT | rpt sort (pool width %s, one per year after chain.ok)\n' "$rtsw"
-  printf '       |'
-  for (( j=0; j<ntot; j++ )); do
-    y="${yl[j]}"; rlog="$L/run2_report_sort_fy$y.log"
+    # state
+    state="waiting"
+    [[ -f "$L/run2_prep_fy$y.log" ]] && state="SJE gen"
+    [[ -f "$M/prep_$y.ok" ]] && { state="SJEs done"; nprep=$((nprep+1)); }
+    [[ -f "$L/run2_chain_fy$y.log" ]] && state="Posting"
+    [[ "${SS[j*6+5]}" == ok ]] && { state="posted"; nchain=$((nchain+1)); }
+    [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
+
+    # sort cell
     if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
-      # done — get elapsed from wallclock start/end stamps
       rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
       re2=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "$W" 2>/dev/null || true)
-      cell="done"
-      [[ -n "$rs" && -n "$re2" ]] && cell="$(fmt_ms $(( re2 - rs )))"
-      nsorted=$((nsorted+1))
+      sort_cell="done"; [[ -n "$rs" && -n "$re2" ]] && sort_cell="$(fmt_ms $(( re2 - rs )))"
+      nsorted=$((nsorted+1)); [[ "$state" == posted ]] && state="sorted"
     elif [[ -f "$M/report_sort_$y.fail" ]]; then
-      cell="FAIL"
-    elif [[ -f "$rlog" ]]; then
+      sort_cell="FAIL"
+    elif [[ -f "$L/run2_report_sort_fy$y.log" ]]; then
       rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
-      cell="RUN $(fmt_ms $(( now - ${rs:-$now} )))"
+      sort_cell="RUN $(fmt_ms $(( now - ${rs:-$now} )))"; state="sorting"
     else
-      cell="waiting"
+      sort_cell="waiting"
     fi
-    printf ' FY%s:%-10s' "$y" "$cell"
-    # line-wrap every 7 years
-    (( (j+1) % 7 == 0 && j+1 < ntot )) && printf '\n       |'
+
+    printf 'FY20%s | ' "$y"
+    compound_cell $j 0 2   # SJE gen: ttl+2p+2m
+    printf '| '
+    compound_cell $j 3 5   # Post: 3+20+21
+    printf '| %-12s | %s\n' "$sort_cell" "$state"
+    grows=$(( grows + rtot ))
   done
-  printf '\n'
-  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
+  printf -- '-------+--------------+--------------+--------------+---------------\n'
 
   # ── reporting phase: pre-worker stages + per-worker grid ──
   attempt="$O/REPORT.attempt"
