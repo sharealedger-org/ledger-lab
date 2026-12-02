@@ -218,23 +218,37 @@ while true; do
   rpt_stage_cell ranges ranges
   echo
 
-  # per-worker grid
+  # per-worker grid: two parallel waves (extract, then reduce), then combine
   nworkers=0
   [[ -d "$attempt/workers" ]] && nworkers=$(ls -d "$attempt/workers"/[0-9]* 2>/dev/null | wc -l | tr -d ' ')
   if (( nworkers > 0 )); then
-    printf '       | workers (%d):         ' "$nworkers"
-    for (( wi=0; wi<nworkers; wi++ )); do
-      wdir="$attempt/workers/$wi"; wst="-"
-      [[ -f "$attempt/extract_${wi}.log" ]] && wst="ext:RUN"
-      [[ -f "$wdir/EXTRACT_COMPLETE"     ]] && wst="ext:done"
-      [[ -f "$attempt/reduce_${wi}.log"  ]] && wst="red:RUN"
-      [[ -f "$wdir/REPORT_COMPLETE"      ]] && wst="red:done"
-      printf 'w%d:%-10s' "$wi" "$wst"
-    done
-    echo
-    printf '       | combine:              '
-    rpt_stage_cell combine combine
-    echo
+    # worker_cell <wi> <phase>  → prints a fixed-width cell for one worker
+    worker_cell() {
+      local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
+      local log="$attempt/${phase}_${wi}.log" done_marker
+      [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
+      local cell
+      if [[ -f "$done_marker" ]]; then
+        # done — show elapsed from log /usr/bin/time line
+        local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
+        cell="${secs:+${secs}s}${secs:-done}"
+      elif [[ -f "$log" ]]; then
+        # running — show elapsed from log mtime + spill count if available
+        local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
+        local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
+        local detail=""; (( spills > 0 )) && detail="+${spills}sp"
+        cell="RUN $(fmt_ms $(( now - mt )))${detail}"
+      else
+        cell="-"
+      fi
+      printf 'w%-2d %-11s' "$wi" "$cell"
+    }
+    printf '       | extract (%d, parallel): ' "$nworkers"
+    for (( wi=0; wi<nworkers; wi++ )); do worker_cell "$wi" extract; done; echo
+    printf '       | reduce  (%d, parallel): ' "$nworkers"
+    for (( wi=0; wi<nworkers; wi++ )); do worker_cell "$wi" reduce;  done; echo
+    printf '       | combine:               '
+    rpt_stage_cell combine combine; echo
   fi
   printf -- '-------+----------------------------------+----------------------------------+---------------\n'
 
