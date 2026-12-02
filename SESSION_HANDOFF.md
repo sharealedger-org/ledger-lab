@@ -12,6 +12,77 @@ Rick, what would make a suggested drill-down worth following in an insurance inv
 
 ---
 
+## 2026-12-02 14:58 AZT (UTC−07:00) — LRU eviction implemented; session complete; next: free disk + slots=4 re-run
+
+### Commits this session (oldest → newest)
+```
+1b27fd7  run_full_corpus.sh: stream report-sort per year from chain worker (opt #1)
+1aceb8e  archive: corpus run 20261202_082648 evidence
+d2b59f9  docs: GenevaERS sparse rowindex optimization design + handoff
+4442641  TODO: LRU eviction for Spills/ReportingSums as DAG views multiply
+51de709  Spills + ReportingSums: LRU eviction instead of full-buffer flush
+```
+
+### What completed this session (full summary)
+1. **Confirmed REPORT_COMPLETE** — run 20261202_082648 fully done, 6h 01m wall-clock.
+2. **Optimization #1 (Bash)** — chain worker now background-dispatches report-sort immediately
+   after `chain_$y.ok`; `expanded_views_pass` waits on `report_sort_$y.ok` markers.
+   Also fixed: `REPORT_WORKERS` was not exported to chain worker subprocess (silent no-op before).
+   `report_sort_$y.ok` now written on success (dashboard was already reading it). `test_job_admission: PASS`.
+3. **Spill investigation** — TTL already uses chunk=200K (1 merge level, optimal). Reporting sort
+   chunk=100K → 2 merge levels; chunk=200K still gives 2 levels at fan=16. No chunk change needed.
+4. **Evidence archived** — `data/test_evidence/corpus_runs/run_20261202_082648/`.
+5. **GenevaERS precomputed BST analysis** — surveyed all lookup structures. VendorMaster and
+   dimension tables are already HashMap (O(1)). The suggestion applies to `ReportingRanges.boundary()`
+   (binary search on 8.7GB flat file, 25 disk seeks per cut, 18-minute ranges phase). Designed
+   sparse `.rowindex` sidecar + Eytzinger layout: 18 minutes → ~2 seconds. Recorded in TODO.md.
+6. **LRU eviction in `Spills` + `ReportingSums` (Scala)** — replaced `mutable.HashMap` with
+   `java.util.LinkedHashMap(accessOrder=true)`. On new-key capacity hit, evict only the LRU entry
+   as a single-row partial instead of flushing the entire 50,000-entry buffer. Hot keys stay resident;
+   cold keys evict immediately. Full flush still used for byte-budget overflow and final close.
+   290 tests pass. `HistoricalDateCache` uses the identical pattern.
+
+### What to measure on the next run
+In `extract_metrics.csv` (per worker output):
+- `spill_chunks` — was 55 (worker 1), expect many more individual evictions but far fewer rows each
+- `partial_rows` — was 2.75M (worker 1), expect dramatically lower
+- `aggregate_spill_bytes` — should decrease proportionally
+- Extract wall-clock (was 79m worker 1) — reduce phase should be faster with fewer partial rows
+
+### Before next run — disk cleanup required
+145G free; next run needs ~280G. Safe to delete:
+```bash
+rm -rf $HOME/workspace/va_fresh_root/output_full/report_order/   # 93G — sorts re-run
+rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}       # \
+rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}.generations  # } ~180G
+# Keep: REPORT/ (13G validated output) and REPORT.attempt/
+```
+
+### Launch command for next run (slots=4, admission defaults already 0/0)
+```bash
+source 02-foundation/va_pipeline/bin/setup_env.sh   # sets VA_PIPELINE_CLASSPATH
+bash scripts/run_full_corpus.sh \
+  --ttlType B \
+  --vendorMaster data/VendorMaster_full.csv \
+  --reportWorkers 4 \
+  --reportSortWidth 4
+```
+Expected: ~2h 30m (down from 6h 01m).
+
+### Open optimization items (TODO.md, ordered by impact)
+1. **Sparse `.rowindex` sidecar** — `ReportingSort` writes 1-in-1000 sample; `boundary()` uses
+   Eytzinger BST over it. Ranges phase: 18 min → ~2 sec. Scala engine change, needs elapsed-time
+   review per AGENTS.md before implementing.
+2. **LRU eviction** — implemented this session (`51de709`). Measure on next run.
+3. **Partition-file reporting sort** (opt #3 from prior handoff) — write N partition files instead
+   of one merged file + byte-offset ranges. Needs architecture gate entry before implementing.
+
+### After next run
+- Re-run eVA crosswalk with full VendorMaster:
+  `bash scripts/run_eva_crosswalk.sh --evaDir <eVA_opendata> --master <pipeline_master> --out data/eva_crosswalk_v2`
+
+---
+
 ## 2026-12-02 14:36 AZT (UTC−07:00) — Optimization #1 implemented; GenevaERS BST optimization designed; next: free disk + re-run slots=4
 
 ### What completed this session
