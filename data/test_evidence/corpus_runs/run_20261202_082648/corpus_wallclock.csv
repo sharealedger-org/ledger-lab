@@ -1,0 +1,70 @@
+event,epoch_s,local_time
+corpus_start,1796225208,2026-12-02 08:26:48
+# years=03,04,05,06,07,08,09,10,11,12,13,14,15,16 lanes=4 periodGranularity=monthly
+# ttl_type=B vendor_master=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/data/VendorMaster_full.csv
+# chain_width=2 views_early=Y caffeinate=on
+# expanded_report_workers=3 report_sort_width=2
+# git=120e2a9 dirty_files=0
+# host=Kips-MBP cpus=4 total_kib=16777216 available_kib=9718844 available_source=vm_stat_free_inactive_purgeable usable_kib=9718844 reserve_cpus=1 job_cpus=1 reserve_mib=4096 job_allowance_mib=2048 detected_slots=2 shared_slots=2 admission_dir=/Users/ktwitchell001/workspace/va_fresh_logs/admission_20261202_082648
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+chain_start_fy04,1796226049,2026-12-02 08:40:49
+chain_start_fy03,1796226079,2026-12-02 08:41:19
+chain_end_fy04,1796229145,2026-12-02 09:32:25
+chain_start_fy05,1796229145,2026-12-02 09:32:25
+report_sort_start_fy04,1796229145,2026-12-02 09:32:25
+report_sort_end_fy04,1796231761,2026-12-02 10:16:01
+chain_end_fy05,1796232637,2026-12-02 10:30:37
+chain_start_fy06,1796232637,2026-12-02 10:30:37
+report_sort_start_fy05,1796232638,2026-12-02 10:30:38
+prep_all_done,1796232848,2026-12-02 10:34:08
+report_sort_end_fy05,1796233088,2026-12-02 10:38:08
+chain_end_fy06,1796233294,2026-12-02 10:41:34
+chain_start_fy07,1796233294,2026-12-02 10:41:34
+report_sort_start_fy06,1796233295,2026-12-02 10:41:35
+chain_end_fy03,1796233559,2026-12-02 10:45:59
+chain_start_fy08,1796233559,2026-12-02 10:45:59
+report_sort_start_fy03,1796233559,2026-12-02 10:45:59
+report_sort_end_fy06,1796233843,2026-12-02 10:50:43
+chain_end_fy07,1796233936,2026-12-02 10:52:16
+chain_start_fy09,1796233936,2026-12-02 10:52:16
+report_sort_start_fy07,1796233937,2026-12-02 10:52:17
+chain_end_fy09,1796234505,2026-12-02 11:01:45
+chain_start_fy10,1796234505,2026-12-02 11:01:45
+chain_end_fy08,1796234608,2026-12-02 11:03:28
+chain_start_fy11,1796234608,2026-12-02 11:03:28
+chain_end_fy10,1796235243,2026-12-02 11:14:03
+chain_start_fy12,1796235243,2026-12-02 11:14:03
+chain_end_fy11,1796235385,2026-12-02 11:16:25
+chain_start_fy13,1796235385,2026-12-02 11:16:25
+report_sort_end_fy07,1796235721,2026-12-02 11:22:01
+report_sort_start_fy08,1796235721,2026-12-02 11:22:01
+chain_end_fy12,1796236107,2026-12-02 11:28:27
+chain_start_fy14,1796236107,2026-12-02 11:28:27
+report_sort_end_fy08,1796236124,2026-12-02 11:28:44
+report_sort_start_fy09,1796236124,2026-12-02 11:28:44
+report_sort_end_fy09,1796236432,2026-12-02 11:33:52
+report_sort_start_fy10,1796236432,2026-12-02 11:33:52
+report_sort_end_fy10,1796236797,2026-12-02 11:39:57
+report_sort_start_fy11,1796236797,2026-12-02 11:39:57
+chain_end_fy14,1796237044,2026-12-02 11:44:04
+chain_start_fy15,1796237044,2026-12-02 11:44:04
+report_sort_end_fy11,1796237206,2026-12-02 11:46:46
+report_sort_start_fy12,1796237206,2026-12-02 11:46:46
+chain_end_fy15,1796237880,2026-12-02 11:58:00
+chain_start_fy16,1796237880,2026-12-02 11:58:00
+chain_end_fy13,1796237990,2026-12-02 11:59:50
+report_sort_end_fy12,1796238399,2026-12-02 12:06:39
+report_sort_start_fy13,1796238399,2026-12-02 12:06:39
+chain_end_fy16,1796238703,2026-12-02 12:11:43
+chain_all_done,1796238703,2026-12-02 12:11:43
+report_sort_end_fy13,1796238793,2026-12-02 12:13:13
+report_sort_start_fy14,1796238793,2026-12-02 12:13:13
+report_sort_end_fy03,1796238961,2026-12-02 12:16:01
+report_sort_start_fy15,1796238961,2026-12-02 12:16:01
+report_sort_end_fy14,1796239269,2026-12-02 12:21:09
+report_sort_start_fy16,1796239269,2026-12-02 12:21:09
+report_sort_end_fy15,1796239433,2026-12-02 12:23:53
+report_sort_end_fy16,1796239736,2026-12-02 12:28:56
+views_start,1796239736,2026-12-02 12:28:56
+views_end,1796246854,2026-12-02 14:27:34
+views_all_done,1796246854,2026-12-02 14:27:34
