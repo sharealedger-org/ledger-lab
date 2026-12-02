@@ -14,9 +14,15 @@ Rick, what would make a suggested drill-down worth following in an insurance inv
 
 ## 2026-12-02 15:04 AZT (UTC−07:00) — Sparse rowindex BST implemented; next: free disk + slots=4 re-run
 
-### Commits this session
+---
+
+## 2026-12-02 15:31 AZT (UTC−07:00) — All opt work complete; next: free disk + slots=4 re-run
+
+### Commits this session (oldest → newest)
 ```
 c05121c  ReportingRowIndex: sparse rowindex sidecar + Eytzinger BST for boundary() (opt #3)
+d0b2bf1  docs: tick LRU + rowindex BST done in TODO; handoff entry 2026-12-02 15:04
+f37e207  ReportingSort: add 64 MiB byte-cap guard; close adaptive sort TODO
 ```
 
 ### What completed this session
@@ -50,6 +56,13 @@ c05121c  ReportingRowIndex: sparse rowindex sidecar + Eytzinger BST for boundary
 6. **8 new tests** (`ReportingRowIndexSpec`): write count, idempotency, byte-offset correctness,
    search -1, search exact, search largest-<=, load None, small-file. 298 tests total, 0 failed.
    JOB_ADMISSION: PASS.
+
+7. **`ReportingSort.sortFile` byte-cap guard** (`f37e207`): added `bufferedBytes` tracking and
+   `byteCap = 64 MiB` guard matching `SharedJournalSort` / `CorpusExternalSort`. Guard fires
+   before `buffer.size==chunk` when cumulative row bytes exceed 64 MiB; never fires under
+   current inputs (~40 MiB at chunk=100K). Closes the adaptive sort TODO (full shared-budget
+   architecture not implemented — not the bottleneck, requires a corpus baseline that doesn't
+   exist yet). 298 tests pass.
 
 ### Before next run — disk cleanup required
 145G free; next run needs ~280G. Safe to delete:
