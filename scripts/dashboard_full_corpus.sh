@@ -165,79 +165,78 @@ while true; do
   done
   printf -- '-------+----------------------------------+----------------------------------+---------------\n'
 
-  # ── report-sort phase: per year, parallel pool, starts after each chain.ok ──
-  nsorted=0
-  printf '%-6s | %-74s | %s\n' '' 'REPORT SORT (parallel, per year after chain.ok)' ''
-  printf -- '-------+----------------------------------------------------------------------------+-------\n'
-  rline=""
-  for (( j=0; j<ntot; j++ )); do
-    y="${yl[j]}"; rlog="$L/run2_report_sort_fy$y.log"
-    rstate="-"
-    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
-      rstate="done"; nsorted=$((nsorted+1))
-    elif [[ -f "$M/report_sort_$y.fail" ]]; then rstate="FAIL"
-    elif [[ -f "$rlog" ]]; then
-      t0=$(date -j -f '%Y-%m-%d %H:%M:%S' \
-        "$(grep -m1 'report_sort_start' "$L/corpus_wallclock_"*.csv 2>/dev/null | awk -F, '{print $3}' || true)" \
-        +%s 2>/dev/null || true)
-      rstate="RUN"
-    fi
-    rline+="$(printf 'FY%s:%-5s' "$y" "$rstate")  "
-  done
-  printf '  %s\n' "$rline"
-  printf -- '-------+----------------------------------------------------------------------------+-------\n'
-
-  # ── reporting phase: pre-worker stages + per-worker grid ──
+  # ── reporting phase: rpt-sort summary + pre-worker stages + per-worker grid ──
   attempt="$O/REPORT.attempt"
   vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
   rpt_elapsed=""; [[ -z "$vs" ]] || { re=$(( now - vs )); rpt_elapsed="  elapsed $(fmt_ms "$re")"; }
+
+  # report-sort: count done, build a short line of only the non-done years
+  nsorted=0; rline=""
+  for (( j=0; j<ntot; j++ )); do
+    y="${yl[j]}"
+    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
+      nsorted=$((nsorted+1))
+    elif [[ -f "$M/report_sort_$y.fail" ]]; then
+      rline+="FY${y}:FAIL  "
+    elif [[ -f "$L/run2_report_sort_fy$y.log" ]]; then
+      rline+="FY${y}:RUN  "
+    fi
+  done
+  # show rpt-sort line only when not everything is done
+  if (( nsorted < ntot )); then
+    printf 'RPTING | rpt-sort %d/%d — active: %s\n' "$nsorted" "$ntot" "${rline:-none}"
+  else
+    rpt_elapsed="  rpt-sort ${nsorted}/${ntot} done${rpt_elapsed}"
+  fi
+
+  # overall state
   rpt_state="waiting"
-  [[ -f "$attempt/sort.log"     ]] && rpt_state="sort"
-  [[ -f "$attempt/manifest.log" ]] && rpt_state="manifest"
-  [[ -f "$attempt/ranges.log"   ]] && rpt_state="ranges"
-  [[ -f "$attempt/workers"      ]] && rpt_state="workers"
+  [[ -f "$attempt/sort.log"          ]] && rpt_state="sort"
+  [[ -f "$attempt/manifest.log"      ]] && rpt_state="manifest"
+  [[ -f "$attempt/ranges.log"        ]] && rpt_state="ranges"
+  [[ -d "$attempt/workers"           ]] && rpt_state="workers"
   [[ -f "$O/REPORT/EXTRACT_COMPLETE" ]] && rpt_state="extract done"
   [[ -f "$O/REPORT/REPORT_COMPLETE"  ]] && rpt_state="DONE"
   [[ -f "$M/views.fail"              ]] && rpt_state="FAILED"
-  # pre-worker stage timings from attempt logs
-  rpt_stage_cell() {   # logfile stagename
+
+  # pre-worker stage cell: shows "Ns ok" when done, "RUN Mm:Ss" when running, "-" when not started
+  rpt_stage_cell() {
     local log="$attempt/$1.log" label="$2" t="-"
     [[ -f "$log" ]] || { printf '%-16s' "$label:-"; return; }
     local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-    if [[ -z "$secs" ]]; then t="RUN"
-    else t="${secs}s ok"; fi
+    if [[ -z "$secs" ]]; then
+      # running — show elapsed from log mtime
+      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || date +%s)
+      t="RUN $(fmt_ms $(( now - mt )))"
+    else t="${secs}s"; fi
     printf '%-16s' "$label:$t"
   }
-  printf 'RPTING | %-74s\n' "REPORTING$rpt_elapsed"
-  printf '       | pre-worker: '
-  rpt_stage_cell sort     sort
+  printf 'RPTING | %s%s\n' "$rpt_state" "$rpt_elapsed"
+  printf '       | sort→manifest→ranges: '
+  rpt_stage_cell sort sort
   rpt_stage_cell manifest manifest
-  rpt_stage_cell ranges   ranges
+  rpt_stage_cell ranges ranges
   echo
-  # per-worker rows: detect worker count from attempt/workers/* dirs
+
+  # per-worker grid
   nworkers=0
-  if [[ -d "$attempt/workers" ]]; then
-    nworkers=$(ls -d "$attempt/workers"/[0-9]* 2>/dev/null | wc -l | tr -d ' ')
-  fi
+  [[ -d "$attempt/workers" ]] && nworkers=$(ls -d "$attempt/workers"/[0-9]* 2>/dev/null | wc -l | tr -d ' ')
   if (( nworkers > 0 )); then
-    printf '       | workers (%d): ' "$nworkers"
-    wline=""
+    printf '       | workers (%d):         ' "$nworkers"
     for (( wi=0; wi<nworkers; wi++ )); do
-      wdir="$attempt/workers/$wi"
-      wst="-"
+      wdir="$attempt/workers/$wi"; wst="-"
       [[ -f "$attempt/extract_${wi}.log" ]] && wst="ext:RUN"
-      [[ -f "$wdir/EXTRACT_COMPLETE"     ]] && wst="ext:ok"
+      [[ -f "$wdir/EXTRACT_COMPLETE"     ]] && wst="ext:done"
       [[ -f "$attempt/reduce_${wi}.log"  ]] && wst="red:RUN"
-      [[ -f "$wdir/REPORT_COMPLETE"      ]] && wst="red:ok"
-      wline+="$(printf 'w%d:%-9s' "$wi" "$wst")  "
+      [[ -f "$wdir/REPORT_COMPLETE"      ]] && wst="red:done"
+      printf 'w%d:%-10s' "$wi" "$wst"
     done
-    printf '%s\n' "$wline"
-    # combine stage
-    printf '       | combine:    '
+    echo
+    printf '       | combine:              '
     rpt_stage_cell combine combine
     echo
   fi
-  printf -- '-------+----------------------------------------------------------------------------+-------\n'
+  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
 
   # ── 5v cross-year views (non-expanded runs) ──
   stat "$L/run2_views.log" 5v; vst="$ST"
