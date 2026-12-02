@@ -1,6 +1,71 @@
 # Metric-Informed Language Model (MILM)
 
-Status — proposed. The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
+Status — **mechanism verified, 2026-12-02.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Scorer training and the residual-redirect case remain open.
+
+## Evidence — 2026-12-02 16:51 AZT (UTC−07:00)
+
+**Author: Bob (agent session, Dec 2 2026). Direct observation from Scala test run and corpus data query.**
+
+### Constructed-ledger mechanism check — PASS
+
+Three Scala objects implement the first constructed iteration: `MilmFixture`, `MilmRanker`, `MilmDrillDown` (package `org.universalledger.foundation.va.corpus`). `MilmFixtureSpec` runs 12 tests. All pass.
+
+The two held-out versions use Virginia expenditure-object codes (EXP6 Salaries, EXP270 Overtime, EXP243 Employer Retirement Contributions). Both programs move from $1,000 to $1,100. Salaries go from $800 to $820 in both. The swap:
+
+| Version | Overtime | Retirement | Top ranked metric |
+|---|---|---|---|
+| A | $100 → $170 (+$70) | $100 → $110 (+$10) | `EXP270` (Overtime) |
+| B | $100 → $110 (+$10) | $100 → $170 (+$70) | `EXP243` (Retirement) |
+
+The ranked metric ID switches. The labels are identical across both versions; only the values differ. The detail slice ties back exactly to the parent MetricRow's current amount (BigDecimal, no tolerance). Unknown metric IDs return `Left`. Tie-breaking is stable (input order preserved on equal delta).
+
+Four training examples (varying contributions, scales, row order) all rank the declared dominant object at rank 1.
+
+### Real-data probe — PASS
+
+`MilmReportProbe` reads `aim_movements.csv` from the saved corpus REPORT/ (stamp `20261202_082648`). It converts a vendor's multi-year annual commitment totals into `MetricRow` year-over-year delta instances and runs `MilmRanker`. `MilmReportProbeSpec` runs 9 tests (8 fixture, 1 live gate). All pass.
+
+**Live gate: Lane Construction Corp (`006917504`), Virginia Department of Transportation, FY2006–FY2016.**
+
+| Rank | Fiscal year step | YoY delta | Current total | PO count |
+|---|---|---|---|---|
+| **1** | **FY2013 → FY2014** | **+$159,784,820** | **$208,368,312** | **575** |
+| 2 | FY2014 → FY2015 | +$41,154,747 | $249,523,059 | 643 |
+| 3 | FY2015 → FY2016 | −$35,145,536 | $214,377,523 | 530 |
+| 4 | FY2012 → FY2013 | +$31,198,620 | $48,583,493 | 247 |
+| 9 | FY2010 → FY2011 | −$815,949 | $3,533,836 | 77 |
+
+Tie-back exact. The FY2014 spike is driven by a commodity-mix shift: NIGP 91327 (Highway Construction, $139.7M) appeared for the first time, alongside an increase in NIGP 91371 (Road and Highway Maintenance, $46.9M → $63.4M). Prior years show only maintenance and materials; FY2014 opens a new line of construction contracts.
+
+The ranker identified this without seeing the commodity breakdown — it responded to the quantity alone. The drill-down then provides the bounded detail slice from which the commodity explanation can be read.
+
+### How this differs from a financial cube
+
+A multidimensional cube can compute year-over-year variance and rank dimensions by it. That is not the distinction. The distinction is in three places.
+
+**Navigation versus pre-decided schema.** A cube answers the questions its designer anticipated. When FY2014 ranks first, the next question is which commodity type drove the change. A cube gives you the commodity dimension to pivot on if you know to look. MILM gives you a ranked list of candidate explanations ordered by measured contribution, with a logical reference to the supporting detail slice, without requiring the analyst to know which dimension to inspect. NIGP 91327 was absent in prior years; a cube user who did not think to filter by that code would not find it.
+
+**Event sequence versus posted balance.** The cube stores `committed_amount = $208,368,312.30`. It does not store that this came from 575 POs that arrived mid-year, that the commodity mix shifted mid-year, or that this vendor had no Highway Construction POs in the prior seven years of the data. The instrument ledger and movement history preserve that sequence. Posting is lossy compression; aggregating 575 POs into one annual total discards the information about when they arrived, in what order, and what that order implies. The native model can learn from ordered event data where the task requires detail that a reporting aggregate has discarded.
+
+**Reconciliation residuals as first-class inputs.** A cube balances by construction. An unresolved residual is a data-quality problem to fix before loading. MILM treats the exact residual — the gap between what the posting rules say should be there and what the event stream shows — as a typed model input in its own right. It can redirect the next suggested drill-down and stay unresolved until the records support an explanation. This is the Kepler's Mars case: a discrepancy can change which explanation is worth investigating. That case has not been run yet.
+
+### What this evidence does not establish
+
+The ranking and tie-back mechanism works. These claims are not yet supported:
+
+- A trained scorer has been built. No model has been trained on the Virginia event sequence.
+- The suggested drill-down helps an analyst find something a cube analyst would miss. That requires a blind analyst study.
+- The residual-redirect case (varying a reconciliation residual to change the top-ranked drill-down route). That is the next construction.
+- Advantage at corpus scale. The probe ran on annual commitment aggregates, not the full 15.9M-row movement history. Scale and memory behavior under the full event stream are not measured.
+
+### Open work
+
+1. Residual-redirect construction: add a reconciliation residual to a MetricRow and verify it redirects the top-ranked drill-down to a different route.
+2. NIGP commodity level as the second scorer input: wire the ranked commodity breakdown from `relationships.csv` as the next `MetricRow` set for a selected vendor×year.
+3. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
+4. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
+
+The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 
 ## Interaction and model input
 
