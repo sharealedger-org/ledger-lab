@@ -102,21 +102,39 @@ object ReportingSupport {
   case class Sum(var amount: BigDecimal = 0, var rows: Long = 0, var contributors: Long = 0) {
     def add(a: BigDecimal, n: Long, c: Long): Unit = { amount += a; rows += n; contributors += c }
   }
-  /** GERS-003 prototype: bounded key buffer, sorted partials, then a separate reducer JVM. */
+  /** GERS-003 prototype: bounded key buffer, sorted partials, then a separate reducer JVM.
+    * LRU eviction: on a new-key capacity hit, evict only the least-recently-used entry as a
+    * single-row partial rather than flushing the entire buffer. Hot keys (frequently updated
+    * across many vendors) stay resident; cold keys evict immediately. flush() writes whatever
+    * remains at close time (unchanged). */
   final class Spills(dir: File, capacity: Int) {
     require(capacity > 0)
-    val buffer = mutable.HashMap[String, Sum]()
+    // accessOrder=true: get/put moves the entry to the most-recently-used position.
+    private val lru = new java.util.LinkedHashMap[String, Sum](capacity + 1, 0.75f, true)
+    val buffer: java.util.LinkedHashMap[String, Sum] = lru   // kept for test visibility
     var chunks = 0; var peak = 0; var partials = 0L; var bytes = 0L
-    def add(k: String, a: BigDecimal, n: Long, c: Long): Unit = {
-      if (!buffer.contains(k) && buffer.size >= capacity) flush()
-      buffer.getOrElseUpdate(k, Sum()).add(a, n, c); peak = peak.max(buffer.size)
-    }
-    def flush(): Unit = if (buffer.nonEmpty) {
+    private def evictOne(): Unit = {
+      val eldest = lru.entrySet().iterator().next()
       val f = new File(dir, s"spill_0_$chunks.csv")
       val p = new PrintWriter(f, "UTF-8")
-      try buffer.toVector.sortBy(_._1).foreach { case (k, v) => p.println(s"$k,${v.amount},${v.rows},${v.contributors}") }
+      val v = eldest.getValue
+      try p.println(s"${eldest.getKey},${v.amount},${v.rows},${v.contributors}")
       finally { p.flush(); val error = p.checkError(); p.close(); require(!error, s"Spill write failed: $f") }
-      bytes += f.length(); partials += buffer.size; chunks += 1; buffer.clear()
+      bytes += f.length(); partials += 1; chunks += 1; lru.remove(eldest.getKey)
+    }
+    def add(k: String, a: BigDecimal, n: Long, c: Long): Unit = {
+      if (!lru.containsKey(k) && lru.size() >= capacity) evictOne()
+      val s = lru.get(k); if (s != null) s.add(a, n, c) else { val s2 = Sum(); s2.add(a, n, c); lru.put(k, s2) }
+      peak = peak.max(lru.size())
+    }
+    def flush(): Unit = if (!lru.isEmpty) {
+      val f = new File(dir, s"spill_0_$chunks.csv")
+      val p = new PrintWriter(f, "UTF-8")
+      import scala.collection.JavaConverters._
+      try lru.entrySet().iterator().asScala.toVector.sortBy(_.getKey).foreach { e =>
+        val v = e.getValue; p.println(s"${e.getKey},${v.amount},${v.rows},${v.contributors}") }
+      finally { p.flush(); val error = p.checkError(); p.close(); require(!error, s"Spill write failed: $f") }
+      bytes += f.length(); partials += lru.size(); chunks += 1; lru.clear()
     }
   }
 }

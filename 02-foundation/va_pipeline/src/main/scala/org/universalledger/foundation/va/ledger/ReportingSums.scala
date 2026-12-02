@@ -1,15 +1,20 @@
 package org.universalledger.foundation.va.ledger
 
 import java.io.{File, PrintWriter}
+import scala.collection.JavaConverters._
 import scala.collection.mutable
 import scala.io.Source
 
-/** Analytical partials only. Bounded keys and merge handles, independent of vendor size. */
+/** Analytical partials only. Bounded keys and merge handles, independent of vendor size.
+  * LRU eviction: on a new-key count-capacity hit, evict only the least-recently-used entry
+  * as a single-row partial. Hot keys stay resident; cold keys evict immediately.
+  * The maxBytes byte-budget guard still triggers a full flush when exceeded (hard bound). */
 final class ReportingSums(dir: File, capacity: Int, fanIn: Int,
   inline: Boolean = false, maxBytes: Long = Long.MaxValue) extends AutoCloseable {
   require(capacity > 0 && fanIn >= 2 && fanIn <= 128)
   require(dir.mkdirs(), s"Partial directory already exists: $dir")
-  private val buffer = mutable.HashMap[String, Vector[BigDecimal]]()
+  // accessOrder=true: any get/put moves the entry to most-recently-used position.
+  private val lru = new java.util.LinkedHashMap[String, Vector[BigDecimal]](capacity + 1, 0.75f, true)
   private var count = 0
   var peak = 0; var bytes = 0L; var passes = 0; var partials = 0L
   var peakBytes = 0L
@@ -26,35 +31,48 @@ final class ReportingSums(dir: File, capacity: Int, fanIn: Int,
   private def addValues(a: Vector[BigDecimal], b: Vector[BigDecimal]): Vector[BigDecimal] = {
     require(a.size == b.size, "Partial schema mismatch"); a.zip(b).map { case (x, y) => x + y }
   }
+  private def evictOne(): Unit = {
+    val eldest = lru.entrySet().iterator().next()
+    val k = eldest.getKey; val v = eldest.getValue
+    val f = file(0, count); val p = new PrintWriter(f, "UTF-8")
+    try p.println((k +: v.map(_.toString)).mkString(","))
+    finally checked(p)
+    bytes += f.length(); partials += 1; count += 1
+    bufferBytes -= size(k, v); lru.remove(k)
+  }
   def add(k: Seq[String], values: BigDecimal*): Unit = {
     val encoded = ReportingSupport.key(k)
     val incoming = values.toVector
     require(size(encoded, incoming) <= maxBytes, "Single analytical aggregate exceeds byte allowance")
-    val previous = buffer.get(encoded)
+    val previous = Option(lru.get(encoded))
     val combined = previous.map(addValues(_, incoming)).getOrElse(incoming)
     val oldBytes = previous.map(size(encoded, _)).getOrElse(0L)
-    if ((!buffer.contains(encoded) && buffer.size >= capacity) || bufferBytes - oldBytes + size(encoded, combined) > maxBytes) {
-      flush(); buffer(encoded) = incoming; bufferBytes = size(encoded, incoming)
+    if (bufferBytes - oldBytes + size(encoded, combined) > maxBytes) {
+      // Byte-budget exceeded: full flush (hard bound, unchanged behaviour).
+      flush(); lru.put(encoded, incoming); bufferBytes = size(encoded, incoming)
     } else {
-      buffer(encoded) = combined; bufferBytes = bufferBytes - oldBytes + size(encoded, combined)
+      if (previous.isEmpty && lru.size() >= capacity) evictOne()
+      lru.put(encoded, combined); bufferBytes = bufferBytes - oldBytes + size(encoded, combined)
     }
-    peak = peak.max(buffer.size)
+    peak = peak.max(lru.size())
     peakBytes = peakBytes.max(bufferBytes)
   }
   private def checked(p: PrintWriter): Unit = {
     p.flush(); val error = p.checkError(); p.close(); require(!error, "Analytical partial write failed")
   }
-  private def flush(): Unit = if (buffer.nonEmpty) {
+  private def flush(): Unit = if (!lru.isEmpty) {
     val f = file(0, count); val p = new PrintWriter(f, "UTF-8")
-    try buffer.toVector.sortBy(_._1).foreach { case (k, v) => p.println((k +: v.map(_.toString)).mkString(",")) }
+    try lru.entrySet().iterator().asScala.toVector.sortBy(_.getKey).foreach { e =>
+      p.println((e.getKey +: e.getValue.map(_.toString)).mkString(",")) }
     finally checked(p)
-    bytes += f.length(); partials += buffer.size; count += 1; buffer.clear(); bufferBytes = 0L
+    bytes += f.length(); partials += lru.size(); count += 1; lru.clear(); bufferBytes = 0L
   }
   /** Consume each fully reduced key once; input partial files are removed after successful merge. */
   def foreach(f: (Vector[String], Vector[BigDecimal]) => Unit): Unit = {
     if (inline && count == 0) {
-      buffer.toVector.sortBy(_._1).foreach { case (k, v) => f(ReportingSupport.unkey(k), delivery(v)) }
-      buffer.clear(); bufferBytes = 0L; return
+      lru.entrySet().iterator().asScala.toVector.sortBy(_.getKey).foreach { e =>
+        f(ReportingSupport.unkey(e.getKey), delivery(e.getValue)) }
+      lru.clear(); bufferBytes = 0L; return
     }
     flush()
     var level = 0
@@ -129,5 +147,5 @@ final class ReportingSums(dir: File, capacity: Int, fanIn: Int,
     }
     count = 0
   }
-  def close(): Unit = { require(buffer.isEmpty && count == 0, s"Unconsumed analytical partials: $dir"); require(dir.delete()) }
+  def close(): Unit = { require(lru.isEmpty && count == 0, s"Unconsumed analytical partials: $dir"); require(dir.delete()) }
 }
