@@ -1,5 +1,6 @@
 # CKB View-Query Prototype Plan
 
+The proposed [MILM design](../docs/MILM_DESIGN.md) uses a reporting-view interface with qualified metric IDs, exact typed values, and snapshot-bound references to supporting slices. The same interface should serve the constructed fixture and a bounded Virginia read.
 **Status:** Proposed research plan; not implemented or verified.
 
 ## Aim

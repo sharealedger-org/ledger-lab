@@ -1,5 +1,7 @@
 # Ledger Lab To-Do List
 
+- [ ] Build the constructed-ledger MILM fixture, quantity-sensitive ranking check, and one bounded linked drill-down with exact tie-back. See [MILM design](docs/MILM_DESIGN.md).
+
 This is the single list of open work. `SESSION_HANDOFF.md` is a dated log and is long; do not leave to-dos only there. When an item is done, tick it and add the date and a pointer to the evidence. Owner decisions are marked **Owner**. Each section heading names its track (see [`STATUS.md`](STATUS.md)); the track page says what comes first.
 
 Current organization, 2026-11-15: [Track D](tracks/D-experiment/STATUS.md) is the primary experiment; CCP/AIM are its workstreams (formerly B1/B2). Track A contributes intended conclusion material; Berka/C is a footnote candidate. Older task dates preserve their scope and do not imply a current launch instruction.

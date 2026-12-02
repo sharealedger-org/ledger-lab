@@ -1,3 +1,15 @@
+## MILM collaborator handoff for Rick Roth and Grok
+
+Rick, your question about what this can reveal beyond normal reporting is the one we want your help answering. Your insurance example gives us a useful comparison. A supervised model can learn to predict a fixed outcome such as claim cost. An actual-versus-expected loss measure from that model could then become a starting point for MILM to suggest where to look next.
+
+Grok, please read the [MILM design](docs/MILM_DESIGN.md) and the [November 30 QILM evidence](data/test_evidence/qilm_phase2_exploration_20261130/README.md). The pilot found a quantity signal and missed its overall mechanism thresholds. The proposed MILM experiment is a new, smaller mechanism check.
+
+- Use an independent checkout of Ledger Lab from `main` and create an `RKR` working branch. Read [AGENTS.md](AGENTS.md) and follow the repo's workload and implementation requirements. If you have a local coding environment, use Git and an editor such as VS Code. Browser-only access is enough for a design review.
+- Start with the constructed pair in the design. Both program totals go from $1,000 to $1,100. Keep the labels and metric IDs fixed and swap the overtime and retirement contributions. Use an exact sort as the reference. Check whether the ranking changes and whether selecting the suggested metric opens the right bounded detail slice and ties back exactly.
+- Keep the financial values typed throughout. Render labels and previews at the interface. The constructed check can establish that quantities affect selection and that the selected link resolves correctly. Evidence of useful discovery requires a further case.
+
+Rick, what would make a suggested drill-down worth following in an insurance investigation? For example, what change in frequency, severity, or development timing would lead you to inspect a slice that a standard report would leave buried? A small constructed example with a plausible competing explanation would help define the next test.
+
 ## 2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete; performance baseline established; next: slots=4 re-run + streaming sort
 
 ### Run identity
@@ -1712,18 +1724,9 @@ with constructed supplier identities. The financial diversity in the graph is re
 5,000 attributed vendors with genuine VA spending variation. The QILM DAG-frontier
 test on this corpus is worthwhile.
 
-### What to do next session
+### Follow-up
 
-1. Read `tracks/D-experiment/aim/Q2_PROCESS.md` and `Q2_DEVELOPMENT_2026-11-29.md`.
-2. Declare the QILM workload contract (AGENTIC_ARCHITECTURE_GATES.md) before Python:
-   - Input: Phase 2 `aggregate_nodes.csv` / `aggregate_links.csv` per vendor-year
-   - Train/test split: by vendor — hold out named set before any training
-   - Consider `wholly_generated` vs `reassigned_activity` as a natural split axis
-   - Task: partial graph context → predict next frontier node
-   - Controls: quantity disablement, shuffled payload, abstention
-   - Frozen BERT-tiny revision pinned in manifest
-3. Scala fixture step first (Python reads only Scala-verified bounded summaries).
-4. Python: train/score, three encoding variants, record evidence.
+See the [MILM design](docs/MILM_DESIGN.md) and the [archived QILM graph-frontier proposal](docs/archive/QILM_GRAPH_FRONTIER_PROPOSAL_2026-11-30.md).
 
 ### Key paths
 - Run root: `session-run.tmp/phase2_measured_v2_20261130/`

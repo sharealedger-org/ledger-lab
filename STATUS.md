@@ -1,5 +1,7 @@
 # Ledger Lab: Status (read this first)
 
+Proposed next MILM iteration and evidence boundaries are documented in [MILM design](docs/MILM_DESIGN.md).
+
 **2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete (stamp 20261202_082648); performance baseline established; slots=4 ready for next run.**
 
 **Author: Bob (agent session, Dec 2 2026).**

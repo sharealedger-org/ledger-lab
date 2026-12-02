@@ -1,5 +1,6 @@
 # Non-archived document catalog
 
+[MILM design](MILM_DESIGN.md) defines the proposed typed metric and linked drill-down experiment.
 Added2026-11-17: [Stream evolution and allocation feedback](STREAM_LAYER_EVOLUTION_AND_ALLOCATION_FEEDBACK_PLAN.md)
 — design_only roadmap for layers03–05/99, reusable allocation iterations,
 denominator drift, final verification and prospective AIM experiments.

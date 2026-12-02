@@ -1,5 +1,6 @@
 # Synthetic corpus requirements for AIM inquiry and outcome evaluation
 
+The [constructed MILM fixture](MILM_DESIGN.md) checks quantity-sensitive prediction and linked drill-down. The full-scale eVA preparation below addresses the separate information-loss experiment.
 2026-11-16. Status: `active — generation design finalized 2026-12-01`.
 Owner direction and proposed experimental requirements for Phase 2 preparation,
 with future Phase 3 consumers. Phase 1 edits of Papers 1/2 proceed independently.
