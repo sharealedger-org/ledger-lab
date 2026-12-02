@@ -23,10 +23,12 @@ object ReportingSort {
     val spec=Seq(SortEngine.SortField("reporting_tuple",0,"CH","A"))
     val buffer=mutable.ArrayBuffer[String]();val runs=mutable.ArrayBuffer[String]()
     var rows=0L;var header="";var spills=0;var levels=0;var idColumn=0
+    var bufferedBytes=0L
+    val byteCap=64L*1024*1024   // matches SharedJournalSort / CorpusExternalSort pattern
     def flush():Unit=if(buffer.nonEmpty){
       require(runs.size<100000,"Sort run allowance exceeded")
       runs+=SortEngine.spillChunk(SortEngine.sortChunk(buffer,spec),work.getPath,spills)
-      spills+=1;buffer.clear()
+      spills+=1;buffer.clear();bufferedBytes=0
     }
     try {
       if(kind!="movement"){
@@ -45,8 +47,11 @@ object ReportingSort {
         if(!dimension) require(r.size==(if(kind=="movement")39 else 30) || (kind!="movement" && r.size==31 && r.last.isEmpty),"Canonical width")
         else require(r.size>idColumn && r(idColumn).nonEmpty,"Missing dimension vendor ID")
         val sortKey=if(dimension) r(idColumn).map(c=>f"${c.toInt}%04x").mkString+"\u0000" else reportingKey(r,kind)
+        val rowBytes=sortKey.length.toLong+(if(preserveOrigin)rows.toString.length+1 else 0)+line.length+2
         rows+=1
+        if(buffer.nonEmpty && bufferedBytes+rowBytes>byteCap)flush()
         buffer+=sortKey+","+(if(preserveOrigin) rows.toString+"," else "")+line
+        bufferedBytes+=rowBytes
         if(buffer.size==chunk)flush()
         line=in.readLine()
       }
