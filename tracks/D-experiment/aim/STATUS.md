@@ -1,5 +1,12 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-02 16:16 AZT (UTC−07:00) — MILM real-data probe PASS on saved REPORT/. 319 tests, 0 failed.**
+
+`MilmReportProbe` reads `aim_movements.csv` from the saved REPORT/ (stamp 20261202_082648). No new
+corpus run dependency. Live gate on Virginia vendor `006917504` (10 years, FY2006–FY2016):
+FY2014 ranked #1 (delta +$159.8M, spike from $48M→$208M). Tie-back exact. 319 tests total.
+Commit `00efda2`. Corpus run `20261202_154905` still running (slots=4, projected ~2h 30m).
+
 **2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS. New corpus run launched (stamp 20261202_154905).**
 
 MILM (Metric-Informed Language Model) first constructed iteration implemented and verified.

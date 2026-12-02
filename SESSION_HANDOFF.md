@@ -1,3 +1,31 @@
+## 2026-12-02 16:16 AZT (UTC−07:00) — MILM real-data probe PASS on saved REPORT/; corpus run still running
+
+### What completed this session (addendum)
+5. **MILM real-data probe** (`MilmReportProbe`, `MilmReportProbeSpec`):
+   - `MilmReportProbe`: reads `aim_movements.csv` from the saved REPORT/ (stamp 20261202_082648),
+     converts vendor multi-year rows into `MetricRow` instances (year-over-year committed_amount delta),
+     runs `MilmRanker`, navigates `MilmDrillDown`. Pure read-only. No new corpus run needed.
+   - **Live gate on real Virginia data — PASS:**
+     Vendor `006917504` (10 years, FY2006–FY2016):
+     ```
+     rank=1  .2014.committed_amount  delta=+$159,784,820  (FY2014 spike $48M→$208M)
+     rank=2  .2015.committed_amount  delta=+$41,154,747
+     rank=3  .2016.committed_amount  delta=-$35,145,536   (pullback)
+     rank=9  .2011.committed_amount  delta=-$815,949      (near-flat)
+     ```
+   - Tie-back: `sliceSum == parentAmount` (exact BigDecimal) ✓
+   - **319 tests total, 0 failed** (310 prior + 9 new). No regressions.
+   - Commit: `00efda2`
+
+### Key paths (addendum)
+```
+MilmReportProbe: 02-foundation/va_pipeline/src/main/scala/.../corpus/MilmReportProbe.scala
+MilmProbeSpec:   02-foundation/va_pipeline/src/test/scala/.../corpus/MilmReportProbeSpec.scala
+Live data:       $HOME/workspace/va_fresh_root/output_full/REPORT/aim_movements.csv (stamp 20261202_082648)
+```
+
+---
+
 ## 2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS; corpus run 20261202_154905 launched
 
 ### What completed this session
