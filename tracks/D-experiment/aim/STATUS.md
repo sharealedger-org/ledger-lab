@@ -1,5 +1,17 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-02 14:27 AZT (UTC−07:00) — Full corpus run COMPLETE. Stamp 20261202_082648. Elapsed 6h 40m 46s.**
+
+First complete 14-year corpus run with VendorMaster_full.csv (77,153 vendors), RFC4180 parser,
+typed instrument schema (PB/IS/IT/CA/RS prefixes), TTL type B.
+
+- `REPORT_COMPLETE` written at 14:27:34. All phases: JE gen ✓ posting ✓ report sort ✓ extract ✓ reduce ✓ combine ✓.
+- Root bottleneck: `slots=2` admission defaults caused ~300m of queue wait. Fixed → `slots=4` default.
+- Auto-parallelism: `reportWorkers` and `reportSortWidth` now auto-derived from slots.
+- Next run projected ~2h 30m. Next session: per-year sort streaming + spill depth investigation.
+- Performance data: `$HOME/workspace/va_fresh_logs/corpus_wallclock_20261202_082648.csv`
+- Detailed plan: `SESSION_HANDOFF.md` top entry (2026-12-02 14:22 AZT).
+
 **2026-12-01 12:05 AZT (UTC−07:00) — Full corpus run interrupted; output_full clean; re-launch ready.**
 Full corpus run (Step 5) launched with VendorMaster_full.csv (77,153 vendors), ttlType B, 4 prep lanes.
 FY03 completed all TTL steps (12 expense months + revenue merge) before interrupt. No `.ok` marker committed.

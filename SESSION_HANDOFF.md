@@ -1,3 +1,150 @@
+## 2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete; performance baseline established; next: slots=4 re-run + streaming sort
+
+### Run identity
+- Stamp: `20261202_082648`  PID: 1807  Build: `fd53aba` (clean)
+- VendorMaster: `data/VendorMaster_full.csv` (77,153 vendors)
+- TTL type B, 14 years FY03–FY16, lanes=4, chain_width=2, report_workers=3, report_sort_width=2
+- Output: `$HOME/workspace/va_fresh_root/output_full/`  (~280G + 93G report_order)
+- Logs: `$HOME/workspace/va_fresh_logs/`
+
+### What completed this session
+1. **Full corpus run** — 14 years JE gen + posting + report sort + reporting workers complete
+   - JE gen: 14/14 ✓  Posting: 14/14 ✓  Report sort: 14/14 ✓
+   - Extract: 3 workers done ✓  Reduce: 3 workers done ✓  Combine: running (~15m remaining)
+2. **Dashboard** — permanent terminal + HTML dashboards committed:
+   - `scripts/dashboard_full_corpus.sh` — terminal, `osascript` to open in separate window
+   - `scripts/corpus_dashboard_html.sh` — writes `corpus_dashboard.html`, openable in VS Code
+   - `docs/CORPUS_DASHBOARD.md` — agent contract (find and improve, never create new)
+   - `AGENTS.md` — dashboard bullet added to Before Editing
+3. **Admission defaults** — `job_admission.sh` changed to `reserve_cpus=0 reserve_mib=0`
+   - Next run gets `slots=4` (was 2) on this 4-CPU/16GiB MacBook
+4. **Auto-parallelism** — `run_full_corpus.sh` now auto-derives `reportWorkers` and
+   `reportSortWidth` from `VA_ADMISSION_SLOTS` after admission initialization
+   - Next run: `reportWorkers=4 reportSortWidth=4` (was 3 and 2)
+5. **Dashboard improvements** — 3-column year table (SJE gen | Post | Sort), parallelism
+   header line, reporting section with per-stage + per-worker grid, 'waiting' anticipation
+
+### Performance baseline — this run (slots=2)
+```
+Phase               Elapsed      CPU (all years)   Notes
+─────────────────── ──────────── ──────────────── ──────────────────────────────────────
+Prep all done       167m (10:34) ~14,770s total    FY12 longest: 1059s; FY13: 1278s
+Chain all done      264m (12:11) ~6,258s total     FY14 longest: 637s; FY03: 322s
+Report sort         17m  (12:28) —                 serial barrier, width=2
+Ranges              18m  (12:47) 1088s real        binary search across 93GB
+Extract workers     79m  (14:07) —                 w1=79m (skewed), w0=6s, w2=39m
+Reduce + combine    ~25m (~14:32)—
+TOTAL               ~6h 45m
+```
+
+**Root cause of 6h 45m:** `slots=2` forced nearly all JVM steps to queue. FY03 chain had
+160s of actual CPU but spent 117 minutes waiting for a slot. FY12 prep had 410s CPU but
+took 167m calendar time. ~300 of the 405 minutes was admission queue wait, not compute.
+
+### Expected next run (slots=4, 4 workers, vendor fix)
+```
+Phase               Projected    Basis
+─────────────────── ──────────── ──────────────────────────────────────────
+Prep + chain        ~95m         21,733s total CPU ÷ 4 slots + scheduling
+Report sort         overlapped   streams per year (needs code change below)
+Ranges              ~18m         unchanged — I/O bound
+Extract (4 workers) ~25m         4×balanced vs 3×skewed; vendor fix helps
+Combine             ~15m
+TOTAL               ~2h 30m
+```
+
+### Code path optimizations — ordered by impact for next session
+
+#### 1. Stream report-sort per year (HIGH — saves ~17m off critical path)
+**Problem:** `expanded_views_pass()` in `run_full_corpus.sh` runs `xargs -P$REPORT_SORT_WIDTH`
+over all 14 years at once — a global barrier that waits for ALL chain.ok before ANY sort starts.
+FY03 chain finished at 10:45; sort didn't start until 12:11 (86 minutes of avoidable wait).
+
+**Fix:** Move report-sort into the chain worker (`--worker chain` section of `run_full_corpus.sh`).
+After step=21 completes and `chain_YY.ok` is written, immediately run the report-sort for that year
+in the same process (or dispatch it to a background slot). By the time the last chain year finishes,
+most sorts are already done or running.
+
+**Files to change:**
+- `scripts/run_full_corpus.sh` — `--worker chain` case: add report-sort step after chain.ok
+- `scripts/dashboard_full_corpus.sh` — sort state detection already works per-year ✓
+
+**Gate:** AGENTS.md elapsed-time review — this is exactly the documented critical-path pattern:
+"each year's reporting sort can start after that year's posting commit."
+
+#### 2. Investigate FY13/FY14 prep spill depth (MEDIUM — saves ~10–15m)
+FY13 and FY14 prep take 1277–1278s, vs FY05 at 770s. The TTL step (ttl) accounts for most
+of this. Check spill depth:
+```bash
+grep "spill" "$HOME/workspace/va_fresh_logs/run2_prep_fy13.log" | head -5
+grep "spill" "$HOME/workspace/va_fresh_logs/run2_prep_fy14.log" | head -5
+grep "elapsed_s=" "$HOME/workspace/va_fresh_logs/run2_prep_fy13.log" | grep "step=ttl"
+```
+If the TTL step is spilling heavily for later years (larger files), increasing the sort chunk
+size (`--chunkSize`) or the spill fan-in may reduce levels and elapsed time.
+
+#### 3. Partition-file reporting sort (MEDIUM-TERM — saves ~18m ranges + streaming unlock)
+**Current:** one merged sorted file per year (93GB total) → binary search for cut points
+→ workers seek into the monolithic file via `RangedInput`.
+
+**Proposed:** `ReportingRanges.prepare()` materializes N partition files instead of
+writing `vendor_ranges.csv`. Workers read their partition file sequentially — no seek,
+no `RangedInput` complexity. Streaming unlock: worker i can start on year FY03 as soon
+as FY03_partition_i is written, overlapping with partition writing for FY13–FY16.
+
+**Binary search cost stays the same** — it still finds the cut points. The change is what
+happens after: write N files instead of N byte offsets. `RangedInput` is eliminated.
+
+**Files to change (Scala engine):**
+- `ReportingRanges.scala` — `prepare()`: write N partition CSV files instead of `vendor_ranges.csv`
+- `ReportingPass.scala` — replace `RangedInput` with plain sequential read of partition file
+- `ReportingPartitionCombine.scala` — input paths change from byte-slice refs to partition files
+- `run_reporting.sh` — remove `--vendorRangeIndex` / `--vendorRangeWorker` flags
+**Requires AGENTIC_ARCHITECTURE_GATES.md entry before implementing.**
+
+#### 4. Vendor distribution fix verification (NEXT RUN — verify hypothesis)
+**Hypothesis:** the extreme extract skew (w1=79m vs w0=6s) was caused by UNKNOWN_INST
+zero-vendor rows dominating one partition. The RFC4180 parser fix (this run's build) should
+redistribute vendor IDs. **Verify after the next run** by checking worker row counts in
+`vendor_ranges.csv`. If balanced, extract drops from 79m to ~20m with 4 workers.
+
+#### 5. Sort chunk size tuning (LOW — investigate before changing)
+Current chunk=100,000 rows. Spill runs for FY14 movement (20.5M rows) = 205 runs → 3 merge
+levels at fan=16. Increasing chunk to 200,000 (max allowed) would halve spill count → 2 merge
+levels → ~20% faster sort. Check:
+```bash
+grep "spill_files\|merge_levels" "$HOME/workspace/va_fresh_logs/run2_prep_fy14.log" | head -5
+grep "RESULT reporting_sort" "$HOME/workspace/va_fresh_root/output_full/REPORT.attempt/metric-sort.csv"
+```
+
+### Key paths for next session
+```
+Run logs:        $HOME/workspace/va_fresh_logs/
+Output:          $HOME/workspace/va_fresh_root/output_full/
+Report attempt:  $HOME/workspace/va_fresh_root/output_full/REPORT.attempt/
+Wallclock CSV:   $HOME/workspace/va_fresh_logs/corpus_wallclock_20261202_082648.csv
+Chain worker:    scripts/run_full_corpus.sh  (--worker chain case, line ~100)
+Admission:       scripts/job_admission.sh
+Reporting:       scripts/run_reporting.sh
+Sort engine:     02-foundation/va_pipeline/src/main/scala/.../ReportingSort.scala
+Ranges engine:   02-foundation/va_pipeline/src/main/scala/.../ReportingRanges.scala
+```
+
+### What to do first next session
+1. Confirm combine finished: `ls $HOME/workspace/va_fresh_root/output_full/REPORT/REPORT_COMPLETE`
+2. Record wall-clock total in STATUS.md and tracks/D-experiment/aim/STATUS.md
+3. Implement optimization #1 (stream report-sort per year) — Bash only, low risk
+4. Launch next run with slots=4, verify 4 workers and 4 sort slots in dashboard header
+5. While running, investigate spill depth for FY13/FY14 prep (optimization #2)
+
+### What NOT to do
+- Do not implement the partition-file design (optimization #3) without the architecture gate entry
+- Do not change sort chunk size without checking the spill/merge profile first
+- Do not add Python for any of this work — all optimizations are Bash orchestration or Scala engine
+
+---
+
+
 # Ledger Lab Handoff
 
 

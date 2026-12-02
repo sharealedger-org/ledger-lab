@@ -1,5 +1,19 @@
 # Ledger Lab: Status (read this first)
 
+**2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete (stamp 20261202_082648); performance baseline established; slots=4 ready for next run.**
+
+**Author: Bob (agent session, Dec 2 2026).**
+
+First full 14-year corpus run with VendorMaster_full.csv (77,153 vendors), RFC4180 parser fix, typed instrument schema, and TTL type B completed. All phases done: 14/14 JE gen, 14/14 posting, 14/14 report sort, 3-worker extract/reduce, combine. Total elapsed: ~6h 45m.
+
+**Root cause of elapsed:** `slots=2` (admission reserve defaults) forced ~300 of 405 JVM-active minutes into queue wait. FY03 chain had 160s CPU but waited 117 minutes for a slot. Fixed this session: `job_admission.sh` now defaults `reserve_cpus=0 reserve_mib=0` → `slots=4` on this machine. `run_full_corpus.sh` now auto-derives `reportWorkers` and `reportSortWidth` from admission slots. Next run expected ~2h 30m.
+
+**Performance baseline (CPU totals across 14 years):** prep=14,770s chain=6,258s. Longest single year: FY14 prep+chain=1914s (32m). With 4 slots and optimal scheduling, critical path ≈ 95m + ~58m reporting = ~2h 33m.
+
+**Next session:** implement per-year report-sort streaming (saves ~17m), verify vendor distribution fix reduces extract skew from 79m→~20m, investigate FY13/FY14 prep spill depth. See `SESSION_HANDOFF.md` top entry for ordered plan.
+
+290 Scala tests still pass (unchanged). No regressions.
+
 
 **2026-12-01 04:51:49 AZT (UTC−07:00) — Session complete: APA parser fix + synthetic data gen; 290 tests pass.**
 
