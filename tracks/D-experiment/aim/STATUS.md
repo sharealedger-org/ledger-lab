@@ -1,5 +1,23 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS. New corpus run launched (stamp 20261202_154905).**
+
+MILM (Metric-Informed Language Model) first constructed iteration implemented and verified.
+Three Scala objects added to the `corpus` package: `MilmFixture`, `MilmRanker`, `MilmDrillDown`.
+12 new tests in `MilmFixtureSpec`. 310 tests total, 0 failed.
+
+Mechanism verified:
+- Version A (overtime $100→$170, retirement $100→$110): top ranked metric = `OBJ_OVERTIME` ✓
+- Version B (overtime $100→$110, retirement $100→$170): top ranked metric = `OBJ_RETIRE` ✓
+- Ranked metricId switches correctly between versions ✓
+- Detail slice ties back exactly (BigDecimal, no tolerance) to parent MetricRow.current ✓
+- 4 training examples all rank the declared dominant objectCode at rank 1 ✓
+- Unknown metricId drill-down returns Left (no silent miss) ✓
+- Tie-breaking is stable (input order) ✓
+
+New full corpus run launched (PID 86431, stamp `20261202_154905`, slots=4, all three optimizations active).
+Expected elapsed ~2h 30m. Prior validated REPORT/ (13GB, stamp 20261202_082648) retained.
+
 **2026-12-02 14:27 AZT (UTC−07:00) — Full corpus run COMPLETE. Stamp 20261202_082648. Elapsed 6h 40m 46s.**
 
 First complete 14-year corpus run with VendorMaster_full.csv (77,153 vendors), RFC4180 parser,

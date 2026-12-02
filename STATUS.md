@@ -2,6 +2,21 @@
 
 Proposed next MILM iteration and evidence boundaries are documented in [MILM design](docs/MILM_DESIGN.md).
 
+**2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS; new corpus run launched (stamp 20261202_154905).**
+
+**Author: Bob (agent session, Dec 2 2026).**
+
+Last corpus run (`20261202_082648`) validated: all 14-year SJE-balance and ledger-balance controls PASS,
+REPORT_COMPLETE confirmed, 13 GB REPORT/ retained. Disk freed (93 GB report_order + 180 GB generations
+deleted); 417 GB free. New corpus run started at 15:49 AZT with slots=4, all three optimizations active
+(streaming sort overlap, LRU eviction, rowindex BST). Projected ~2h 30m.
+
+MILM first constructed iteration complete. Three Scala objects (`MilmFixture`, `MilmRanker`,
+`MilmDrillDown`) + 12 tests (`MilmFixtureSpec`). 310 tests total, 0 failed. Mechanism verified:
+ranked metricId switches between OBJ_OVERTIME and OBJ_RETIRE when contributions swap. Detail slice
+ties back exactly (BigDecimal) to parent MetricRow.current. 4 training examples all rank correctly.
+See `tracks/D-experiment/aim/STATUS.md` and `SESSION_HANDOFF.md` for detail.
+
 **2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete (stamp 20261202_082648); performance baseline established; slots=4 ready for next run.**
 
 **Author: Bob (agent session, Dec 2 2026).**

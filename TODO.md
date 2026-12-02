@@ -1,6 +1,14 @@
 # Ledger Lab To-Do List
 
-- [ ] Build the constructed-ledger MILM fixture, quantity-sensitive ranking check, and one bounded linked drill-down with exact tie-back. See [MILM design](docs/MILM_DESIGN.md).
+- [x] 2026-12-02: **MILM first constructed iteration — mechanism check PASS.**
+  `MilmFixture` (two held-out program versions from MILM_DESIGN.md §"First constructed iteration"),
+  `MilmRanker` (BigDecimal contribution ranking, stable sort, no language prior),
+  `MilmDrillDown` (logical slice selection, exact BigDecimal tie-back, Left on unknown metricId).
+  12 tests in `MilmFixtureSpec`. Mechanism verified: ranked metricId switches between OBJ_OVERTIME
+  and OBJ_RETIRE when contributions are swapped; detail slice ties back exactly to parent amount.
+  310 tests pass (298 prior + 12 new). Commits below.
+  Next: (a) run eVA crosswalk v2 after new corpus run completes; (b) design follow-on MILM case
+  varying a reconciliation residual (redirects the inquiry per MILM_DESIGN.md §"Why this design").
 
 This is the single list of open work. `SESSION_HANDOFF.md` is a dated log and is long; do not leave to-dos only there. When an item is done, tick it and add the date and a pointer to the evidence. Owner decisions are marked **Owner**. Each section heading names its track (see [`STATUS.md`](STATUS.md)); the track page says what comes first.
 

@@ -1,3 +1,73 @@
+## 2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS; corpus run 20261202_154905 launched
+
+### What completed this session
+1. **Last corpus run validated (stamp `20261202_082648`):**
+   - All 14-year SJE-balance controls: **PASS** (delta = 0.00 on every year)
+   - All 14-year ledger-balance controls: **PASS**
+   - `REPORT_COMPLETE` and `EXTRACT_COMPLETE` markers confirmed inside `REPORT/`
+   - 15,916,751 reconciliation rows; 310 tests pass
+   - 13 GB `REPORT/` retained; prior `.generations/` and `report_order/` safely deleted
+
+2. **Disk freed for new run:**
+   - Deleted: `report_order/` (93 GB) + `FY{03..16}.generations/` (~180 GB) + empty `FY{03..16}/` dirs
+   - After cleanup: **417 GB free** (up from 145 GB)
+   - Retained: `REPORT/` (13 GB, validated output from stamp 20261202_082648)
+
+3. **New corpus run launched** (PID 86431, stamp `20261202_154905`):
+   - `slots=4`, `reportWorkers=4`, `reportSortWidth=4`
+   - All three optimizations active: streaming sort overlap (opt #1), LRU eviction (opt #2), rowindex BST (opt #3)
+   - Assembly jar rebuilt at 15:48 (includes all Dec 2 Scala changes)
+   - 310 tests pass before launch
+   - Expected elapsed: ~2h 30m
+   - FY03–FY06 prep lanes started simultaneously at 15:49:05 AZT
+
+4. **MILM first constructed iteration implemented** (`MilmFixture`, `MilmRanker`, `MilmDrillDown`):
+   - `MilmFixture`: two held-out program versions (versionA/versionB), training corpus of 4 examples,
+     `detailSlice()` for bounded drill-down. Object codes from VA_ACCOUNTING_CLASSIFICATION.md
+     (EXP6/EXP270/EXP243 = Salaries/Overtime/Retirement).
+   - `MilmRanker`: BigDecimal contribution ranking by absolute delta, stable sort, no string matching,
+     no language prior. `rank()`, `topObjectCode()`, `topMetricId()`.
+   - `MilmDrillDown`: logical slice selection by metricId, exact BigDecimal tie-back, `Left` on unknown
+     metricId (no silent miss).
+   - **Mechanism verified (12 tests, all PASS):**
+     - Version A (overtime $100→$170): top ranked = `OBJ_OVERTIME` ✓
+     - Version B (retirement $100→$170): top ranked = `OBJ_RETIRE` ✓
+     - MetricId switches (not just object label) ✓
+     - Detail slice sum == parent MetricRow.current (exact, no tolerance) ✓
+     - 4 training examples all rank correctly ✓
+     - Tie-breaking stable (input order) ✓
+   - **310 tests total, 0 failed** (298 prior + 12 new). No regressions.
+
+### Key paths
+```
+MilmFixture:   02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmFixture.scala
+MilmRanker:    02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmRanker.scala
+MilmDrillDown: 02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmDrillDown.scala
+MilmSpec:      02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/MilmFixtureSpec.scala
+Design:        docs/MILM_DESIGN.md
+```
+
+### New corpus run monitor
+```bash
+kill -0 86431 2>/dev/null && echo running || echo exited
+cat /Users/ktwitchell001/workspace/va_fresh_logs/corpus_wallclock_20261202_154905.csv | tail -5
+```
+
+### After new corpus run completes
+1. Run eVA crosswalk v2:
+   ```bash
+   bash scripts/run_eva_crosswalk.sh \
+     --evaDir <eVA_opendata_dir> \
+     --master <pipeline_VendorMaster> \
+     --out data/eva_crosswalk_v2
+   ```
+2. Design follow-on MILM case: vary a reconciliation residual and check whether it redirects the inquiry
+   (MILM_DESIGN.md §"Why this design" — Kepler's Mars example).
+3. Measure: `extract_metrics.csv` per worker (LRU impact vs. prior 55 chunks / 2.75M rows worker 1)
+   and ranges phase wall-clock (expect ~2 sec vs. 18 min prior).
+
+---
+
 ## MILM collaborator handoff for Rick Roth and Grok
 
 Rick, your question about what this can reveal beyond normal reporting is the one we want your help answering. Your insurance example gives us a useful comparison. A supervised model can learn to predict a fixed outcome such as claim cost. An actual-versus-expected loss measure from that model could then become a starting point for MILM to suggest where to look next.
