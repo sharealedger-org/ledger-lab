@@ -165,29 +165,39 @@ while true; do
   done
   printf -- '-------+----------------------------------+----------------------------------+---------------\n'
 
-  # ── reporting phase: rpt-sort summary + pre-worker stages + per-worker grid ──
+  # ── report-sort phase: parallel pool (width from wallclock header) ──
+  rtsw=$(sed -nE 's/^# .* report_sort_width=([0-9]+).*/\1/p' "$W" 2>/dev/null || true); rtsw="${rtsw:-1}"
+  nsorted=0
+  printf 'RTSORT | rpt sort (pool width %s, one per year after chain.ok)\n' "$rtsw"
+  printf '       |'
+  for (( j=0; j<ntot; j++ )); do
+    y="${yl[j]}"; rlog="$L/run2_report_sort_fy$y.log"
+    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
+      # done — get elapsed from wallclock start/end stamps
+      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
+      re2=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "$W" 2>/dev/null || true)
+      cell="done"
+      [[ -n "$rs" && -n "$re2" ]] && cell="$(fmt_ms $(( re2 - rs )))"
+      nsorted=$((nsorted+1))
+    elif [[ -f "$M/report_sort_$y.fail" ]]; then
+      cell="FAIL"
+    elif [[ -f "$rlog" ]]; then
+      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
+      cell="RUN $(fmt_ms $(( now - ${rs:-$now} )))"
+    else
+      cell="waiting"
+    fi
+    printf ' FY%s:%-10s' "$y" "$cell"
+    # line-wrap every 7 years
+    (( (j+1) % 7 == 0 && j+1 < ntot )) && printf '\n       |'
+  done
+  printf '\n'
+  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
+
+  # ── reporting phase: pre-worker stages + per-worker grid ──
   attempt="$O/REPORT.attempt"
   vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
   rpt_elapsed=""; [[ -z "$vs" ]] || { re=$(( now - vs )); rpt_elapsed="  elapsed $(fmt_ms "$re")"; }
-
-  # report-sort: count done, build a short line of only the non-done years
-  nsorted=0; rline=""
-  for (( j=0; j<ntot; j++ )); do
-    y="${yl[j]}"
-    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
-      nsorted=$((nsorted+1))
-    elif [[ -f "$M/report_sort_$y.fail" ]]; then
-      rline+="FY${y}:FAIL  "
-    elif [[ -f "$L/run2_report_sort_fy$y.log" ]]; then
-      rline+="FY${y}:RUN  "
-    fi
-  done
-  # show rpt-sort line only when not everything is done
-  if (( nsorted < ntot )); then
-    printf 'RPTING | rpt-sort %d/%d — active: %s\n' "$nsorted" "$ntot" "${rline:-none}"
-  else
-    rpt_elapsed="  rpt-sort ${nsorted}/${ntot} done${rpt_elapsed}"
-  fi
 
   # overall state
   rpt_state="waiting"
