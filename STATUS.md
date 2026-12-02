@@ -174,6 +174,18 @@ This is exploratory, not a replicated cost point or launch admission. See
 
 ## Current checkpoint
 
+**2026-12-02 full corpus run complete; slots=4 optimization in progress:**
+Full 14-year corpus run stamp `20261202_082648` (build `120e2a9`, TTL type B) completed
+wall-clock **~6h 01m** (08:26:48 → 14:27:34 AZT). VendorMaster_full.csv (77,153 vendors);
+slots=2 (plan: reserve_cpus=1, reserve_mib=4096 → 2 detected slots); report_sort_width=2.
+Key phases: prep all done 10:34, chain all done 12:11, all sorts done 12:28, reporting done 14:27.
+REPORT_COMPLETE confirmed. Combine finished before this session.
+Optimization #1 (stream report-sort per year — sorts already start per-year per wallclock CSV;
+slot_width=4 is the main gain) implemented in `run_full_corpus.sh` chain worker this session.
+Next run: slots=4, sort_width=4, 4 report workers; projected ~2h 30m. Admission defaults already
+set to `reserve_cpus=0 reserve_mib=0` (from previous session). Reference tables now populated
+(Fund, Object, Program, Source, Agency). See `SESSION_HANDOFF.md` and `tracks/D-experiment/STATUS.md`.
+
 **2026-11-17 final output audit:** Three reporting workers finished in80m37s.
 The303 relationship-share precision correction matches all4756111 baseline
 records; all seven corrected census profiles match. Final temporal/master exact

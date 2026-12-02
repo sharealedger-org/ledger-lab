@@ -15,6 +15,9 @@
 #    1. chain is a pool (default width 2) instead of one serial loop;
 #    2. 5v starts when all prep_<yy>.ok exist instead of after the chain;
 #    3. caffeinate -i -s -w <this pid> inhibits idle sleep on macOS when available.
+#  Run-3 orchestration change (2026-12-02): report-sort per year is dispatched from the chain worker
+#    immediately after chain_$y.ok, overlapping with remaining chain years. expanded_views_pass
+#    waits for report_sort_$y.ok markers instead of running a separate xargs sort pool.
 #  5v reads only SortedJE* files, opens all of them once at start, and those files are hard links
 #  with one inode in the prep and posting generations (checked for all 14 years), so the FY<yy>
 #  symlink swap at posting commit cannot change what an open 5v reads.
@@ -107,6 +110,13 @@ if [[ "${1:-}" == "--worker" ]]; then
       say "=== FY20$y chain exit $rc ==="
       if [[ $rc -ne 0 ]]; then : > "$MARKERS/chain_$y.fail"; exit 255; fi
       : > "$MARKERS/chain_$y.ok"
+      # Dispatch report-sort for this year immediately (chain slot already released above).
+      # Runs in the background so the chain pool xargs slot is freed without waiting for the sort.
+      # The sort acquires its own admission slot independently; expanded_views_pass waits for
+      # report_sort_$y.ok instead of running a separate xargs sort pool.
+      if [[ -n "${REPORT_WORKERS:-}" ]]; then
+        bash "$SCRIPT_DIR/run_full_corpus.sh" --worker report-sort "$y" &
+      fi
       exit 0
       ;;
     report-sort)
@@ -115,6 +125,7 @@ if [[ "${1:-}" == "--worker" ]]; then
         sleep 2
       done
       if any_failure; then exit 255; fi
+      mkdir -p "$OUT_ROOT/report_order"
       input="$OUT_ROOT/FY$y"; output="$OUT_ROOT/report_order/FY$y"
       if command -v cygpath >/dev/null 2>&1; then
         input="$(cygpath -m "$input")"; output="$(cygpath -m "$output")"
@@ -133,6 +144,7 @@ if [[ "${1:-}" == "--worker" ]]; then
       if [[ $rc -ne 0 || ! -s "$output/SORT_COMPLETE" ]]; then
         : > "$MARKERS/report_sort_$y.fail"; exit 255
       fi
+      : > "$MARKERS/report_sort_$y.ok"
       exit 0
       ;;
   esac
@@ -187,7 +199,7 @@ fi
 STAMP="$(date '+%Y%m%d_%H%M%S')"
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
-export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER
+export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER REPORT_WORKERS
 say() { echo "[$(date '+%F %T')] $*"; }
 
 mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
@@ -259,14 +271,21 @@ chain_pool() {
 # ── cross-year 5v: starts when every year's prep has committed (reads SortedJE* only, see header) ──
 expanded_views_pass() {
   local y inputs="" prepared="" rc
-  mkdir "$OUT_ROOT/report_order" || return 1
-  printf '%s\n' "${YEAR_LIST[@]}" |
-    xargs -P"$REPORT_SORT_WIDTH" -I{} bash "$SCRIPT_DIR/run_full_corpus.sh" --worker report-sort {} || return $?
+  mkdir -p "$OUT_ROOT/report_order" || return 1
+  # Report-sorts are dispatched per year by each chain worker immediately after chain_$y.ok.
+  # Wait here for all report_sort_$y.ok markers (sorts run concurrently using REPORT_SORT_WIDTH slots).
+  for y in "${YEAR_LIST[@]}"; do
+    while [[ ! -f "$MARKERS/report_sort_$y.ok" && ! -f "$MARKERS/report_sort_$y.fail" ]]; do
+      if any_failure; then return 255; fi
+      sleep 2
+    done
+    if [[ -f "$MARKERS/report_sort_$y.fail" ]]; then return 255; fi
+  done
+  if any_failure; then return 255; fi
   for y in "${YEAR_LIST[@]}"; do
     inputs+="${inputs:+,}$OUT_ROOT/FY$y"
     prepared+="${prepared:+,}$OUT_ROOT/report_order/FY$y"
   done
-  if any_failure; then return 255; fi
   stamp views_start
   bash "$SCRIPT_DIR/run_reporting.sh" --inPaths "$inputs" --outPath "$OUT_ROOT/REPORT" \
     --workers "$REPORT_WORKERS" --preparedSortPaths "$prepared" \
