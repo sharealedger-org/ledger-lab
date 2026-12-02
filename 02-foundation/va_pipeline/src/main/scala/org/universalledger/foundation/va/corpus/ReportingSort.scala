@@ -90,6 +90,7 @@ object ReportingSort {
     require(rows==written && target.length()==size,"Sort row/byte conservation failed")
     if(preserveOrigin) require(originFile.length()==rows*8, "Origin sidecar cardinality mismatch")
     require(work.delete())
+    if(kind=="movement") ReportingRowIndex.write(target)
     row(metrics,source.getCanonicalPath,target.getParentFile.getName+"/"+target.getName,kind,rows,size,inputHash,hex(outputDigest),spills,levels,chunk,fan,(System.nanoTime()-start)/1e9,
       if(preserveOrigin) originFile.length().toString else "",if(preserveOrigin) hex(originDigest) else "")
     println(s"RESULT reporting_sort kind=$kind rows=$rows spills=$spills levels=$levels bytes=$size file=${target.getName}")

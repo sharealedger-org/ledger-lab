@@ -5,6 +5,7 @@ import java.nio.charset.StandardCharsets.UTF_8
 import java.security.{DigestInputStream, MessageDigest}
 import java.util.zip.GZIPInputStream
 import org.apache.commons.csv.{CSVFormat, CSVParser}
+import org.universalledger.foundation.va.corpus.ReportingRowIndex
 import scala.collection.JavaConverters._
 
 /** Declared preparation pass and seekable contiguous vendor partitions. */
@@ -35,9 +36,16 @@ object ReportingRanges {
     else { val p=CSVParser.parse(line,CSVFormat.DEFAULT);try p.iterator().next().get(idColumn) finally p.close() }
   }
   // Binary search probes the row containing mid; lo and hi stay on row boundaries.
-  private def boundary(f: RandomAccessFile, data: Long, target: String, literal: Boolean, idColumn: Int, limit: Int, file: File): Long = {
+  // If rowIndex is supplied, the initial lo is advanced to the nearest sampled position
+  // <= target, reducing the search range from the full file to at most samplePeriod rows.
+  private def boundary(f: RandomAccessFile, data: Long, target: String, literal: Boolean, idColumn: Int, limit: Int, file: File,
+                       rowIndex: Option[Array[(String, Long)]] = None): Long = {
     if(target.isEmpty) return data
     var lo=data;var hi=f.length()
+    rowIndex.foreach { tree =>
+      val jump = ReportingRowIndex.search(tree, target)
+      if (jump > lo && jump < hi) lo = jump
+    }
     while(lo<hi) {
       val mid=lo+(hi-lo)/2; var pos=mid; var found=false
       while(pos>lo && !found) {
@@ -79,7 +87,8 @@ object ReportingRanges {
               } finally parsed.close()
             }
             val start=raf.getFilePointer
-            Vector(start) ++ cuts.map(boundary(raf,start,_,Set("movement","balance","opening")(kind),idColumn,maxRecordBytes,file)) ++ Vector(file.length())
+            val rowIndex = if(kind=="movement") ReportingRowIndex.load(file) else None
+            Vector(start) ++ cuts.map(boundary(raf,start,_,Set("movement","balance","opening")(kind),idColumn,maxRecordBytes,file,rowIndex)) ++ Vector(file.length())
           } finally raf.close()
           require(data.sliding(2).forall(x=>x(0)<=x(1)))
           val stream=ReportingRecordBytes.bounded(new BufferedInputStream(new FileInputStream(file),1048576),maxRecordBytes,file)
