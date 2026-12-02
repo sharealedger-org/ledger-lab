@@ -17,33 +17,24 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
-- [ ] **LRU eviction for `Spills` and `ReportingSums` — scales correctly as DAG views multiply.**
-  Current policy: full-buffer dump when any new key arrives at capacity (`spillRows=50000`).
-  Hot cross-cutting keys (General Fund, top agencies) are evicted and re-entered on every flush.
-  Worker 1 on the full corpus: 55 flushes × 50,000 entries = 2.75M spill rows; reduce phase merges all.
-  As more DAG output views are added to `closeVendor()` — each adding cross-vendor keys to `spills`
-  or new `reportSums(...)` partial directories — the hot-key re-eviction cost multiplies linearly.
-  Fix: replace the backing `mutable.HashMap` in `Spills` and `ReportingSums` with
-  `java.util.LinkedHashMap(capacity, 0.75f, accessOrder=true)` and override `removeEldestEntry`
-  to spill only the single LRU entry when size exceeds capacity, rather than flushing the whole buffer.
-  Hot keys (frequently updated across many vendors) stay resident for the full run.
-  Cold keys (single-vendor unique dimensions) evict immediately.
-  `HistoricalDateCache` already uses this exact `LinkedHashMap` pattern (line 12 of that file).
-  Scope: `ReportingSupport.Spills` + `ReportingSums` only. No schema, row-count, or financial changes.
-  Measure: compare spill file row counts and reduce wall-time before and after on the full corpus.
-  Elapsed-time review per AGENTS.md required. Record before/after `spill_chunks` and `partial_rows`.
+- [x] 2026-12-02: **LRU eviction for `Spills` and `ReportingSums` — scales correctly as DAG views multiply.**
+  Replaced `mutable.HashMap` in `ReportingSupport.Spills` and `ReportingSums` with
+  `java.util.LinkedHashMap(capacity+1, 0.75f, accessOrder=true)`. On new-key count-capacity hit,
+  `evictOne()` writes only the eldest entry as a single-row partial instead of flushing the entire
+  50,000-entry buffer. Hot keys stay resident; cold keys evict immediately. 290 tests passed.
+  Commit `51de709`. Measure on next full-corpus run: compare `spill_chunks`/`partial_rows` vs.
+  prior (55 chunks / 2.75M rows worker 1).
 
-- [ ] **Sparse row-position index (GenevaERS precomputed BST) for `ReportingRanges.boundary()`.**
-  `ReportingSort` writes a `.rowindex` sidecar file (sampled 1-in-1000 rows: `vendorID,byteOffset`)
-  alongside each sorted output file at sort-completion time. `ReportingRanges.boundary()` loads the
-  sidecar into an Eytzinger-layout (BFS) array — `tree[1]=root, tree[2i]=left, tree[2i+1]=right` —
-  then locates the nearest sampled position ≤ `mid` with a pointer-chase (zero divisions), then
-  forward-scans ≤1000 rows to the exact record boundary. Eliminates the backward 4096-byte scan and
-  the 20–25 `(lo + (hi-lo)/2)` disk seeks per cut point. For 22M-row FY14 file: 22K index entries,
-  ~15 array reads → 1 disk seek total vs. current 25 disk seeks. Ranges phase projected: ~2 seconds
-  vs. current 18 minutes. Scope: `ReportingSort.scala` (write sidecar) + `ReportingRanges.scala`
-  (read sidecar in `boundary()`). No schema, row-count, or control changes. Elapsed-time review
-  per AGENTS.md required before implementing. See SESSION_HANDOFF.md 2026-12-02 14:36 entry.
+- [x] 2026-12-02: **Sparse row-position index (GenevaERS precomputed BST) for `ReportingRanges.boundary()`.**
+  `ReportingRowIndex` (new, `corpus` package): `write()` scans sorted movement file once (1 MiB
+  buffered), samples every 1000th row `(vendorID, byteOffset)`, rearranges into Eytzinger (BFS)
+  flat array (1-indexed, `tree[1]=root`), writes `.rowindex` sidecar. `load()` reads sidecar back
+  as Eytzinger tree. `search()` finds largest byteOffset where vendorID ≤ target in ~15 array
+  reads (zero divisions). `ReportingSort.sortFile`: calls `ReportingRowIndex.write(target)` after
+  `movement` file is complete. `ReportingRanges.boundary()`: loads `.rowindex` once per file, calls
+  `ReportingRowIndex.search()` to advance `lo` before the binary search loop — reduces 25 disk
+  seeks/cut-point to ~1 disk seek. Ranges phase projected: ~2 seconds vs. 18 minutes.
+  8 new tests (`ReportingRowIndexSpec`). 298 tests pass. Commit `c05121c`.
 
 - [ ] **Adaptive Scala external sort for the shortest end-to-end elapsed time.**
   Give the sorter a delivery contract that supplies partition IDs and source

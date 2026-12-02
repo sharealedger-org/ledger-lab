@@ -12,6 +12,83 @@ Rick, what would make a suggested drill-down worth following in an insurance inv
 
 ---
 
+## 2026-12-02 15:04 AZT (UTC−07:00) — Sparse rowindex BST implemented; next: free disk + slots=4 re-run
+
+### Commits this session
+```
+c05121c  ReportingRowIndex: sparse rowindex sidecar + Eytzinger BST for boundary() (opt #3)
+```
+
+### What completed this session
+1. **Elapsed-time review (AGENTS.md):** Critical path goes through `expanded_views_pass` which is
+   blocked on `ReportingRanges.prepare()` / `boundary()`. The ranges phase runs first, computes
+   all partition cut-points, then unblocks all 4 workers. It is I/O-bound: 25 disk seeks per
+   cut-point × 252 cuts = 6,300 seeks over 93GB of sorted files = 18 minutes.
+   The rowindex makes this ~1 seek per cut = ~1.3 seconds of I/O. Fully on the critical path.
+   Serialization within `boundary()` is per-file (seeking a RandomAccessFile) — unchanged.
+   No new global barriers. Sidecar write is after sort completion, still on background worker.
+
+2. **`ReportingRowIndex` (new Scala object, `corpus` package):**
+   - `write(sortedFile)`: BufferedInputStream (1 MiB), reads byte-by-byte tracking `pos`, samples
+     every 1000th row → `(vendorID, rowStart)`. Rearranges into Eytzinger (BFS) flat array.
+     Writes `.rowindex` sidecar: 4-byte count + N × (2-byte length + vendorID UTF-8 + 8-byte offset).
+     Idempotent: skips if sidecar already exists.
+   - `load(sortedFile)`: reads sidecar back into 1-indexed Eytzinger tree.
+   - `search(tree, target)`: Eytzinger walk, `vid <= target → best=off; i=2i+1`, else `i=2i`.
+     Returns largest byteOffset where vendorID ≤ target, or -1 if none.
+
+3. **`ReportingSort.sortFile`:** after `work.delete()`, if `kind=="movement"`,
+   calls `ReportingRowIndex.write(target)`.
+
+4. **`ReportingRanges.boundary()`:** now accepts `rowIndex: Option[Array[(String,Long)]]`.
+   Before the binary search loop, calls `ReportingRowIndex.search(tree, target)` and sets
+   `lo = max(lo, jump)` if `jump > lo && jump < hi`. Falls back gracefully when no sidecar.
+
+5. **`ReportingRanges.prepare()`:** for `movement` kind, calls `ReportingRowIndex.load(file)`
+   and passes the tree to every `boundary()` call for that file.
+
+6. **8 new tests** (`ReportingRowIndexSpec`): write count, idempotency, byte-offset correctness,
+   search -1, search exact, search largest-<=, load None, small-file. 298 tests total, 0 failed.
+   JOB_ADMISSION: PASS.
+
+### Before next run — disk cleanup required
+145G free; next run needs ~280G. Safe to delete:
+```bash
+rm -rf $HOME/workspace/va_fresh_root/output_full/report_order/   # 93G — sorts re-run
+rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}       # \
+rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}.generations  # } ~180G
+# Keep: REPORT/ (13G validated output) and REPORT.attempt/
+```
+
+### Launch command for next run (slots=4, three optimizations active)
+```bash
+source 02-foundation/va_pipeline/bin/setup_env.sh   # sets VA_PIPELINE_CLASSPATH
+bash scripts/run_full_corpus.sh \
+  --ttlType B \
+  --vendorMaster data/VendorMaster_full.csv \
+  --reportWorkers 4 \
+  --reportSortWidth 4
+```
+Expected: ~2h 30m (down from 6h 01m), ranges phase ~2 sec (down from 18 min).
+
+### What to measure on the next run
+- `extract_metrics.csv` per worker: `spill_chunks`, `partial_rows`, `aggregate_spill_bytes`
+  (LRU impact: worker 1 was 55 chunks / 2.75M rows)
+- Ranges phase wall-clock per year (was 18 min FY14; expect ~2 sec)
+- End-to-end wall-clock (was 6h 01m)
+- After run: `bash scripts/run_eva_crosswalk.sh --evaDir <eVA_opendata> --master <pipeline_master> --out data/eva_crosswalk_v2`
+
+### Key paths
+```
+ReportingRowIndex:  02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/ReportingRowIndex.scala
+ReportingSort:      02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/ReportingSort.scala
+ReportingRanges:    02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingRanges.scala
+Tests:              02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/ReportingRowIndexSpec.scala
+Commit:             c05121c
+```
+
+---
+
 ## 2026-12-02 14:58 AZT (UTC−07:00) — LRU eviction implemented; session complete; next: free disk + slots=4 re-run
 
 ### Commits this session (oldest → newest)
