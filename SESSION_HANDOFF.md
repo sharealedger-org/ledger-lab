@@ -10,6 +10,114 @@ Grok, please read the [MILM design](docs/MILM_DESIGN.md) and the [November 30 QI
 
 Rick, what would make a suggested drill-down worth following in an insurance investigation? For example, what change in frequency, severity, or development timing would lead you to inspect a slice that a standard report would leave buried? A small constructed example with a plausible competing explanation would help define the next test.
 
+---
+
+## 2026-12-02 14:36 AZT (UTC−07:00) — Optimization #1 implemented; GenevaERS BST optimization designed; next: free disk + re-run slots=4
+
+### What completed this session
+1. **Confirmed REPORT_COMPLETE** — combine finished; run 20261202_082648 is fully done.
+2. **Wallclock re-measured from actual CSV** — 6h 01m (08:26:48 → 14:27:34 AZT), not 6h 45m.
+   - FY03 sort started at 10:45 (same second chain ended) — existing code already starts sorts per-year.
+   - Root cause of 6h 01m: `slots=2` → chain queue wait dominated; sort_width=2 caused serial sort stacking.
+   - With `slots=4`, ~300 minutes of queue wait become ~95 minutes actual compute.
+3. **Optimization #1 implemented** (`run_full_corpus.sh`, commit `1b27fd7`):
+   - Chain worker now background-dispatches `--worker report-sort $y &` immediately after `chain_$y.ok`.
+   - `expanded_views_pass` waits on `report_sort_$y.ok` markers instead of running a separate xargs pool.
+   - `report-sort` worker writes `report_sort_$y.ok` on success (dashboard was already reading this).
+   - `REPORT_WORKERS` added to export list (was not propagated to chain worker subprocess — bug fix).
+   - `mkdir -p report_order` made idempotent in both sort worker and expanded_views_pass.
+   - Admission test: PASS.
+4. **Spill investigation completed** (optimization #2):
+   - TTL prep: already uses chunk=200K (1 merge level). No gain possible without larger chunk.
+   - Reporting sort: chunk=100K → 220–230 spills → 2 merge levels. Increasing to 200K: 110–115 spills,
+     fan=16 → still 2 levels. Not the bottleneck. LOW priority, needs Scala change.
+5. **Evidence archived** to `data/test_evidence/corpus_runs/run_20261202_082648/` (commit `1aceb8e`).
+6. **GenevaERS precomputed BST optimization analyzed** — see section below.
+
+### GenevaERS: precomputed binary search paths — where it applies in this codebase
+
+**The suggestion:** At load time, precompute each record's left/right subtree boundaries in a sorted direct lookup table so the binary search is a pointer-chase through precomputed node indices, eliminating `mid = lo + (hi-lo)/2` on every inner step.
+
+**Survey of all lookup structures:**
+- VendorMaster → `HashMap[String, String]` → O(1) hash. Already optimal.
+- Dimension tables (aRefAgency etc.) → `HashMap[(table,key), Vector[String]]` → O(1) hash. Already optimal.
+- `vendor_ranges.csv` → loaded as `Vector[Range]`, iterated once. No search.
+- `SortEngine` k-way merge → `PriorityQueue` heap sift. Not a search table.
+- **`ReportingRanges.boundary()`** → binary search on a sorted flat file (22M rows / 8.7GB).
+  Uses `mid = lo + (hi-lo)/2` per iteration plus a backward newline scan (≤4096 bytes).
+  Called ~252 times total (3 cuts × 6 file types × 14 years). Ranges phase = 18 minutes.
+
+**The right design for `boundary()` — sparse row-position index:**
+
+Write a `.rowindex` sidecar file alongside each sorted output file (e.g. `SortedJEFY14merged.csv.rowindex`)
+at sort-completion time. Format: sorted array of `(vendorID, byteOffset)` sampled 1-in-N rows (N=1000
+for 22M rows → 22K entries, ~600KB per file). `boundary()` then:
+1. Binary-search the in-memory rowindex array to find the nearest sampled position ≤ `mid`.
+2. One forward scan from that position (≤ N records) to the exact row boundary.
+3. No backward scan. No repeated `(hi-lo)/2` divisions on 8GB byte ranges.
+
+**The precomputed BST node layout applies to the rowindex array itself:**
+- 22K entries loaded into memory as a flat array.
+- Rearrange into Eytzinger (BFS) layout at load time: `tree[1] = root`, `tree[2*i] = left child`,
+  `tree[2*i+1] = right child`. Each entry stores `(vendorID, byteOffset)` pre-positioned.
+- Binary search is `i = 1; while(i <= n) { if(key >= tree[i].vendorID) i = 2*i+1 else i = 2*i }`.
+  Zero divisions. CPU prefetches ahead because access pattern is predictable.
+- For 22K entries: ~15 iterations. Each is an array read, not a disk seek.
+- Currently: ~25 iterations × (backward disk scan + seek + record read). With rowindex: ~1 disk seek total.
+
+**Projected savings:** Ranges phase currently 18 minutes (I/O-bound binary seek over 93GB).
+With rowindex: ~252 × (1 seek × ~5ms) = ~1.3 seconds of I/O + negligible CPU. Near-zero ranges phase.
+
+**Implementation scope:** Scala engine change to `ReportingSort` (writes `.rowindex` sidecar) and
+`ReportingRanges.boundary()` (reads and uses it). No change to output schemas, row counts, or controls.
+Add to TODO.md as a Scala engine optimization before the next architecture gate entry.
+No Python. AGENTS.md elapsed-time review required before implementing.
+
+### Spill depths (from run2 logs)
+```
+TTL prep (chunk=200K, already optimal):
+  FY13: 7 spills/month (1.2M–1.4M SJE/month), 1 merge level, TTL elapsed=347s
+  FY14: 7–8 spills/month (1.3M–1.5M SJE/month), 1 merge level, TTL elapsed=360s
+
+Reporting sort (chunk=100K):
+  FY03: 136 spills, 2 merge levels, sort took 90m (slot_width=2 starvation)
+  FY13: 220 spills, 2 merge levels, sort took ~6.5m
+  FY14: 230 spills, 2 merge levels, sort took ~8m
+  → Increasing to chunk=200K: 110–115 spills, fan=16 → still 2 levels. No gain.
+```
+
+### Before next run
+1. Free disk: need ~280G free. Currently 145G free.
+   - `report_order/` (93G) is safe to delete — sorts will re-run.
+   - `FY*.generations/` directories (~180G) are safe to delete — prep will re-run.
+   - `REPORT/` (13G) contains validated outputs — keep.
+   ```bash
+   rm -rf $HOME/workspace/va_fresh_root/output_full/report_order/
+   rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}
+   rm -rf $HOME/workspace/va_fresh_root/output_full/FY{03..16}.generations
+   # Leaves: REPORT/ (13G validated output) + REPORT.attempt/
+   ```
+2. Run with slots=4 (admission defaults already 0/0):
+   ```bash
+   source $HOME/workspace/sharealedger/ledger-lab/02-foundation/va_pipeline/bin/setup_env.sh
+   bash scripts/run_full_corpus.sh \
+     --ttlType B \
+     --vendorMaster data/VendorMaster_full.csv \
+     --reportWorkers 4 \
+     --reportSortWidth 4
+   ```
+3. After run: re-run eVA crosswalk with full VendorMaster: `bash scripts/run_eva_crosswalk.sh ...`
+
+### Key paths
+```
+Wallclock CSV:  $HOME/workspace/va_fresh_logs/corpus_wallclock_20261202_082648.csv
+Evidence:       data/test_evidence/corpus_runs/run_20261202_082648/
+Optimization #1 commit: 1b27fd7
+Archive commit: 1aceb8e
+```
+
+---
+
 ## 2026-12-02 14:22 AZT (UTC−07:00) — Full corpus run complete; performance baseline established; next: slots=4 re-run + streaming sort
 
 ### Run identity

@@ -17,6 +17,18 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **Sparse row-position index (GenevaERS precomputed BST) for `ReportingRanges.boundary()`.**
+  `ReportingSort` writes a `.rowindex` sidecar file (sampled 1-in-1000 rows: `vendorID,byteOffset`)
+  alongside each sorted output file at sort-completion time. `ReportingRanges.boundary()` loads the
+  sidecar into an Eytzinger-layout (BFS) array — `tree[1]=root, tree[2i]=left, tree[2i+1]=right` —
+  then locates the nearest sampled position ≤ `mid` with a pointer-chase (zero divisions), then
+  forward-scans ≤1000 rows to the exact record boundary. Eliminates the backward 4096-byte scan and
+  the 20–25 `(lo + (hi-lo)/2)` disk seeks per cut point. For 22M-row FY14 file: 22K index entries,
+  ~15 array reads → 1 disk seek total vs. current 25 disk seeks. Ranges phase projected: ~2 seconds
+  vs. current 18 minutes. Scope: `ReportingSort.scala` (write sidecar) + `ReportingRanges.scala`
+  (read sidecar in `boundary()`). No schema, row-count, or control changes. Elapsed-time review
+  per AGENTS.md required before implementing. See SESSION_HANDOFF.md 2026-12-02 14:36 entry.
+
 - [ ] **Adaptive Scala external sort for the shortest end-to-end elapsed time.**
   Give the sorter a delivery contract that supplies partition IDs and source
   file sizes before a fused stream starts, plus row counts, record widths, or
