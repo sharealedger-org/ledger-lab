@@ -1,3 +1,74 @@
+## 2026-12-03 04:28 AZT (UTC−07:00) — MILM reporting views committed; corpus run live; dashboard improved; RKR correspondence started
+
+### What completed this session
+
+**1. MILM reporting views — committed on `milm-reporting-views` (commits `8cd922e`, `546145d`)**
+
+Five pre-aggregated MILM hierarchical view outputs added to `ReportingPass`. First corpus run to produce them is currently running (stamp `20261203_035700`).
+
+| File produced | Contents |
+|---|---|
+| `aim_summary.csv` | Corpus-wide vendor count, spend, top commodity per (fy, event, nigpClass) |
+| `aim_by_agency.csv` | Per-agency totals |
+| `aim_by_vendor.csv` | Per-vendor totals |
+| `aim_tuples.csv` | 32,004 (nigpClass × event × agencyName) cell statistics |
+| `aim_residuals.csv` | Per-row committed vs. posted gap |
+
+Supporting changes: `MilmTupleIndex.buildFromTuples()`, `MilmSession.loadFromReport()`, `NigpLabelExtract` (step `nle`), `renderBiTable` MatchError fix. 82/82 tests pass. Architecture gate at `tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md`. Branch pushed to origin, PR URL: `https://github.com/sharealedger-org/ledger-lab/pull/new/milm-reporting-views`.
+
+**2. Full corpus run launched (stamp `20261203_035700`)**
+
+```
+bash scripts/run_full_corpus.sh \
+  --vendorMaster data/VendorMaster_full.csv \
+  --ttlType B --lanes 4 --chainWidth 2 --reportWorkers 4 --noDashboard
+```
+PID 7842. Build `546145d`. 418 GB free at launch. As of 04:28 AZT:
+- SJE gen: 4/14 complete (FY03–06), FY07–09 running
+- Posting: FY03–04 started
+- Reporting: waiting
+
+**3. Dashboards improved**
+
+Both `scripts/dashboard_full_corpus.sh` (terminal) and `scripts/corpus_dashboard_html.sh` (HTML) updated:
+
+- Sort column now uses same cell anatomy as SJE gen/Post (`Ns ok` / `RUN M:SS` / `-`)
+- Reporting section rewritten to use same `LABEL | cell | cell | cell | STATE` table frame as year rows — no more freeform text block
+- Phase 2: once all chains complete, year grid collapses to one summary line; reporting section expands
+- MILM output checklist row added (lights up as `aim_*.csv` files appear)
+- HTML: sort is 7th column in year table; reporting has per-worker extract/reduce rows + MILM checklist; phase 2 shows green summary banner
+- Both dashboards open and running: HTML `--watch` (pid 10744), Terminal window via osascript
+
+**Two open dashboard improvements to implement next session:**
+
+1. **Terminal reporting rows — variable thread count:** The reporting section currently hardcodes the 4-worker layout as two rows of two (`w0-w1`, `w2-w3`). It should be driven by `nworkers` with one thread row per worker, using the same 3-cell frame: `worker-N | extract | reduce | combine` — where extract, reduce, combine are the per-worker phases and the STATE column shows the phase label. This makes the layout correct for 1, 2, 3, or 4+ workers and each worker's three phases (extract, reduce — which are parallel — and combine which is global) are visible on their own row.
+
+2. **HTML reporting section — same structure:** The HTML `section_reporting_detail()` function should mirror the terminal layout: one `<tr>` per worker, with the same three phase columns (extract | reduce | combine-status) using `cell_td` for consistent green/blue/grey colouring. Currently it has separate rows for all-extract then all-reduce, which is visually inconsistent with the per-year row structure.
+
+**4. Collaborator correspondence file established**
+
+`docs/COLLABORATOR_CORRESPONDENCE.md` — running record of exchanges with Rick Roth and Grok, separate from the operational handoff. Contains the full draft response to Rick's Dec 3 email (awaiting corpus run numbers to fill two placeholders before sending). Open threads tracked in a table at the bottom of that file.
+
+### Key paths
+
+- Branch: `milm-reporting-views` (commits `8cd922e`, `546145d`)
+- Corpus run: stamp `20261203_035700`, PID 7842, log at `$HOME/workspace/va_fresh_logs/corpus_launch_*.log`
+- Wallclock: `$HOME/workspace/va_fresh_logs/corpus_wallclock_20261203_035700.csv`
+- Correspondence draft: `docs/COLLABORATOR_CORRESPONDENCE.md` (top entry, fill `[[ ]]` placeholders then send)
+- Dashboard HTML `--watch`: pid 10744
+
+### After corpus run completes
+
+1. Verify five `aim_*.csv` files appear in `$HOME/workspace/va_fresh_root/output_full/REPORT/`
+2. Fill placeholders in `docs/COLLABORATOR_CORRESPONDENCE.md` (top entry), mark as sent, email Rick
+3. Run `ledger nle` to build `aim_nigp_labels.csv`
+4. Test `MilmSession.loadFromReport(reportPath)` on live REPORT/
+5. Implement the two dashboard improvements above
+6. Merge PR `milm-reporting-views` → main (main is protected, needs owner review)
+
+---
+
+
 ## 2026-12-03 03:36 AZT (UTC−07:00) — MILM reporting views complete; branch milm-reporting-views committed; full corpus run next
 
 ### What completed this session

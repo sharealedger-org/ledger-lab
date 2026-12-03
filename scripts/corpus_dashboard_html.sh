@@ -13,12 +13,17 @@
 # Terminal live dashboard (separate window):
 #   bash scripts/dashboard_full_corpus.sh
 #
-# Pipeline phases rendered (extend here as new phases are added):
-#   PREP       per year, parallel lanes:  ttl (APA→SJE) · 2p (PO→SJE) · 2m (merge)
-#   CHAIN      per year, chain pool:      3 (Post) · 20 (GL Bal) · 21 (Permute)
-#   RPT SORT   per year, parallel:        ReportingSort  (starts per year after chain.ok)
-#   REPORTING  global:                    extract workers · combine · REPORT_COMPLETE
-#   VIEWS (5v) global:                    cross-year CKB view pass (non-expanded runs only)
+# Layout (two phases — same file, CSS controls which section is visible):
+#
+#   PHASE 1 — while years are still running (NC < NT):
+#     One table: Year | ttl | 2p | 2m | Post | GL | Perm | Sort | State | Progress
+#     All seven step columns use the same cell anatomy (Ns ok / RUN M:SS / —).
+#     Sort column shows timing from report_sort_start/end wallclock stamps.
+#
+#   PHASE 2 — once all chains complete (NC == NT):
+#     Year grid collapses to a 3-line summary card (totals only).
+#     Full real estate: Reporting detail (per-worker extract + reduce + combine)
+#     + MILM output file checklist (the five new aim_*.csv files).
 #
 # To add a new phase (e.g. synthetic prep, download, eVA crosswalk):
 #   1. Add a section function below following the pattern of section_chain().
@@ -41,6 +46,7 @@ fmt_n() {
   elif (( $1 >= 1000    )); then printf '%dk' $(( $1/1000 ))
   else printf '%d' "$1"; fi
 }
+fmt_ms() { printf '%dm%02ds' $(( $1/60 )) $(( $1%60 )); }
 
 # stat_step <logfile> <step>  → sets ST(none|run|ok|fail)  SV(secs or rc)  RI  RO
 stat_step() {
@@ -70,7 +76,7 @@ stat_step() {
 cell_td() {
   case "$1" in
     ok)   printf '<td class="ok">%ds</td>'           "$2" ;;
-    run)  printf '<td class="run">%dm%02ds</td>'     $(( $2/60 )) $(( $2%60 )) ;;
+    run)  printf '<td class="run">%s</td>'           "$(fmt_ms "$2")" ;;
     fail) printf '<td class="fail">rc=%s</td>'       "$2" ;;
     *)    printf '<td class="dash">—</td>' ;;
   esac
@@ -81,14 +87,14 @@ rows_td() {   # ST RI RO
     else printf '<td class="rows">%s</td>' "$(fmt_n "$3")"; fi
   else printf '<td class="rows dash">—</td>'; fi
 }
-state_td() {  # state_string
+state_td() {
   local s="$1" c
   case "$s" in
-    DONE|PASS)      c="st-done"   ;;
-    *JE*|Posting|RUN*) c="st-active" ;;
-    "JEs done"|sorted) c="st-prep"  ;;
-    FAILED)         c="st-fail"   ;;
-    *)              c="st-queued" ;;
+    DONE|PASS|sorted) c="st-done"   ;;
+    *JE*|Posting|RUN*|sorting) c="st-active" ;;
+    "JEs done")       c="st-prep"   ;;
+    FAILED)           c="st-fail"   ;;
+    *)                c="st-queued" ;;
   esac
   printf '<td class="%s">%s</td>' "$c" "$s"
 }
@@ -97,34 +103,35 @@ pbar_td() {   # done total label
   printf '<td class="prog"><div class="pbar"><div class="pfill" style="width:%d%%"></div></div>%s</td>' \
     "$pct" "$3"
 }
-# single-row global stage: label | — | state | — | state_badge
-global_tr() {  # label state
-  printf '<tr><td class="yr" colspan="4">%s</td>%s<td colspan="4"></td></tr>\n' \
-    "$1" "$(state_td "$2")"
+check_td() {  # path label
+  if [[ -f "$1" ]]; then printf '<td class="ok">✓ %s</td>' "$2"
+  else printf '<td class="dash">— %s</td>' "$2"; fi
 }
 
-# ── section builders ──────────────────────────────────────────────────────────
+# ── section: per-year table (Phase 1) ────────────────────────────────────────
+# Columns: Year | ttl | 2p | 2m | Post(3) | GL(20) | Perm(21) | Sort | State | Exp months
+# Rows sub-row: row counts (same 7 step columns)
+section_years() {
+  local YEARS="$1" M="$2" W="$3"
+  local NPREP=0 NCHAIN=0 NSORTED=0 NTOT=0 rows=""
+  local now; now=$(date +%s)
 
-section_prep_chain() {
-  # Combined per-year table: PREP (ttl/2p/2m) + CHAIN (3/20/21) side by side
-  # Returns HTML into stdout; callers capture with $()
-  local YEARS="$1" M="$2"
-  local NPREP=0 NCHAIN=0 NTOT=0 rows=""
   for y in ${YEARS//,/ }; do
     NTOT=$(( NTOT + 1 ))
     local plog="$L/run2_prep_fy$y.log"
     local clog="$L/run2_chain_fy$y.log"
+    local rlog="$L/run2_report_sort_fy$y.log"
 
-    # state
+    # ── state ──
     local state="queued"
     [[ -f "$plog" ]] && state="JE gen"
     [[ -n "$M" && -f "$M/prep_$y.ok"  ]] && { state="JEs done"; NPREP=$(( NPREP+1 )); }
     [[ -f "$clog" ]] && state="Posting"
-    [[ -n "$M" && -f "$M/chain_$y.ok" ]] && { state="DONE";     NCHAIN=$(( NCHAIN+1 )); }
+    [[ -n "$M" && -f "$M/chain_$y.ok" ]] && { state="posted";   NCHAIN=$(( NCHAIN+1 )); }
     [[ -n "$M" ]] && { [[ ! -f "$M/prep_$y.fail"  ]] || state="FAILED"; }
     [[ -n "$M" ]] && { [[ ! -f "$M/chain_$y.fail" ]] || state="FAILED"; }
 
-    # exp/rev file count → progress
+    # ── exp month progress bar ──
     local gen_dir; gen_dir=$(ls -d "$O/FY${y}.generations/"* 2>/dev/null | head -1 || true)
     local exp_done=0 rev_done=0
     if [[ -n "$gen_dir" ]]; then
@@ -133,20 +140,42 @@ section_prep_chain() {
     fi
     local rev_txt=""; (( rev_done > 0 )) && rev_txt="+rev"
 
-    # prep cells
+    # ── prep step cells (ttl, 2p, 2m) ──
     local cr="" rr=""
     for step in ttl 2p 2m; do
       stat_step "$plog" "$step"
       cr+="$(cell_td "$ST" "$SV")"
       rr+="$(rows_td "$ST" "$RI" "$RO")"
     done
-    # chain cells
-    for k in 0 1 2; do
-      local step; case $k in 0) step=3;; 1) step=20;; 2) step=21;; esac
+
+    # ── chain step cells (3, 20, 21) ──
+    for step in 3 20 21; do
       stat_step "$clog" "$step"
       cr+="$(cell_td "$ST" "$SV")"
       rr+="$(rows_td "$ST" "$RI" "$RO")"
     done
+
+    # ── sort cell — same anatomy as step cells ──
+    local sort_st="none" sort_sv=0
+    local sort_dir="$O/report_order/FY${y}"
+    if [[ -f "$sort_dir/SORT_COMPLETE" ]]; then
+      NSORTED=$(( NSORTED+1 ))
+      [[ "$state" == posted ]] && state="sorted"
+      local rs re
+      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+      re=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+      if [[ -n "$rs" && -n "$re" ]]; then sort_st="ok"; sort_sv=$(( re - rs )); fi
+    elif [[ -n "$M" && -f "$M/report_sort_$y.fail" ]]; then
+      sort_st="fail"; sort_sv=1
+      state="FAILED"
+    elif [[ -f "$rlog" ]]; then
+      sort_st="run"
+      local rs; rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+      sort_sv=$(( now - ${rs:-$now} ))
+      state="sorting"
+    fi
+    cr+="$(cell_td "$sort_st" "$sort_sv")"
+    rr+='<td class="rows dash">—</td>'   # sort has no row-count output
 
     rows+="<tr>
   <td class=\"yr\">FY20${y}</td>${cr}
@@ -156,75 +185,138 @@ section_prep_chain() {
 <tr class=\"rr\"><td class=\"yrsub\">rows</td>${rr}<td colspan=\"2\"></td></tr>"
   done
 
-  # export counters via global-ish names (bash can't return values easily)
-  _NPREP=$NPREP; _NCHAIN=$NCHAIN; _NTOT=$NTOT
+  _NPREP=$NPREP; _NCHAIN=$NCHAIN; _NSORTED=$NSORTED; _NTOT=$NTOT
   printf '%s' "$rows"
 }
 
-section_report_sort() {
-  # Per-year report-sort rows (run2_report_sort_fyYY.log, marker report_sort_YY.ok/.fail)
-  local YEARS="$1" M="$2"
-  local NSORTED=0 rows=""
-  for y in ${YEARS//,/ }; do
-    local rlog="$L/run2_report_sort_fy$y.log"
-    local state="queued" sc="st-queued"
-    [[ -f "$rlog" ]] && { state="sorting"; sc="st-active"; }
-    [[ -n "$M" && -f "$M/report_sort_$y.ok"   ]] && { state="sorted"; sc="st-prep"; NSORTED=$(( NSORTED+1 )); }
-    [[ -n "$M" && -f "$M/report_sort_$y.fail" ]] && { state="FAILED"; sc="st-fail"; }
-    local sort_dir="$O/report_order/FY${y}"
-    local sort_ok=""; [[ -f "$sort_dir/SORT_COMPLETE" ]] && sort_ok="✓"
-    rows+="<tr>
-  <td class=\"yr\">FY20${y}</td>
-  <td class=\"${sc}\" colspan=\"6\">${state}${sort_ok}</td>
+# ── section: reporting detail (Phase 2) ───────────────────────────────────────
+section_reporting_detail() {
+  local W="$1"
+  local now; now=$(date +%s)
+  local report_dir="$O/REPORT"
+  local attempt="$O/REPORT.attempt"
+  local vlog="$L/run2_views.log"
+
+  # elapsed from views_start
+  local vs; vs=$(awk -F, '$1=="views_start"{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+  local elapsed_str="—"
+  if [[ -n "$vs" ]]; then elapsed_str="$(fmt_ms $(( now - vs )))"; fi
+
+  # overall reporting state
+  local rstate="waiting" rsc="st-queued"
+  [[ -f "$vlog"                       ]] && { rstate="running";      rsc="st-active"; }
+  [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && { rstate="extract done"; rsc="st-prep"; }
+  [[ -f "$report_dir/REPORT_COMPLETE"  ]] && { rstate="DONE";         rsc="st-done"; }
+
+  # number of workers from wallclock header
+  local nworkers; nworkers=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "${W:-/dev/null}" 2>/dev/null || true)
+  nworkers="${nworkers:-0}"
+
+  # pre-worker stage cell (sort → manifest → ranges)
+  stage_cell() {
+    local log="$attempt/$1.log" label="$2"
+    if [[ ! -f "$log" ]]; then printf '<td class="dash">—</td>'; return; fi
+    local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
+    if [[ -z "$secs" ]]; then
+      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
+      printf '<td class="run">%s</td>' "$(fmt_ms $(( now - mt )))"
+    else
+      printf '<td class="ok">%ds</td>' "$secs"
+    fi
+  }
+
+  # worker row cell  <wi> <phase>
+  worker_cell() {
+    local wi="$1" phase="$2"
+    local wdir="$attempt/workers/$wi"
+    local log="$attempt/${phase}_${wi}.log"
+    local done_marker; [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
+    if [[ -f "${done_marker:-/dev/null}" ]]; then
+      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
+      printf '<td class="ok">%s</td>' "${secs:+${secs}s}${secs:-✓}"
+    elif [[ -f "$log" ]]; then
+      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
+      local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
+      local detail=""; (( spills > 0 )) && detail=" +${spills}sp"
+      printf '<td class="run">%s%s</td>' "$(fmt_ms $(( now - mt )))" "$detail"
+    else
+      printf '<td class="dash">—</td>'
+    fi
+  }
+
+  # MILM output file checklist
+  milm_check() {
+    local f="$1" label="$2"
+    if [[ -f "$report_dir/$f" ]]; then printf '<td class="ok" style="text-align:left">✓ %s</td>' "$label"
+    else printf '<td class="dash" style="text-align:left">— %s</td>' "$label"; fi
+  }
+
+  # ── build HTML ──
+  local html=""
+
+  # Header row
+  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING — global (all years sorted → extract workers → combine → REPORT_COMPLETE)</td></tr>'
+
+  # State + elapsed
+  html+="<tr>
+  <td class=\"yr\" colspan=\"2\">Status</td>
+  <td class=\"${rsc}\" colspan=\"4\">${rstate}</td>
+  <td colspan=\"2\">elapsed: ${elapsed_str}</td>
   <td colspan=\"2\"></td>
 </tr>"
-  done
-  _NSORTED=$NSORTED
-  printf '%s' "$rows"
-}
 
-section_reporting() {
-  # Global reporting phase: workers, combine, REPORT_COMPLETE
-  # run2_views.log is the reporting driver log (whether expanded or 5v)
-  local vlog="$L/run2_views.log"
-  local report_dir="$O/REPORT"
+  # Pre-worker stages
+  html+="<tr>
+  <td class=\"yrsub\" colspan=\"2\">sort → manifest → ranges</td>
+  $(stage_cell sort sort)$(stage_cell manifest manifest)$(stage_cell ranges ranges)
+  <td colspan=\"5\"></td>
+</tr>"
 
-  # check for REPORT_COMPLETE marker
-  local state="waiting" sc="st-queued"
-  local extract_done=0 combine_done=0 report_done=0
-
-  if [[ -f "$vlog" ]]; then
-    state="running"; sc="st-active"
-    # count extract worker logs
-    extract_done=$(ls "$L"/run2_extract_*.log 2>/dev/null | wc -l | tr -d ' ')
-  fi
-  [[ ! -f "$report_dir/EXTRACT_COMPLETE" ]] || { extract_done=1; }
-  [[ ! -f "$L/views.fail"                ]] || { state="FAILED"; sc="st-fail"; }
-  [[ ! -f "$report_dir/REPORT_COMPLETE"  ]] || { state="DONE"; sc="st-done"; report_done=1; }
-
-  # elapsed from views_start in wallclock
-  local W; W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
-  local vs; vs=$(awk -F, '$1=="views_start"{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
-  local elapsed_str=""
-  if [[ -n "$vs" ]]; then
-    local e=$(( $(date +%s) - vs ))
-    elapsed_str="  $(printf '%dm%02ds elapsed' $(( e/60 )) $(( e%60 )))"
+  # Per-worker extract + reduce (each worker gets its own named cell)
+  if (( nworkers > 0 )); then
+    local exrow="" rerow=""
+    for (( wi=0; wi<nworkers; wi++ )); do
+      exrow+="$(worker_cell "$wi" extract)"
+      rerow+="$(worker_cell "$wi" reduce)"
+    done
+    # Pad to 7 cells if fewer than 7 workers
+    for (( wi=nworkers; wi<7; wi++ )); do
+      exrow+='<td></td>'
+      rerow+='<td></td>'
+    done
+    html+="<tr><td class=\"yrsub\" colspan=\"2\">extract workers (${nworkers}×)</td>${exrow}<td></td></tr>"
+    html+="<tr><td class=\"yrsub\" colspan=\"2\">reduce  workers (${nworkers}×)</td>${rerow}<td></td></tr>"
+    html+="<tr>
+  <td class=\"yrsub\" colspan=\"2\">combine</td>
+  $(stage_cell combine combine)
+  <td colspan=\"7\"></td>
+</tr>"
   fi
 
-  printf '<tr><td class="yr" colspan="4">Reporting (extract + combine)</td>
-  <td class="%s">%s%s</td><td colspan="4"></td></tr>\n' \
-    "$sc" "$state" "$elapsed_str"
+  # MILM output checklist — 5 files, 2 per row
+  html+='<tr class="phase-hdr"><td colspan="10">▶ MILM OUTPUTS — new files produced this run (aim_*.csv)</td></tr>'
+  html+="<tr>
+  $(milm_check aim_summary.csv   'aim_summary.csv — corpus totals')
+  $(milm_check aim_by_agency.csv 'aim_by_agency.csv — per-agency')
+  $(milm_check aim_by_vendor.csv 'aim_by_vendor.csv — per-vendor')
+  $(milm_check aim_tuples.csv    'aim_tuples.csv — cell index')
+  $(milm_check aim_residuals.csv 'aim_residuals.csv — posting gaps')
+  <td colspan=\"5\"></td>
+</tr>"
+
+  printf '%s' "$html"
 }
 
 # ── main render ───────────────────────────────────────────────────────────────
 render() {
-  # run config
-  local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC
+  local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC CW RW
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
   M=$(ls -dt "$L"/markers_* 2>/dev/null | head -n 1 || true)
   STAMP=$(basename "${W:-x}" .csv | sed 's/corpus_wallclock_//' || echo "unknown")
   YEARS=$(sed -nE 's/^# years=([0-9,]+).*/\1/p'           "${W:-/dev/null}" 2>/dev/null || true); YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p'   "${W:-/dev/null}" 2>/dev/null || true); LANES="${LANES:-4}"
+  CW=$(sed -nE 's/^# chain_width=([0-9]+).*/\1/p'         "${W:-/dev/null}" 2>/dev/null || true); CW="${CW:-2}"
+  RW=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "${W:-/dev/null}" 2>/dev/null || true); RW="${RW:-?}"
   GIT=$(sed -nE 's/^# git=([0-9a-f]+).*/\1/p'             "${W:-/dev/null}" 2>/dev/null || true); GIT="${GIT:-?}"
   VM=$(sed -nE 's|^# vendor_master=(.+)|\1|p'             "${W:-/dev/null}" 2>/dev/null | xargs basename 2>/dev/null || true); VM="${VM:-?}"
   T0=$(awk -F, '$1=="corpus_start"{print $2}'              "${W:-/dev/null}" 2>/dev/null || true)
@@ -235,16 +327,23 @@ render() {
   ALIVE=$( [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && echo "RUNNING" || echo "STOPPED" )
   AC=$([[ "$ALIVE" == RUNNING ]] && echo "run" || echo "stopped")
 
-  # section rows
-  local PREP_CHAIN_ROWS; PREP_CHAIN_ROWS=$(section_prep_chain "$YEARS" "$M")
-  local NP=${_NPREP:-0} NC=${_NCHAIN:-0} NT=${_NTOT:-0}
+  # Build year rows (also sets _NPREP _NCHAIN _NSORTED _NTOT)
+  local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
+  local NP=${_NPREP:-0} NC=${_NCHAIN:-0} NS=${_NSORTED:-0} NT=${_NTOT:-0}
 
-  local RPT_SORT_ROWS; RPT_SORT_ROWS=$(section_report_sort "$YEARS" "$M")
-  local NS=${_NSORTED:-0}
+  # Phase flip: collapse year grid once all chains are done
+  local phase2=0; (( NC >= NT && NT > 0 )) && phase2=1
 
-  local RPT_ROW; RPT_ROW=$(section_reporting)
+  # Year summary card for phase 2
+  local year_summary=""
+  if (( phase2 )); then
+    year_summary="All ${NT} years: JE gen ✓  Posting ✓  Rpt sort ${NS}/${NT}"
+  fi
 
-  # 5v / simple views (non-expanded path)
+  # Reporting detail
+  local RPT_DETAIL; RPT_DETAIL=$(section_reporting_detail "$W")
+
+  # 5v / simple views
   stat_step "$L/run2_views.log" 5v
   local vc; vc=$(cell_td "$ST" "$SV")
   local vstate="waiting" vsc="st-queued"
@@ -275,6 +374,7 @@ h2{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;
 .card{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:4px;padding:4px 8px;min-width:70px}
 .card .v{font-size:13px;font-weight:700;color:#3b82d4}
 .card .l{font-size:9px;color:#57606a}
+.year-summary{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:6px 10px;font-size:10px;color:#15803d;font-weight:600;margin-bottom:8px}
 table{border-collapse:collapse;width:100%;font-size:10px}
 th{text-align:center;font-weight:600;padding:2px 4px;background:#f7f8fa;border:1px solid #e5e7eb;color:#57606a;font-size:9px;white-space:nowrap}
 td{padding:2px 4px;border:1px solid #e5e7eb;text-align:center;white-space:nowrap}
@@ -308,45 +408,53 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
   <span>Process <b class="${AC}">${ALIVE}</b></span>
   <span>Build <code>${GIT}</code></span>
   <span>VendorMaster <code>${VM}</code></span>
-  <span>Lanes <b>${LANES}</b></span>
+  <span>Lanes <b>${LANES}</b> · Chain <b>${CW}</b> · RptWorkers <b>${RW}</b></span>
   <span style="color:#9ca3af;font-size:9px">auto-refresh 30s</span>
 </div>
 
 <div class="cards">
-  <div class="card"><div class="v">${NP}/${NT}</div><div class="l">JE gen done</div></div>
-  <div class="card"><div class="v">${NC}/${NT}</div><div class="l">Chain done</div></div>
-  <div class="card"><div class="v">${NS}/${NT}</div><div class="l">Rpt sort done</div></div>
-  <div class="card"><div class="v">${OUT_SIZE}</div><div class="l">Output size</div></div>
+  <div class="card"><div class="v">${NP}/${NT}</div><div class="l">JE gen</div></div>
+  <div class="card"><div class="v">${NC}/${NT}</div><div class="l">Chain</div></div>
+  <div class="card"><div class="v">${NS}/${NT}</div><div class="l">Rpt sort</div></div>
+  <div class="card"><div class="v">${OUT_SIZE}</div><div class="l">Output</div></div>
   <div class="card"><div class="v">${DISK_FREE}</div><div class="l">Disk free</div></div>
-  <div class="card"><div class="v">${LOAD}</div><div class="l">Load (1m)</div></div>
+  <div class="card"><div class="v">${LOAD}</div><div class="l">Load</div></div>
 </div>
+
+$(if (( phase2 )); then
+  printf '<div class="year-summary">%s</div>\n' "$year_summary"
+fi)
 
 <table>
 <thead>
+$(if (( ! phase2 )); then
+cat <<'HDR'
 <tr>
   <th>Year</th>
-  <th colspan="3">— JE GENERATION (prep lanes) —</th>
-  <th colspan="3">— POSTING (chain pool) —</th>
+  <th colspan="3">— JE GENERATION —</th>
+  <th colspan="3">— POSTING —</th>
+  <th>— SORT —</th>
   <th>State</th><th>Exp months</th>
 </tr>
 <tr>
   <th></th>
   <th>Pay JEs (ttl)</th><th>PO JEs (2p)</th><th>Merge (2m)</th>
-  <th>Post (3)</th><th>GL Bal (20)</th><th>Permute (21)</th>
+  <th>Post (3)</th><th>GL Bal (20)</th><th>Perm (21)</th>
+  <th>Rpt sort</th>
   <th></th><th></th>
 </tr>
+HDR
+fi)
 </thead>
 <tbody>
-${PREP_CHAIN_ROWS}
 
-<tr class="phase-hdr"><td colspan="9">▶ REPORT SORT — per year, parallel pool (starts after each year's chain.ok)</td></tr>
-<tr><th>Year</th><th colspan="6">Status</th><th colspan="2"></th></tr>
-${RPT_SORT_ROWS}
+$(if (( ! phase2 )); then
+  printf '%s\n' "$YEAR_ROWS"
+fi)
 
-<tr class="phase-hdr"><td colspan="9">▶ REPORTING — global (extract workers → combine → REPORT_COMPLETE)</td></tr>
-${RPT_ROW}
+${RPT_DETAIL}
 
-<tr class="phase-hdr"><td colspan="9">▶ VIEWS 5v — cross-year CKB pass (non-expanded runs; starts when all prep.ok)</td></tr>
+<tr class="phase-hdr"><td colspan="10">▶ VIEWS 5v — cross-year CKB pass (non-expanded runs; starts when all prep.ok)</td></tr>
 <tr>
   <td class="yr">Views (5v)</td>
   ${vc}<td class="dash" colspan="5">—</td>
@@ -373,7 +481,6 @@ HTML
 }
 
 write_once() {
-  # Capture render output first; only write the file if render succeeds
   local html
   html=$(render) || { printf 'Dashboard render failed\n' >&2; return 1; }
   printf '%s\n' "$html" > "$OUT"
