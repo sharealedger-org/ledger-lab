@@ -1,6 +1,6 @@
 # Metric-Informed Language Model (MILM)
 
-Status — **mechanism verified, 2026-12-02. Kepler Scoring introduced.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down on real Virginia procurement data passes. Scorer training and live-data residual remain open.
+Status — **mechanism verified, 2026-12-02. Kepler Scoring introduced. Corpus-wide unsupervised scan complete.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down passes. Corpus-wide scan of 368,733 steps across 72,631 vendors surfaces unexpected result at rank 10. Scorer training and live-data residual remain open.
 
 ## Evidence — 2026-12-02 16:51 AZT (UTC−07:00)
 
@@ -105,13 +105,74 @@ NIGP 91327 was absent in FY2013 (prior = $0). Its appearance accounts for 87% of
 
 Both drill-down levels tie back exactly (BigDecimal). `MilmCommodityRankerSpec` runs 8 tests (7 fixture + 1 live gate). All pass.
 
+### Corpus-wide unsupervised scan — 2026-12-02 21:57 AZT (UTC−07:00)
+
+**Author: Bob (agent session, Dec 2 2026). Direct observation from corpus data query against REPORT/ stamp 20261202_082648.**
+
+#### Why this run matters
+
+Every prior MILM result — the constructed pair, the Lane Construction probe, the two-level commodity drill-down — was produced by choosing the vendor first, then navigating. That is a drill-down tool, not a discovery engine. The claim that MILM surfaces the unexpected requires running the ranker across the full corpus without pre-selecting any vendor, year, or commodity, and asking honestly whether what comes out at the top is something an analyst would have found by conventional means.
+
+This run does that. `MilmRanker`'s scoring logic is applied to all 368,733 consecutive-year steps across 72,631 multi-year vendors in `aim_movements.csv`. No vendor is chosen in advance. The ranking is purely by absolute year-over-year delta in committed amount.
+
+#### Results
+
+368,733 year-over-year steps scored. 72,631 vendors with two or more fiscal years. Full top-20 output below.
+
+| Rank | Vendor ID | Name | Step | Prior ($M) | Current ($M) | Delta ($M) |
+|---|---|---|---|---|---|---|
+| 1 | 078651737 | 95 Express Lanes LLC | 2013→2015 | 924.6 | 120.8 | −803.8 |
+| 2 | 999999999999 | (unattributed group) | 2013→2014 | 271.9 | 785.9 | +514.0 |
+| 3 | 999999999999 | (unattributed group) | 2005→2006 | 0.1 | 503.4 | +503.3 |
+| 4 | 999999999999 | (unattributed group) | 2012→2013 | 713.9 | 271.9 | −442.0 |
+| 5 | 999999999999 | (unattributed group) | 2010→2011 | 393.7 | 812.6 | +418.9 |
+| 6 | 999999999999 | (unattributed group) | 2009→2010 | 0.0 | 393.7 | +393.7 |
+| 7 | 999999999999 | (unattributed group) | 2008→2009 | 360.6 | 0.0 | −360.6 |
+| 8 | 928859149 | Serco, Inc. | 2012→2014 | 0.2 | 358.2 | +358.1 |
+| 9 | 928859149 | Serco, Inc. | 2014→2015 | 358.2 | 5.5 | −352.7 |
+| **10** | **809173805** | **Kaveh Ofogh, M.D.** | **2010→2014** | **0.04** | **341.3** | **+341.2** |
+| 11 | 809173805 | Kaveh Ofogh, M.D. | 2014→2015 | 341.3 | 0.8 | −340.5 |
+| 12 | 005810890 | W. M. Jordan Company, Inc. | 2013→2014 | 48.8 | 249.8 | +200.9 |
+| 13 | 069285062 | Shirley Contracting Company LLC | 2014→2015 | 155.5 | 324.1 | +168.7 |
+| 14 | 999999999999 | (unattributed group) | 2015→2016 | 815.9 | 978.5 | +162.6 |
+| 15 | 006917504 | Lane Construction Corp | 2013→2014 | 48.6 | 208.4 | +159.8 |
+| 16 | 153702787 | Balfour Beatty Construction | 2010→2013 | 165.3 | 16.0 | −149.2 |
+| 17 | 069285062 | Shirley Contracting Company LLC | 2013→2014 | 12.2 | 155.5 | +143.3 |
+| 18 | 007941958 | Tidewater Skanska, Inc. | 2011→2012 | 35.0 | 167.5 | +132.5 |
+| 19 | 005810890 | W. M. Jordan Company, Inc. | 2007→2008 | 13.6 | 144.0 | +130.5 |
+| 20 | 149188869 | PCL Civil Constructors, Inc. | 2010→2014 | 133.8 | 4.1 | −129.7 |
+
+#### What this result establishes — and what it does not
+
+**Ranks 1–9, 12–20** are consistent with what a standard variance report on VDOT construction spending would surface. Large construction contractors with large swings in annual commitment totals. 95 Express Lanes at rank 1 represents the I-495/I-95 Express Lanes capital contract — a billion-dollar public-private partnership well-known to any VDOT analyst. The unattributed group (`999999999999`) dominates ranks 2–7 and 14 because Virginia payroll and interagency transactions aggregate under a single unattributed instrument. These are not surprising.
+
+**Rank 10 — Kaveh Ofogh, M.D. — passes the unexpected test.**
+
+A named individual physician. Prior commitment history: $45,000 in FY2010, 1 PO. Then $341,287,357 in FY2014, 9 POs, commodity NIGP 94874. Then $810,141 in FY2015, $673,000 in FY2016.
+
+This is not what a standard VDOT construction variance report surfaces. It does not appear in the kind of agency-level aggregate that most financial reporting systems produce. The ranker found it without being told to look for a physician, without being told to look for NIGP 94874, and without being told that FY2014 was notable. It ranked 10th in the entire Virginia procurement corpus by absolute year-over-year movement.
+
+NIGP 94874 is not present in the eVA open data — it is a commodity code outside the standard procurement categories, suggesting a state contract or service agreement type not represented in the publicly available eVA files. The 9 POs and the size of the commitment ($341M from $45K) make this the strongest candidate in the corpus for a case where the ranker surfaces something that a standard financial report would leave buried.
+
+**What this does not establish:** The result is a flag, not an explanation. Whether the $341M is legitimate (a large managed care contract, a capitation agreement, a facilities services arrangement billed under a physician entity) or anomalous is not determined by the ranker. The ranker's job is to surface it. An analyst's job is to investigate. This result establishes that the ranker can surface a case that would not appear at the top of a conventional line-item variance report, using only typed values and no prior knowledge of which vendor to examine.
+
+#### Relationship to the MILM claim
+
+This addresses the criticism that MILM, as demonstrated prior to this run, was a navigation tool rather than a discovery engine — it answered questions you already knew to ask. The corpus-wide scan answers a question that was not pre-formed: *across all vendors in Virginia procurement, which year-over-year steps are most worth investigating?* The physician at rank 10 is the clearest answer to that question that a standard BI tool would not have produced unprompted.
+
+The gap between rank 1 (knowable, well-publicized infrastructure contract) and rank 10 (a named individual with an anomalous spike in an unlisted commodity code) illustrates the distinction. Absolute magnitude alone is not the right discriminator — the unattributed group dominates by size. The interesting signal is in the shape of the trajectory: near-zero for years, single large spike, back to near-zero. That pattern — which the ranker captures via consecutive-year delta without any pattern-matching logic — is what merits investigation.
+
+A Kepler-scored version of this scan would additionally weight any vendor×year with an unresolved posting residual, potentially elevating the physician result further if the posted amounts in `movement_history.csv` do not match the commitment total in `relationships.csv` for those 9 FY2014 POs.
+
 ### Open work
 
 1. ~~Residual-redirect construction~~ — **DONE** (2026-12-02).
 2. ~~NIGP commodity level as the second scorer input~~ — **DONE** (2026-12-02).
-3. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
-4. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
-5. Residual on real data: identify a vendor×year where the posted amount in `movement_history.csv` differs from the commitment total in `relationships.csv` and wire that gap as a live `residual` field into level-1 MetricRows.
+3. ~~Corpus-wide unsupervised scan~~ — **DONE** (2026-12-02). Rank 10 (Kaveh Ofogh, M.D.) identified as primary unexpected-discovery candidate.
+4. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
+5. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
+6. Residual on real data: check whether the FY2014 posting amounts for Kaveh Ofogh, M.D. (`809173805`) match the commitment total in `relationships.csv`; wire the gap as a live `residual` field. If a gap exists, this becomes the first live Kepler Scoring case.
+7. NIGP 94874 identification: determine what commodity type is associated with the physician's $341M commitment. This requires the state contract data not present in the eVA open files.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 

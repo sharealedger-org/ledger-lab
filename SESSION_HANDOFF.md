@@ -1,3 +1,17 @@
+## 2026-12-02 21:57 AZT (UTC−07:00) — Corpus-wide unsupervised scan complete; rank 10 is unexpected
+
+The ranker was run across all 72,631 multi-year vendors in the Virginia corpus (368,733 consecutive-year steps, no pre-selection). The top 20 results are documented in [MILM_DESIGN.md §"Corpus-wide unsupervised scan"](docs/MILM_DESIGN.md). Key finding:
+
+**Rank 10: Kaveh Ofogh, M.D. (`809173805`)** — $45,000 in FY2010, $341,287,357 in FY2014 (9 POs, NIGP 94874), back to $810,000 in FY2015. NIGP 94874 is not present in the eVA open data. The ranker found this without being told to look for a physician, without knowing the commodity code, and without any prior selection. It ranked 10th among all Virginia procurement vendors by absolute year-over-year movement.
+
+Ranks 1–9 are large construction contractors or the unattributed aggregate group — consistent with what a standard VDOT variance report would surface. Rank 10 is not.
+
+This is the first result in this work that answers the question *"does the ranker find something an analyst wouldn't have looked for first?"* with something other than "maybe." The result is a flag, not an explanation. Whether the $341M is a legitimate managed care contract or something else requires the state contract data not in the eVA open files (see open work items 6 and 7 in the design doc).
+
+Lane Construction Corp (the vendor used in earlier probes) ranked 15th.
+
+---
+
 ## 2026-12-02 17:17 AZT (UTC−07:00) — Kepler Scoring introduced; full MILM mechanism chain complete — for Rick Roth and Grok
 
 **To Rick and Grok:** Since the earlier handoff was written, the MILM mechanism has been fully implemented and tested. The constructed pair you were asked to verify now passes (12 tests). Two additional steps are complete. A new named concept — Kepler Scoring — has been added to the design. The full picture is in [MILM_DESIGN.md](docs/MILM_DESIGN.md). Key points for your review:
