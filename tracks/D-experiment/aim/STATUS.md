@@ -1,5 +1,27 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-03 03:36 AZT (UTC−07:00) — MILM reporting views complete. 82 tests pass. Branch milm-reporting-views committed; full corpus run is next.**
+
+All five pre-aggregated MILM view outputs are implemented in `ReportingPass`. `MilmSession.loadFromReport()` replaces the 3.87M-row streaming path at session time. `NigpLabelExtract` (step `nle`) handles label decoration outside the engine path. Architecture gate declared at `tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md`. Branch `milm-reporting-views` committed at `8cd922e`. Next: merge PR → launch full corpus run → verify five new files appear in REPORT/.
+
+**What was built this session (2026-12-03, session 2):**
+- `ReportingPass.scala` — five new MILM hierarchical view outputs at extract time:
+  - `aim_summary.csv` — corpus-wide vendor count, spend, top commodity
+  - `aim_by_agency.csv` — per-agency totals with compact agency-code set accumulator (~324 codes max)
+  - `aim_by_vendor.csv` — per-vendor totals sorted by total_amount desc
+  - `aim_tuples.csv` — `(nigpClass, event, agencyName)` cell statistics (32,004 cells from live corpus)
+  - `aim_residuals.csv` — per-row anomaly scores relative to cell median
+- `MilmTupleIndex.scala` — `buildFromTuples(aimTuplesPath)`: fast index from `aim_tuples.csv` instead of 3.87M-row `relationships.csv`
+- `MilmSession.scala` — `loadFromReport(reportPath)`: standard session factory; also fixed `renderBiTable` MatchError (`sliding(2).map` → `collect`)
+- `NigpLabelExtract.scala` — new corpus utility (step `nle`): streams raw PO files → `aim_nigp_labels.csv` outside engine sort path
+- `LedgerApp.scala` — `nle` step registered
+- `MilmSessionSpec.scala` — fixture corrected: training FY2012–2013, scoring FY2014; 16/16 pass
+- Architecture gate: `MILM_REPORTING_VIEWS_GATE.md`
+- 82/82 tests pass across 6 specs
+
+**Key memory discipline decision:**
+Accumulators use `var Long` counters + `HashSet[agencyCode]` (~324 distinct values), never `HashSet[vendorId]` (would blow up at 72K vendors). This was the central design constraint preventing OOM during the `ReportingPass` scan.
+
 **2026-12-03 06:12 AZT (UTC−07:00) — Session complete. MilmSession infrastructure built. Zenodo record 24709912 ready to publish. Next: ReportingPass hierarchical views.**
 
 Session closed. See `docs/NEXT_SESSION_PLAN.md` for the full next-session plan.

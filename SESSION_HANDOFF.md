@@ -1,3 +1,72 @@
+## 2026-12-03 03:36 AZT (UTC−07:00) — MILM reporting views complete; branch milm-reporting-views committed; full corpus run next
+
+### What completed this session
+
+All five pre-aggregated MILM hierarchical view outputs are now implemented in `ReportingPass` and committed on branch `milm-reporting-views` (commit `8cd922e`). 82 tests pass across 6 specs.
+
+**Files changed:**
+
+| File | Change |
+|---|---|
+| `ReportingPass.scala` | Five new view writers: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv` |
+| `MilmTupleIndex.scala` | `buildFromTuples(aimTuplesPath)` — fast index from pre-aggregated `aim_tuples.csv` |
+| `MilmSession.scala` | `loadFromReport(reportPath)` factory; fix `renderBiTable` MatchError (`sliding(2).collect`) |
+| `NigpLabelExtract.scala` | New corpus utility (step `nle`): streams PO files → `aim_nigp_labels.csv` outside engine path |
+| `LedgerApp.scala` | `nle` step registered |
+| `MilmSessionSpec.scala` | Fixture corrected (training FY2012–2013, scoring FY2014); 16/16 pass |
+| `MILM_REPORTING_VIEWS_GATE.md` | Architecture gate declared |
+
+**Key memory constraint solved:**
+`ReportingPass` accumulators use `var Long` counters + `HashSet[agencyCode]` (~324 distinct codes, short strings). Never `HashSet[vendorId]` — that would blow up at 72K vendors. The by-vendor totals are computed by closing each vendor block during the streaming sort pass, not by accumulating ID sets.
+
+**Bug fixed (latent):**
+`MilmSession.renderBiTable` used `sliding(2).map { case Vector(a,b) => ... }` — a `MatchError` on single-year vendor sequences where sliding produces a 1-element window. Fixed to `sliding(2).collect { case Vector(a,b) => ... }`.
+
+**MilmSessionSpec fixture correction:**
+Prior design had `VendorAnomaly`'s own FY2014 observation in the training distribution, eliminating the rarity signal. Fixed: index built from FY2012–2013 only; FY2014 observations scored against that prior. Fixture amounts recalibrated so VA anomaly ($400K in absent cell) dominates VendorBaseline ($490K in known 4-obs cell).
+
+### Test results
+
+```
+MilmSessionSpec               16/16
+MilmTupleIndexSpec            14/14  (includes live gate: Kaveh Ofogh rank 1)
+MilmCrossInstrumentRankerSpec 15/15  (includes live gates: DOC×medical scan)
+MilmFixtureSpec                7/7
+MilmReportProbeSpec           13/13
+ReportingPassSpec             17/17
+─────────────────────────────
+Total                         82/82
+```
+
+### What to do next
+
+1. **Push branch and open PR** — `git push origin milm-reporting-views` → open PR against main
+2. **Merge PR** — owner reviews and merges (main is protected)
+3. **Launch full corpus run** — the next run will produce the five `aim_*.csv` files for the first time:
+   ```bash
+   bash scripts/run_full_corpus.sh   # or equivalent with slots=4
+   ```
+4. **Verify outputs** — after run completes, check:
+   ```
+   $HOME/workspace/va_fresh_root/output_full/REPORT/aim_summary.csv
+   $HOME/workspace/va_fresh_root/output_full/REPORT/aim_by_agency.csv
+   $HOME/workspace/va_fresh_root/output_full/REPORT/aim_by_vendor.csv
+   $HOME/workspace/va_fresh_root/output_full/REPORT/aim_tuples.csv
+   $HOME/workspace/va_fresh_root/output_full/REPORT/aim_residuals.csv
+   ```
+5. **Run `nle` step** — `ledger nle` once after corpus run to build `aim_nigp_labels.csv` (label decoration)
+6. **Open `MilmSession` from report** — test `MilmSession.loadFromReport(reportPath)` on the live REPORT/
+
+### Key paths
+
+- Branch: `milm-reporting-views` commit `8cd922e`
+- Architecture gate: `tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md`
+- Design: `docs/NEXT_SESSION_PLAN.md` (Steps 1–9)
+- Corpus output root: `$HOME/workspace/va_fresh_root/output_full/REPORT/`
+
+---
+
+
 ## 2026-12-02 21:57 AZT (UTC−07:00) — Corpus-wide unsupervised scan complete; rank 10 is unexpected
 
 The ranker was run across all 72,631 multi-year vendors in the Virginia corpus (368,733 consecutive-year steps, no pre-selection). The top 20 results are documented in [MILM_DESIGN.md §"Corpus-wide unsupervised scan"](docs/MILM_DESIGN.md). Key finding:
