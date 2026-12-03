@@ -55,15 +55,63 @@ The ranking and tie-back mechanism works. These claims are not yet supported:
 
 - A trained scorer has been built. No model has been trained on the Virginia event sequence.
 - The suggested drill-down helps an analyst find something a cube analyst would miss. That requires a blind analyst study.
-- The residual-redirect case (varying a reconciliation residual to change the top-ranked drill-down route). That is the next construction.
+- ~~The residual-redirect case~~ — **now demonstrated** in `MilmFixtureSpec` tests 11–15 (see below).
 - Advantage at corpus scale. The probe ran on annual commitment aggregates, not the full 15.9M-row movement history. Scale and memory behavior under the full event stream are not measured.
+- Residual on real data: the residual field is populated in the constructed fixture only. No live posting gap has been sourced from `movement_history.csv` yet.
+
+### Residual-redirect construction — PASS (2026-12-02 17:07 AZT)
+
+`MetricRow` gains a `residual: BigDecimal` field (default zero) and an `effectiveScore` method (`delta.abs + residual.abs`). `MilmRanker` gains `rankWithResidual` which sorts by effective score instead of raw delta. The original `rank` method is unchanged — zero residuals produce identical results.
+
+**Version C fixture** (Kepler's Mars):
+
+| Object | Raw delta | Residual | Effective score | Rank (delta only) | Rank (with residual) |
+|---|---|---|---|---|---|
+| Overtime (EXP270) | +$25 | $30 | **$55** | 2 | **1** |
+| Retirement (EXP243) | +$50 | $0 | $50 | 1 | 2 |
+| Salary (EXP6) | +$20 | $0 | $20 | 3 | 3 |
+
+By raw delta alone, retirement ranks first. With the overtime residual included, overtime ranks first. The labels are identical across both scorers; only the unresolved accounting gap changes the outcome.
+
+Five new tests in `MilmFixtureSpec` (tests 11–15). Key properties verified:
+- `rank()` ignores residuals and correctly ranks retirement #1 in Version C
+- `rankWithResidual()` correctly redirects to overtime #1 in Version C
+- Effective scores are exact: overtime = $55.00, retirement = $50.00
+- `rank()` and `rankWithResidual()` agree when all residuals are zero (versionA)
+- Drill-down ties back to `MetricRow.current` ($125.00), not the residual-inflated amount — the residual is an investigative signal, not a posting correction
+
+### Two-level linked drill-down (NIGP commodity) — PASS (2026-12-02 17:07 AZT)
+
+`MilmCommodityRanker` reads `relationships.csv` and produces a second tier of `MetricRow` instances — one per NIGP commodity code — from the YoY absolute-amount delta between the selected year and its prior year. It uses the same `MilmRanker.rank` and `MilmDrillDown.select` as level 1.
+
+**Live two-level gate: Lane Construction Corp (`006917504`), VDOT, FY2013→FY2014.**
+
+| Level | Dimension | Top ranked | Delta |
+|---|---|---|---|
+| 1 | Fiscal year | FY2014 | +$159,784,820 |
+| 2 | NIGP commodity | NIGP91327 (Highway Construction) | +$139,560,105 |
+
+Full level-2 ranking (top 5 of 10 commodity codes):
+
+| Rank | NIGP code | Description | Delta |
+|---|---|---|---|
+| **1** | 91327 | Highway and Road Construction | **+$139,560,105** |
+| 2 | 91371 | Road and Highway Maintenance | +$16,506,407 |
+| 3 | 74521 | Asphaltic Concrete, Hot Laid | +$3,297,537 |
+| 4 | 96872 | — | +$361,247 |
+| 5 | 90735 | — | +$40,000 |
+
+NIGP 91327 was absent in FY2013 (prior = $0). Its appearance accounts for 87% of the FY2014 total commitment increase. This is a **new line of business** — not growth in existing work but a category the vendor had not done for VDOT in the prior 7 years of the corpus.
+
+Both drill-down levels tie back exactly (BigDecimal). `MilmCommodityRankerSpec` runs 8 tests (7 fixture + 1 live gate). All pass.
 
 ### Open work
 
-1. Residual-redirect construction: add a reconciliation residual to a MetricRow and verify it redirects the top-ranked drill-down to a different route.
-2. NIGP commodity level as the second scorer input: wire the ranked commodity breakdown from `relationships.csv` as the next `MetricRow` set for a selected vendor×year.
+1. ~~Residual-redirect construction~~ — **DONE** (2026-12-02).
+2. ~~NIGP commodity level as the second scorer input~~ — **DONE** (2026-12-02).
 3. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
 4. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
+5. Residual on real data: identify a vendor×year where the posted amount in `movement_history.csv` differs from the commitment total in `relationships.csv` and wire that gap as a live `residual` field into level-1 MetricRows.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 

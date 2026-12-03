@@ -103,15 +103,60 @@ class MilmFixtureSpec extends AnyFunSuite {
 
   // ── 10. Tie-breaking: stable sort preserves input order on equal deltas ───────
   test("Tie-breaking: equal deltas resolve by input order (first row wins)") {
-    // Build two rows with identical absolute delta; first row in input should win.
     val rows = Vector(
       MetricRow("P.OBJ_A.2016/09", PROG1, "OBJ_A", PERIOD_CURRENT,
                 BigDecimal("100.00"), BigDecimal("150.00")),
       MetricRow("P.OBJ_B.2016/09", PROG1, "OBJ_B", PERIOD_CURRENT,
                 BigDecimal("200.00"), BigDecimal("250.00"))
     )
-    // Both have delta = +50.00; OBJ_A appears first in input.
     assert(MilmRanker.topObjectCode(rows) == "OBJ_A",
       "stable sort: first input row should win on equal delta")
+  }
+
+  // ── 11. Version C: rank (delta only) puts retirement #1 ──────────────────────
+  // Retirement delta (+$50) > Overtime delta (+$25) when residual is ignored.
+  test("Version C without residual: OBJ_RETIRE ranks #1 (larger raw delta)") {
+    assert(MilmRanker.topObjectCode(versionC) == OBJ_RETIRE,
+      "delta-only ranking must ignore residual field")
+  }
+
+  // ── 12. Version C: rankWithResidual puts overtime #1 — Kepler's Mars ─────────
+  // Overtime effective score = |+$25| + |$30| = $55 > Retirement $50 + $0 = $50
+  test("Version C with residual: OBJ_OVERTIME ranks #1 (residual redirects inquiry)") {
+    val top = MilmRanker.rankWithResidual(versionC).head.objectCode
+    assert(top == OBJ_OVERTIME,
+      s"residual-aware ranking must redirect to OBJ_OVERTIME, got $top")
+  }
+
+  // ── 13. residual-redirect: effective scores are correct ──────────────────────
+  test("Version C: overtime effectiveScore=$55, retirement effectiveScore=$50") {
+    val overtime   = versionC.find(_.objectCode == OBJ_OVERTIME).get
+    val retirement = versionC.find(_.objectCode == OBJ_RETIRE).get
+    assert(overtime.effectiveScore   == BigDecimal("55.00"),
+      s"overtime effectiveScore should be 55.00, got ${overtime.effectiveScore}")
+    assert(retirement.effectiveScore == BigDecimal("50.00"),
+      s"retirement effectiveScore should be 50.00, got ${retirement.effectiveScore}")
+  }
+
+  // ── 14. residual-redirect: without residual field the pure-delta ranker is unaffected
+  test("rank() (delta only) is unaffected by residual field — versionA still correct") {
+    // versionA has no residuals; both rank() and rankWithResidual must agree
+    assert(MilmRanker.rank(versionA).head.objectCode ==
+           MilmRanker.rankWithResidual(versionA).head.objectCode,
+      "rank and rankWithResidual must agree when all residuals are zero")
+  }
+
+  // ── 15. drill-down on residual-carrying metric includes residual in result ────
+  test("Drill-down on overtime (residual=$30): tieback uses current amount only, not residual") {
+    // The detail slice ties back to MetricRow.current ($125.00), not current+residual.
+    // The residual is an investigative signal; it does not inflate the posted amount.
+    val overtimeId = versionC.find(_.objectCode == OBJ_OVERTIME).get.metricId
+    val dd = MilmDrillDown.select(overtimeId, versionC) match {
+      case Right(r) => r
+      case Left(e)  => fail(e)
+    }
+    assert(dd.parentAmount == BigDecimal("125.00"),
+      s"parentAmount must be posted current amount 125.00, not residual-inflated, got ${dd.parentAmount}")
+    assert(dd.tieback, s"tie-back failed: ${dd.sliceSum} != ${dd.parentAmount}")
   }
 }

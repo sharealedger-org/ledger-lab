@@ -26,12 +26,18 @@ package org.universalledger.foundation.va.corpus
 object MilmFixture {
 
   /** One typed metric observation.
-   *  @param metricId   qualified metric ID: "<programId>.<objectCode>.<period>"
-   *  @param programId  Virginia program dimension (independent of objectCode)
-   *  @param objectCode Virginia expenditure-object classification code
-   *  @param period     fiscal period (YYYY/MM)
-   *  @param prior      amount in the prior period
-   *  @param current    amount in the current period
+   *  @param metricId    qualified metric ID: "<programId>.<objectCode>.<period>"
+   *  @param programId   Virginia program dimension (independent of objectCode)
+   *  @param objectCode  Virginia expenditure-object classification code
+   *  @param period      fiscal period (YYYY/MM)
+   *  @param prior       amount in the prior period
+   *  @param current     amount in the current period
+   *  @param residual    reconciliation residual: expected current amount minus actual posted
+   *                     amount, as computed by the deterministic accounting path.
+   *                     Zero means fully reconciled.  Non-zero means an unresolved gap
+   *                     exists between what the posting rules expect and what the event
+   *                     stream shows.  This is the Kepler's Mars input: the discrepancy
+   *                     is a first-class typed signal, not a data-quality error to discard.
    */
   case class MetricRow(
     metricId:   String,
@@ -39,9 +45,17 @@ object MilmFixture {
     objectCode: String,
     period:     String,
     prior:      BigDecimal,
-    current:    BigDecimal
+    current:    BigDecimal,
+    residual:   BigDecimal = BigDecimal(0)
   ) {
     def delta: BigDecimal = current - prior
+
+    /** Effective investigative score: absolute raw delta plus absolute residual.
+     *  The residual raises the investigation priority of a metric whose current
+     *  value is not yet settled — a larger unresolved gap means more unexplained
+     *  movement worth inspecting, independent of the gross direction of change.
+     */
+    def effectiveScore: BigDecimal = delta.abs + residual.abs
   }
 
   /** A detail record for drill-down: individual source event that contributes to a MetricRow. */
@@ -74,6 +88,32 @@ object MilmFixture {
     row(PROG1, OBJ_SALARY,   BigDecimal("800.00"), BigDecimal("820.00")),
     row(PROG1, OBJ_OVERTIME, BigDecimal("100.00"), BigDecimal("170.00")),
     row(PROG1, OBJ_RETIRE,   BigDecimal("100.00"), BigDecimal("110.00"))
+  )
+
+  // ── Held-out Version C — residual-redirect (Kepler's Mars) ──────────────────
+  // Both totals again go from $1,000 to $1,100 (+$100).
+  // Salary: $800 → $820 (+$20), no residual.
+  //
+  // Raw deltas alone:
+  //   Overtime:   $100 → $125 (+$25)   ← smaller raw delta
+  //   Retirement: $100 → $150 (+$50)   ← larger raw delta → would rank #1 by delta alone
+  //
+  // With residuals (deterministic accounting found a posting gap):
+  //   Overtime residual: $30  (expected $125 posted, only $95 arrived → gap=$30)
+  //   Retirement residual: $0  (fully reconciled)
+  //
+  // Effective scores:
+  //   Overtime:   |+$25| + |$30| = $55   ← ranks #1 when residual is included
+  //   Retirement: |+$50| + |$0|  = $50   ← ranks #2
+  //
+  // The discrepancy on overtime raises its investigation priority above retirement,
+  // even though retirement's raw movement was larger.  This is the Kepler's Mars
+  // behavior: the unresolved gap redirects the inquiry.
+  val versionC: Vector[MetricRow] = Vector(
+    row(PROG1, OBJ_SALARY,   BigDecimal("800.00"), BigDecimal("820.00")),
+    MetricRow(s"$PROG1.$OBJ_OVERTIME.$PERIOD_CURRENT", PROG1, OBJ_OVERTIME, PERIOD_CURRENT,
+              BigDecimal("100.00"), BigDecimal("125.00"), residual = BigDecimal("30.00")),
+    row(PROG1, OBJ_RETIRE,   BigDecimal("100.00"), BigDecimal("150.00"))
   )
 
   // ── Held-out Version B ───────────────────────────────────────────────────────
