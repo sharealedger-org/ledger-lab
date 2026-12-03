@@ -1,3 +1,63 @@
+## 2026-12-03 06:48 AZT (UTC−07:00) — Parallelism finding: chainWidth must equal lanes for monthly IL; two engine/orchestration items queued
+
+### What completed this session (continued from 04:28 entry below)
+
+**Dashboard unification — committed `841a7a4`**
+
+- `dashboard_phase2_derived.sh` deleted (failed historical artifact, no active dependency)
+- `dashboard_full_corpus.sh` router block stripped — script is now a direct terminal dashboard, no flags needed
+- `corpus_dashboard_html.sh` now has projection ETA + rows-handled (ported from terminal), retries/fail-markers cards, per-worker reporting rows
+- `open_run_windows.sh` rewritten: GUI → starts `--watch` as detached background process + `open corpus_dashboard.html` (VS Code/browser, no Terminal window); headless/SSH → `exec`s terminal dashboard directly; detection via `pgrep -x loginwindow`
+- `AGENTS.md` and `docs/CORPUS_DASHBOARD.md` updated: HTML is primary, terminal is headless fallback, `open_run_windows.sh` is single entry point
+
+**Parallelism analysis — two findings from live run `20261203_035700`**
+
+**Finding 1 (orchestration bug — fix before next measured run):**
+`chainWidth=2` serializes year posting unnecessarily. Monthly IL (`--periodGranularity monthly`) means each year's posting is completely independent — `post.scala` reads only that year's SortedJE files, opens the LDGR for that year only (creates it from zero if absent), and never reads prior-year output. The serial-within-year dependency (month 01 → month 02 → … → month 12) is handled inside the single-JVM scan, not between JVM invocations. There is **no cross-year dependency** at all.
+
+Consequence: `chainWidth` should equal `lanes` for monthly runs. On this 4-slot machine, all 14 years should post simultaneously. Current run at `chainWidth=2` is processing ~2 years at a time and will take ~6 hours total. With `chainWidth=4`, the wall time collapses to approximately the longest single year (~74 min for FY04 on this machine).
+
+**Fix:** `run_full_corpus.sh` should auto-set `chainWidth=lanes` when `periodGranularity=monthly`. Hardcoded `chainWidth=2` default is a legacy of the annual design where year N's closing balance seeded year N+1's opening — that chain dependency doesn't exist in the monthly case.
+
+**Finding 2 (Scala engine opportunity — annual runs):**
+For annual-granularity runs (`--periodGranularity annual`), SJEs are currently regenerated with annual period keys (`transFiscalPeriod = "2003"` instead of `"0003/01"`). This is unnecessary: `post.scala` could accept a `--postGranularity annual` parameter that truncates the month suffix from the match-merge key at posting time, leaving the existing monthly SJEs unchanged.
+
+However: the CKB views (`5v`) produce `view_monthly_order_volume.csv` by aggregating `transFiscalPeriod` from the SJE stream. With annual IL, that view cannot be satisfied from the LDGR — it requires a second read of the SJEs. Monthly IL avoids this second scan: the monthly breakdowns are already in the LDGR. This means **the monthly IL run is not just a granularity preference — it is the lower-cost design** for the full CKB view pipeline.
+
+### Current run status (06:48 AZT, 2h51m elapsed)
+
+Run `20261203_035700` (PID 7842, `chainWidth=2`) — this is **not** the measured CCP1 monthly run; it is a correctness verification run on the new MILM reporting views. The measured run with the parallelism fix comes next.
+
+| Phase | Status |
+|---|---|
+| JE Gen | 13/14 done (FY13 running); FY14/15/16 done out of order |
+| Chain (posting) | 7/14 done: FY03–07 ✓, chain wall FY03=59m FY04=74m FY05=35m FY06=31m FY07=26m |
+| Report sort | 4/14 done: FY03–06 ✓ |
+| Reporting | waiting |
+
+Projected completion at `chainWidth=2`: posting ~09:00 AZT, reporting ~11:00 AZT.
+
+### Queued work items (implement before next measured run)
+
+**Item 1 — Orchestration fix (Bash, `run_full_corpus.sh`):**
+When `--periodGranularity monthly`, auto-set `CHAIN_WIDTH=$LANES` (or accept an explicit override). Document the dependency rule in a comment: "monthly IL: no cross-year posting dependency; annual IL: year N closes into year N+1 opening balance — chain must be ordered." This is a 3-line Bash change.
+
+**Item 2 — Annual process without SJE regen (Scala, `post.scala` + `LedgerApp`):**
+Add `--postGranularity annual|monthly` to `LedgerApp` step 3. When `annual`: truncate `transFiscalPeriod` to the year component before the match-merge key (`"0003/01"` → `"0003"`). The SJEs remain monthly; the LDGR accumulates annual balances. This avoids regenerating 14 × 12 monthly SJE files just to change the posting key granularity. Document the tradeoff: annual IL requires a second SJE scan for monthly views; monthly IL avoids it.
+
+### Next measured run (after Item 1 is implemented)
+
+```bash
+bash scripts/run_full_corpus.sh \
+  --vendorMaster data/VendorMaster_full.csv \
+  --ttlType B --lanes 4 --reportWorkers 4
+  # chainWidth will auto-derive to 4 from lanes when periodGranularity=monthly
+```
+
+Expected improvement: posting wall ~74 min (FY04, longest year) instead of ~6 hours. This is the CCP1 monthly corpus run suitable for the cost curves.
+
+---
+
 ## 2026-12-03 04:28 AZT (UTC−07:00) — MILM reporting views committed; corpus run live; dashboard improved; RKR correspondence started
 
 ### What completed this session

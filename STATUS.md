@@ -189,17 +189,18 @@ This is exploratory, not a replicated cost point or launch admission. See
 
 ## Current checkpoint
 
-**2026-12-02 full corpus run complete; slots=4 optimization in progress:**
-Full 14-year corpus run stamp `20261202_082648` (build `120e2a9`, TTL type B) completed
-wall-clock **~6h 01m** (08:26:48 → 14:27:34 AZT). VendorMaster_full.csv (77,153 vendors);
-slots=2 (plan: reserve_cpus=1, reserve_mib=4096 → 2 detected slots); report_sort_width=2.
-Key phases: prep all done 10:34, chain all done 12:11, all sorts done 12:28, reporting done 14:27.
-REPORT_COMPLETE confirmed. Combine finished before this session.
-Optimization #1 (stream report-sort per year — sorts already start per-year per wallclock CSV;
-slot_width=4 is the main gain) implemented in `run_full_corpus.sh` chain worker this session.
-Next run: slots=4, sort_width=4, 4 report workers; projected ~2h 30m. Admission defaults already
-set to `reserve_cpus=0 reserve_mib=0` (from previous session). Reference tables now populated
-(Fund, Object, Program, Source, Agency). See `SESSION_HANDOFF.md` and `tracks/D-experiment/STATUS.md`.
+**2026-12-03 parallelism finding — chainWidth=lanes required for monthly IL:**
+Run `20261203_035700` (PID 7842, TTL type B, `chainWidth=2`, 4 slots) is in progress.
+Confirmed: monthly IL posting has **no cross-year dependency** — each year's `post.scala` invocation
+is fully independent. `chainWidth=2` unnecessarily serializes years. Fix: auto-set `chainWidth=lanes`
+when `periodGranularity=monthly`. Implemented in `run_full_corpus.sh` this session.
+Current run is a correctness check for new MILM reporting views, not the measured CCP1 run.
+Next run with `chainWidth=4` projected: posting wall ~74 min (longest year FY04), total ~2.5h.
+Two queued items: (1) orchestration auto-derive done; (2) `--postGranularity annual` Scala engine
+change to avoid SJE regen for annual IL runs — deferred to next session.
+Dashboard unified: HTML primary (`corpus_dashboard_html.sh`), terminal headless fallback;
+`open_run_windows.sh` auto-detects GUI vs SSH; both committed `841a7a4`.
+See `SESSION_HANDOFF.md` for full analysis and `tracks/D-experiment/ccp/STATUS.md` for CCP context.
 
 **2026-11-17 final output audit:** Three reporting workers finished in80m37s.
 The303 relationship-share precision correction matches all4756111 baseline

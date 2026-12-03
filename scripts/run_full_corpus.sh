@@ -155,7 +155,7 @@ ROOT="$HOME/workspace/va_fresh_root"
 LOGS="$HOME/workspace/va_fresh_logs"
 YEARS="03,04,05,06,07,08,09,10,11,12,13,14,15,16"
 LANES=4
-CHAIN_WIDTH=2
+CHAIN_WIDTH=""          # auto-derived below after arg parsing: monthly→lanes, annual→2
 GRANULARITY="monthly"
 TTL_TYPE="E"
 VENDOR_MASTER=""
@@ -183,6 +183,20 @@ while [[ $# -gt 0 ]]; do
 done
 
 OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
+
+# ── chain width auto-derivation ───────────────────────────────────────────────
+# monthly IL: each year's posting is fully independent (no cross-year ledger carry-forward).
+#   All years can post simultaneously → chainWidth = lanes.
+# annual IL: year N's closing balance seeds year N+1's opening balance via LDGR_OPENING.
+#   Years must be posted in order → chainWidth = 2 (conservative default; explicit override allowed).
+if [[ -z "$CHAIN_WIDTH" ]]; then
+  if [[ "$GRANULARITY" == "monthly" ]]; then
+    CHAIN_WIDTH=$LANES
+  else
+    CHAIN_WIDTH=2
+  fi
+fi
+
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
 for limit in "$LANES" "$CHAIN_WIDTH" "${REPORT_SORT_WIDTH:-2}" "${REPORT_WORKERS:-1}"; do
   if [[ ! "$limit" =~ ^[1-9][0-9]{0,3}$ ]]; then
