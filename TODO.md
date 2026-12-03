@@ -25,6 +25,18 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **GERS-005: ARE IPID-partitioned output for parallel posting — implement before next CCP1 measured run.**
+  Design recorded in [`docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`](docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md) (GERS-005).
+  Three changes required (all Scala/Bash, no financial logic changes):
+  1. `standardizeAndSort.scala`: accept `--partitions N`; route output rows by `IPID.toLong % N`
+     at sort time → `SortedJEFY{yr}_p{k}_{YYYY}_{MM}_exp.csv` per partition, same sort contract.
+  2. `LedgerApp` step `2m`: skip entirely when monthly + partitioned (month files non-overlapping);
+     run per-partition for annual.
+  3. `run_full_corpus.sh` chain worker: dispatch N posting workers after `prep.ok`; concat
+     `LDGR{yr}_p{k}.csv` files in partition order to `LDGR{yr}.csv`.
+  At `partitions=4` on a 4-slot Mac: posting wall time ≈ longest single partition
+  (~18 min) vs. current ~74 min per year at `chainWidth=4`. See GERS-005 for full contract.
+
 - [x] 2026-12-02: **LRU eviction for `Spills` and `ReportingSums` — scales correctly as DAG views multiply.**
   Replaced `mutable.HashMap` in `ReportingSupport.Spills` and `ReportingSums` with
   `java.util.LinkedHashMap(capacity+1, 0.75f, accessOrder=true)`. On new-key count-capacity hit,
