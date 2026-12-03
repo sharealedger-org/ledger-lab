@@ -1,3 +1,42 @@
+## 2026-12-03 07:10 AZT (UTC−07:00) — Session close; run in progress; GERS-005 designed
+
+### Run status at close (07:10 AZT, 3h13m elapsed)
+
+Run `20261203_035700` (PID 7842, `chainWidth=2`) is healthy and progressing.
+
+| Phase | Done | Active | Remaining |
+|---|---|---|---|
+| JE Gen (prep) | 14/14 ✓ | — | — |
+| Chain (posting) | 9/14 (FY03–09) | FY10, FY11 | FY12–16 |
+| Report sort | 9/14 (FY03–09) | — | FY10–16 |
+| Reporting | — | waiting | — |
+
+Projected chain completion: ~09:30 AZT. Reporting ~11:30 AZT.
+Run will complete unattended. Check `corpus_wallclock_20261203_035700.csv` for `corpus_end_ok`.
+
+### Session summary — all commits on `milm-reporting-views`
+
+| Commit | Description |
+|---|---|
+| `841a7a4` | Dashboard unification: HTML primary, terminal headless fallback, `open_run_windows.sh` GUI/headless routing, projection ETA + rows-handled ported to HTML |
+| `aa5e880` | `run_full_corpus.sh`: auto-derive `chainWidth=lanes` for monthly IL |
+| `b5f4b81` | GERS-005 design recorded in gap register and TODO |
+| `2aa333a` | GERS-005 dashboard contract in gap register + CORPUS_DASHBOARD.md |
+
+### Key findings this session
+
+1. **`chainWidth=2` was wrong for monthly IL** — fixed. Next run auto-derives `chainWidth=4` from lanes.
+2. **GERS-005**: ARE IPID-partitioned output — full design in `docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`. Monthly month files are non-overlapping in key space (period is last sort key) → no 2m merge needed per partition. Dashboard expand/collapse contract specified.
+3. **Dashboard unified**: one HTML dashboard (VS Code), one terminal fallback (SSH). `open_run_windows.sh` auto-detects GUI vs headless via `pgrep -x loginwindow`. No more phantom routing.
+
+### Next session starting point
+
+1. **Wait for this run to complete** — verify MILM reporting view outputs in `$OUT/REPORT/aim_*.csv`
+2. **Implement GERS-005** — three changes: `standardizeAndSort.scala --partitions N`, `LedgerApp 2m` skip for monthly, `run_full_corpus.sh` concat. Then dashboard expand/collapse in same commit.
+3. **Launch measured CCP1 monthly run** — `bash scripts/run_full_corpus.sh --vendorMaster data/VendorMaster_full.csv --ttlType B --lanes 4 --reportWorkers 4` (chainWidth auto=4, partitions TBD)
+
+---
+
 ## 2026-12-03 06:48 AZT (UTC−07:00) — Parallelism finding: chainWidth must equal lanes for monthly IL; two engine/orchestration items queued
 
 ### What completed this session (continued from 04:28 entry below)
