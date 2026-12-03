@@ -169,10 +169,13 @@ A Kepler-scored version of this scan would additionally weight any vendor×year 
 1. ~~Residual-redirect construction~~ — **DONE** (2026-12-02).
 2. ~~NIGP commodity level as the second scorer input~~ — **DONE** (2026-12-02).
 3. ~~Corpus-wide unsupervised scan~~ — **DONE** (2026-12-02). Rank 10 (Kaveh Ofogh, M.D.) identified as primary unexpected-discovery candidate.
-4. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
-5. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
-6. Residual on real data: check whether the FY2014 posting amounts for Kaveh Ofogh, M.D. (`809173805`) match the commitment total in `relationships.csv`; wire the gap as a live `residual` field. If a gap exists, this becomes the first live Kepler Scoring case.
-7. NIGP 94874 identification: determine what commodity type is associated with the physician's $341M commitment. This requires the state contract data not present in the eVA open files.
+4. ~~Cross-hierarchy tuple index~~ — **DONE** (2026-12-03). See §"Cross-hierarchy tuple model" below.
+5. Scorer training on event sequence: define the training contract for the Virginia ordered event data, once the new corpus run (stamp `20261202_154905`) completes and the eVA crosswalk v2 provides matched PO-to-payment sequences.
+6. Blind analyst study design: define what "finding something beyond a conventional report" means operationally, so the later case has a falsifiable criterion.
+7. Residual on real data: check whether the FY2014 posting amounts for Kaveh Ofogh, M.D. (`809173805`) match the commitment total in `relationships.csv`; wire the gap as a live `residual` field. If a gap exists, this becomes the first live Kepler Scoring case.
+8. NIGP 94874 identification: determine what commodity type is associated with the physician's $341M commitment. The live gate reveals the agency is Dillwyn Correctional Center — a Department of Corrections facility. A physician with $341M at a prison facility under NIGP 94 (Medical/Health) in a single fiscal year warrants investigation.
+9. Cross-instrument co-movement ranker: given a partial tuple (agency, commodity class), surface all vendor×year cells with anomalous cross-hierarchy scores — the "inventory/loss" analog.
+10. Python tuple model: train on (nigpClass, event, agencyName, year) → predict amount quantile; score held-out cells; validate that the model's prediction error correlates with the tuple anomaly score from the Scala index.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 
@@ -261,3 +264,103 @@ Kepler's Mars example motivates a stronger behavior. A discrepancy can change wh
 Paper 2's “See Spot Run” example explains why the economic scorer receives types and values directly. Place names can share linguistic fragments even when their transactions share no economic relationship. CKB should produce structured measures and linked slices. Language is used for labels and interaction. The native model can learn from ordered event data where the task requires detail that a reporting aggregate discards.
 
 Rick Roth's actuarial example separates two predictions. A supervised model can score a defined outcome such as future claim cost against a holdout. Its actual-versus-expected result could become an input to MILM, which would suggest where to inspect the difference. The constructed ledger checks whether the mechanism works. A later case should establish whether the suggested path helps an analyst discover something beyond a conventional report or scoring baseline.
+
+## Cross-hierarchy tuple model
+
+### Evidence — 2026-12-03 (UTC−07:00)
+
+**Author: Bob (agent session, Dec 3 2026). Direct observation from Scala test run and corpus data query.**
+
+#### Motivation
+
+All prior MILM work ranked metrics within a single hierarchy: either vendor×year (supply side) or vendor×year×commodity (supply side detail). The ranker answered questions about one instrument in isolation. It could not detect cross-hierarchy anomalies — cases where the intersection of the supply-side and receiving-side hierarchies is itself anomalous, independent of whether either side is unusual alone.
+
+The two hierarchies in Virginia procurement:
+
+**Government hierarchy (receiving side):**
+```
+Function (10 total: Transportation, Education, Administration of Justice, ...)
+  └── Program → Sub-program
+        └── Agency (323 agencies)
+              └── Fund
+```
+
+**Procurement hierarchy (supply side):**
+```
+Vendor (77,153 instruments)
+  └── NIGP class (2-digit: 91=Construction, 94=Medical/Health, ...)
+        └── NIGP commodity (5-digit)
+              └── Event type (COMMITMENT → EXPENSE_PAYMENT)
+                    └── Fiscal year
+```
+
+Each row in `relationships.csv` is an **intersection point** — a moment where a supply-side vendor met a receiving-side agency through a specific commodity category and transaction type. The claim: some cross-hierarchy combinations are structurally common (construction vendor × transportation agency × COMMITMENT) and some are structurally rare (medical vendor × transportation agency × COMMITMENT). An observation in a rare cell is anomalous regardless of its absolute magnitude.
+
+#### Design
+
+`MilmTupleIndex` reads `relationships.csv` in one streaming pass and builds a joint distribution over `(nigpClass, event, agencyName)` cells. For each cell it records the observation count and sorted amount vector.
+
+**Anomaly score** for one `TupleObservation`:
+
+```
+anomalyScore = |amount − cellMedian| × (1 + rarityPenalty)
+rarityPenalty = max(0, 5 − cellObservationCount)
+```
+
+A cell with 0 prior observations gets `rarityPenalty=5`, so `anomalyScore = amount × 6`. A cell with ≥5 prior observations gets no rarity bonus — only the amount residual from the median drives the score.
+
+**Partial-tuple completion**: given `(nigpClass, event)`, returns ranked agencies by p95 amount. Given `(agencyName, event)`, returns ranked commodity classes by p95. This is the cross-hierarchy interaction layer: a user supplies one side of the intersection and the index completes the other.
+
+#### Results — 2026-12-03
+
+`MilmTupleIndexSpec` runs 13 tests (10 fixture + 2 live gates + 1 construction check). All 13 pass. Total test suite: 346 tests, all pass.
+
+**Constructed fixture — PASS**
+
+Three vendors with planted cross-hierarchy patterns:
+- `VendorMedical`: class 94 × Health Dept — trained, 4 observations, median=$505K
+- `VendorConstruct`: class 91 × VDOT — trained, 4 observations
+- `VendorAnomaly`: class 94 × VDOT — absent from training (cell count=0)
+
+`VendorAnomaly` with $200K ranks #1 over `VendorMedical` with $490K (near-median), despite having a smaller raw amount. The rarity of the medical×VDOT cell drives its score to $1,200,000 (= $200K × 6) vs. $15,000 (= |$490K − $505K| × 1) for the known cell.
+
+**Corpus live gate — PASS**
+
+Full corpus index: **32,004 distinct `(nigpClass, event, agencyName)` cells** from 3.87M relationship rows.
+
+VDOT construction cell (`91, COMMITMENT, Virginia Department of Transportation`):
+- 8,752 observations — the most populated construction cell in the corpus
+- Median: $9,701 — VDOT has many small commodity line items
+- p95: $7,857,194
+
+**Kaveh Ofogh M.D. vs. Lane Construction — Anomaly comparison — PASS**
+
+The live gate directly tests the core claim: Kaveh Ofogh's cross-hierarchy position is more anomalous than Lane Construction's, even though Lane Construction's raw FY2014 amount ($139.7M) is smaller than Kaveh Ofogh's ($341.1M).
+
+| Vendor | FY2014 Amount | Cell | Cell Obs | Anomaly Score |
+|---|---|---|---|---|
+| Kaveh Ofogh M.D. (809173805) | $341,120,000 | (94, COMMITMENT, Dillwyn Correctional Center) | 89 | **$341,098,384** |
+| Lane Construction (006917504) | $139,685,113 | (91, COMMITMENT, Virginia Dept of Transportation) | 8,752 | $139,675,412 |
+
+**New finding from the live gate**: The agency for Kaveh Ofogh's FY2014 $341M commitment is **Dillwyn Correctional Center** — a Department of Corrections prison facility. The prior analysis had the agency as `0` (unattributed) because `aim_movements.csv` does not carry the agency breakdown. The tuple index reads `relationships.csv` directly and finds the actual agency name. A physician (`instTypeID=EXP`) with a $341M medical services commitment to a Department of Corrections facility in a single fiscal year is the cross-hierarchy anomaly the tuple model is designed to surface.
+
+The anomaly scores are close because both vendors operate at large scale. The distinction is in the **cell structure**:
+- Lane Construction's cell (`91, COMMITMENT, VDOT`) has 8,752 prior observations — it is the most common procurement relationship in the corpus. Its $139.7M is large but the cell median is $9,701, so the amount residual is $139.7M − $9.7K ≈ $139.7M. Score ≈ $139.7M × 1 = $139.7M.
+- Kaveh Ofogh's cell (`94, COMMITMENT, Dillwyn Correctional Center`) has 89 prior observations, giving `rarityPenalty = max(0, 5−89) = 0` — no rarity bonus. Score ≈ $341.1M × 1 = $341.1M. The score is dominated by the raw amount because even with 89 observations, the median for a medical×prison cell is far below $341M.
+
+The correct anomaly signal for Kaveh Ofogh is therefore: **a $341M medical commitment to a prison facility, in a cell where even the top-5 prior observations are likely far below that scale**. The rarity bonus would apply to a smaller vendor doing any amount in this cell for the first time.
+
+#### What this establishes — and what it does not
+
+**Established:**
+- The cross-hierarchy joint distribution is non-uniform. The 32,004 observed cells from ~3.2M theoretical combinations confirms the sparsity.
+- The tuple anomaly scorer surfaces Kaveh Ofogh as more anomalous than Lane Construction in terms of raw amount residual against the cell distribution.
+- Partial-tuple completion works in both directions: (class, event) → agencies, (agency, event) → classes.
+- The constructed fixture confirms the structural rarity signal: a $200K observation in an absent cell outranks a $490K observation in a 4-observation cell.
+- **New evidence**: the agency for Kaveh Ofogh's $341M is Dillwyn Correctional Center (DOC), not an unattributed aggregate. This is a more specific and more anomalous cross-hierarchy position than previously known.
+
+**Not yet established:**
+- The rarity penalty parameters (5-observation threshold, ×6 multiplier) are heuristic. A trained model would learn the right weights from held-out evaluation.
+- The cross-instrument co-movement ranker — given a partial tuple, find all vendor×year cells with anomalous joint scores — is not yet built. That is the "inventory/loss" analog: surfacing vendors who appear in an unusual cell together across related commodity classes.
+- The Python prediction model that learns the full joint distribution and scores held-out cells is not yet built.
+

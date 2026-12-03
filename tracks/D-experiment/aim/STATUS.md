@@ -1,5 +1,36 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-03 06:12 AZT (UTC−07:00) — Session complete. MilmSession infrastructure built. Zenodo record 24709912 ready to publish. Next: ReportingPass hierarchical views.**
+
+Session closed. See `docs/NEXT_SESSION_PLAN.md` for the full next-session plan.
+
+**What was built this session (2026-12-03):**
+- `MilmTupleIndex` — cross-hierarchy joint distribution, `rank` + `rankWithResidual` (Kepler), `residual` field on `TupleObservation`. 13 tests pass.
+- `MilmResidualJoin` — one-pass join of `aim_movements.csv` × `aim_balances.csv` → Kepler residual per vendor×year.
+- `MilmSession` — stateful exploration session with three render modes: `renderBiTable` (Output A — standard BI variance table), `renderAnomalySurface` (Output B — cross-hierarchy anomaly ranking), `renderNarrative` (Output C — typed facts for LLM narration). `complete()` and `completeWithResidual()` for progressive dimension binding.
+- `MilmSessionSpec` — 15 fixture tests pass. Live gate deferred (requires `aim_tuples.csv` from next corpus pass).
+- `MilmCrossInstrumentRankerSpec` — written but not yet run (live gates require `aim_tuples.csv`).
+- Zenodo record 24709912: 18/18 files uploaded (11.41 GB), ready to publish.
+
+**Key architectural decision:**
+The session infrastructure exposed that `relationships.csv` (3.87M rows) is too large to load raw at interaction time. The fix is a family of pre-aggregated hierarchical views produced during the corpus pass: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv`, `aim_nigp_labels.csv`. Design in `docs/NEXT_SESSION_PLAN.md`.
+
+**2026-12-03 05:31 AZT (UTC−07:00) — Cross-hierarchy tuple index PASS. 346 tests, 0 failed. New finding: Kaveh Ofogh agency = Dillwyn Correctional Center.**
+
+`MilmTupleIndex` and `MilmTupleIndexSpec` added to the `corpus` package. The index reads `relationships.csv` in one streaming pass and builds a joint distribution over `(nigpClass, event, agencyName)` cells — the intersection of the government hierarchy (receiving side: agency) and the procurement hierarchy (supply side: NIGP class). 13 new tests (10 fixture + 2 live gates + 1 construction check). All pass. 346 tests total, 0 failed.
+
+Key results:
+- Corpus index: 32,004 distinct `(nigpClass, event, agencyName)` cells from 3.87M relationship rows.
+- VDOT construction cell: 8,752 observations, median=$9,701, p95=$7,857,194.
+- Kaveh Ofogh (809173805) FY2014: anomaly score $341,098,384 — cell = (94, COMMITMENT, **Dillwyn Correctional Center**).
+- Lane Construction (006917504) FY2014: anomaly score $139,675,412 — cell = (91, COMMITMENT, Virginia Dept of Transportation).
+- **New finding**: Kaveh Ofogh's agency is Dillwyn Correctional Center (DOC), not `0` (unattributed). Prior analysis read only `aim_movements.csv` which lacks agency breakdown. The tuple index reads `relationships.csv` directly and resolves the actual agency.
+- Constructed fixture confirms structural rarity signal: a $200K observation in an absent cell (medical×VDOT) scores $1,200,000 vs. $15,000 for a $490K observation in a 4-observation known cell.
+
+Partial-tuple completion implemented in both directions: `(nigpClass, event) → agencies ranked by p95` and `(agencyName, event) → commodity classes ranked by p95`.
+
+Design rationale in `docs/MILM_DESIGN.md` §"Cross-hierarchy tuple model".
+
 **2026-12-02 16:16 AZT (UTC−07:00) — MILM real-data probe PASS on saved REPORT/. 319 tests, 0 failed.**
 
 `MilmReportProbe` reads `aim_movements.csv` from the saved REPORT/ (stamp 20261202_082648). No new

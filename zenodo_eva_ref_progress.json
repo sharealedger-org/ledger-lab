@@ -2,13 +2,28 @@
   "record_id": 24709912,
   "uploaded": [
     "eva_procurement_2016.csv",
-    "eva_procurement_2019.csv",
-    "eva_procurement_2018.csv",
     "eva_procurement_2017.csv",
+    "eva_procurement_2018.csv",
+    "eva_procurement_2019.csv",
     "eva_procurement_2020.csv",
     "eva_procurement_2021.csv",
+    "eva_procurement_2022.csv",
     "eva_procurement_2023.csv",
     "eva_procurement_2024.csv",
-    "eva_procurement_2022.csv"
-  ]
+    "eva_procurement_2025.csv",
+    "eva_procurement_2026.csv",
+    "eva_procurement_2027.csv",
+    "eva_data_dictionary.csv",
+    "aRefAgencyCSV.txt",
+    "aRefFundCSV.txt",
+    "aRefObjectCSV.txt",
+    "aRefProgramCSV.txt",
+    "aRefSourceCSV.txt"
+  ],
+  "draft_url": "https://zenodo.org/uploads/24709912",
+  "upload_complete": "2026-12-03",
+  "doi": "10.5281/zenodo.24709912",
+  "doi_reserved": "2026-12-03",
+  "published": "2026-12-03",
+  "published_url": "https://zenodo.org/records/24709912"
 }

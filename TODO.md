@@ -150,27 +150,16 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## AI and financial exploration (Track D / AIM)
 
-- [-] **Zenodo upload in progress (eVA 2016–2027 + VA reference tables) — OWNER APPROVED TO PUBLISH:**
-  Draft record 24709912 at `https://zenodo.org/uploads/24709912`. Script:
-  `scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.
-  18 files, ~11.4 GB. Upload running (PID 38801, as of 2026-12-01 09:24 AZT; on file 1/18).
-  Owner approved publish on 2026-12-01. After all 18 files confirm uploaded, publish via
-  the Zenodo UI or API, then tick this item and add the DOI.
-  ```
-  # Verify upload count:
-  python3 -c "import json; p=json.load(open('zenodo_eva_ref_progress.json')); print(len(p.get('uploaded',[])), '/ 18')"
-  curl -s -H "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/records/24709912/draft/files" | python3 -c "import json,sys; print(len(json.load(sys.stdin).get('entries',[])), 'files on Zenodo')"
-  # Publish (once 18/18):
-  curl -X POST -H "Authorization: Bearer $ZENODO_TOKEN" "https://zenodo.org/api/records/24709912/draft/actions/publish"
-  # Or: https://zenodo.org/uploads/24709912
-  ```
-- [ ] **Update download script for new Zenodo record 24709912:** After record
-  24709912 is published, implement download support in `scripts/download_corpus_zenodo.sh`.
-  New files land inside the repo (not the external data root):
-  `data/external/eva/eva_procurement_{2016..2027}.csv`, `data/external/eva/eva_data_dictionary.csv`,
-  `data/aRef{Agency,Fund,Object,Program,Source}CSV.txt`. Add a new `--types eva_new`
-  option (or equivalent) that fetches from record 24709912 into these repo paths and
-  verifies SHA-256. The download script header already documents the pending record.
+- [x] 2026-12-03: **Zenodo record 24709912 published — eVA 2016–2027 + VA reference tables.**
+  18 files, 11.41 GB. DOI: **`10.5281/zenodo.24709912`**. URL: https://zenodo.org/records/24709912.
+  Related to: `10.5281/zenodo.23846362` (parent collection, `isPartOf`).
+  Script: `scripts/upload_eva_reference_zenodo.py`. Progress: `zenodo_eva_ref_progress.json`.
+- [x] 2026-12-03: **Download script updated for Zenodo record 24709912.**
+  `scripts/download_corpus_zenodo.sh` now supports `--types eva_new` — fetches 18 files
+  from record 24709912 directly into the repo's `data/` tree, verifying MD5 from the
+  Zenodo API. `aRef*.txt` → `data/`; eVA CSVs → `data/external/eva/`. Resumable and
+  idempotent. Does not require `--data-root`.
+  Usage: `bash scripts/download_corpus_zenodo.sh --types eva_new`
 
 
 - [x] 2026-11-29: **Report-derived evidence graph:** Scala `ReportEvidenceGraph`
