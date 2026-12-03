@@ -4,21 +4,29 @@
 
 | File | Purpose |
 |---|---|
-| [`scripts/corpus_dashboard_html.sh`](../scripts/corpus_dashboard_html.sh) | HTML snapshot → `corpus_dashboard.html` (VS Code / browser) |
-| [`scripts/dashboard_full_corpus.sh`](../scripts/dashboard_full_corpus.sh) | Terminal live dashboard (refresh loop, `clear` + reprint) |
+| [`scripts/corpus_dashboard_html.sh`](../scripts/corpus_dashboard_html.sh) | **Primary.** HTML snapshot → `corpus_dashboard.html` (VS Code / browser). Contains projection ETA, rows-handled, full per-year + reporting + MILM view. Auto-refreshes every 30s. |
+| [`scripts/dashboard_full_corpus.sh`](../scripts/dashboard_full_corpus.sh) | **Headless fallback.** Terminal live dashboard (refresh loop, `clear` + reprint). Used when no GUI desktop is available (SSH, CI). |
 
 `corpus_dashboard.html` is `.gitignored` (generated output). The two scripts are versioned.
 
+**The correct dashboard launches automatically** when `run_full_corpus.sh` starts on macOS (unless `--noDashboard` is passed). [`scripts/open_run_windows.sh`](../scripts/open_run_windows.sh) detects GUI vs headless:
+
+- **GUI** (`loginwindow` present): starts `corpus_dashboard_html.sh --watch` as a background process (no Terminal window), then calls `open corpus_dashboard.html` to open it in VS Code or the default browser.
+- **Headless / SSH** (no `loginwindow`): `exec`s `dashboard_full_corpus.sh` directly in the current shell.
+
 ---
 
-## How to invoke
+## How to invoke manually
 
 ```bash
-# HTML (open in VS Code — right-click → Open with Live Preview, or Simple Browser)
+# Preferred: open both dashboards (GUI) or terminal only (headless) — same as auto-launch
+bash scripts/open_run_windows.sh 15
+
+# HTML only (open in VS Code — right-click corpus_dashboard.html → Open with Live Preview)
 bash scripts/corpus_dashboard_html.sh           # write once
 bash scripts/corpus_dashboard_html.sh --watch   # re-write every 20s
 
-# Terminal (open in a separate Terminal window alongside a run)
+# Terminal only (headless / SSH)
 bash scripts/dashboard_full_corpus.sh           # refresh every 30s
 bash scripts/dashboard_full_corpus.sh 10        # refresh every 10s
 ```

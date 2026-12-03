@@ -272,25 +272,22 @@ section_reporting_detail() {
   <td colspan=\"5\"></td>
 </tr>"
 
-  # Per-worker extract + reduce (each worker gets its own named cell)
+  # Per-worker rows — one <tr> per worker: worker-N | extract | reduce | combine-status
+  # combine is global; only the last worker row shows its cell, others get a dash.
   if (( nworkers > 0 )); then
-    local exrow="" rerow=""
     for (( wi=0; wi<nworkers; wi++ )); do
-      exrow+="$(worker_cell "$wi" extract)"
-      rerow+="$(worker_cell "$wi" reduce)"
-    done
-    # Pad to 7 cells if fewer than 7 workers
-    for (( wi=nworkers; wi<7; wi++ )); do
-      exrow+='<td></td>'
-      rerow+='<td></td>'
-    done
-    html+="<tr><td class=\"yrsub\" colspan=\"2\">extract workers (${nworkers}×)</td>${exrow}<td></td></tr>"
-    html+="<tr><td class=\"yrsub\" colspan=\"2\">reduce  workers (${nworkers}×)</td>${rerow}<td></td></tr>"
-    html+="<tr>
-  <td class=\"yrsub\" colspan=\"2\">combine</td>
-  $(stage_cell combine combine)
-  <td colspan=\"7\"></td>
+      local comb_cell
+      if (( wi == nworkers - 1 )); then
+        comb_cell="$(stage_cell combine combine)"
+      else
+        comb_cell='<td class="dash">—</td>'
+      fi
+      html+="<tr>
+  <td class=\"yrsub\" colspan=\"2\">worker-${wi}</td>
+  $(worker_cell "$wi" extract)$(worker_cell "$wi" reduce)${comb_cell}
+  <td colspan=\"6\"></td>
 </tr>"
+    done
   fi
 
   # MILM output checklist — 5 files, 2 per row
@@ -349,10 +346,92 @@ render() {
   local vstate="waiting" vsc="st-queued"
   [[ "$ST" == none ]] || { vstate=$([[ "$ST" == ok ]] && echo "DONE" || echo "$ST"); vsc=$([[ "$ST" == ok ]] && echo "st-done" || echo "st-active"); }
 
-  local OUT_SIZE DISK_FREE LOAD
+  local OUT_SIZE DISK_FREE LOAD RETRIES FAIL_MARKERS
   OUT_SIZE=$(du -sh "$O" 2>/dev/null | cut -f1 || echo "?")
   DISK_FREE=$(df -h "$HOME" | awk 'NR==2{print $4}')
   LOAD=$(uptime | sed 's/.*load averages*: //' | awk '{print $1}')
+  RETRIES=$(cat "$L"/run2_*.log 2>/dev/null | grep -c 'RETRY ' || true)
+  FAIL_MARKERS=$(find "${M:-/dev/null}" -name '*.fail' 2>/dev/null | wc -l | tr -d ' ')
+
+  # ── projection ETA (same logic as terminal dashboard) ──────────────────────
+  # Collect per-step state arrays across all years (6 steps: ttl 2p 2m 3 20 21)
+  local -a YL SS SSV SRI SRO REF NREF
+  local ntot=0
+  for y in ${YEARS//,/ }; do
+    YL[$ntot]="$y"
+    for k in 0 1 2 3 4 5; do
+      local _log; (( k < 3 )) && _log="$L/run2_prep_fy$y.log" || _log="$L/run2_chain_fy$y.log"
+      local _step; _step=$(printf '%s' "ttl 2p 2m 3 20 21" | awk -v k=$k '{print $(k+1)}')
+      stat_step "$_log" "$_step"
+      SS[$((ntot*6+k))]="$ST"; SSV[$((ntot*6+k))]="$SV"
+      SRI[$((ntot*6+k))]="$RI"; SRO[$((ntot*6+k))]="$RO"
+    done
+    ntot=$(( ntot + 1 ))
+  done
+  # mean of last 3 completed years per step
+  for k in 0 1 2 3 4 5; do
+    local _sum=0 _cnt=0
+    for (( j=ntot-1; j>=0 && _cnt<3; j-- )); do
+      [[ "${SS[$((j*6+k))]}" == ok ]] && { _sum=$(( _sum + SSV[$((j*6+k))] )); _cnt=$(( _cnt+1 )); }
+    done
+    (( _cnt > 0 )) && REF[$k]=$(( _sum / _cnt )) || REF[$k]=0
+    NREF[$k]=$_cnt
+  done
+  # remaining work
+  local je_rem=0 known=1
+  for (( j=0; j<ntot; j++ )); do
+    for k in 0 1 2; do
+      local _st="${SS[$((j*6+k))]}" _sv="${SSV[$((j*6+k))]}" _rem
+      case "$_st" in
+        ok)   _rem=0 ;;
+        run)  _rem=$(( REF[$k] - _sv )); (( _rem < 0 )) && _rem=0 ;;
+        *)    _rem=${REF[$k]} ;;
+      esac
+      (( NREF[$k] == 0 )) && [[ "$_st" != ok ]] && known=0
+      je_rem=$(( je_rem + _rem ))
+    done
+  done
+  # observed chain wall time per year — mean of last 3
+  local cw_sum=0 cw_cnt=0
+  for (( j=ntot-1; j>=0 && cw_cnt<3; j-- )); do
+    local cs ce
+    cs=$(awk -F, -v k="chain_start_fy${YL[$j]}" '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+    ce=$(awk -F, -v k="chain_end_fy${YL[$j]}"   '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
+    [[ -n "$cs" && -n "$ce" ]] && { cw_sum=$(( cw_sum + ce - cs )); cw_cnt=$(( cw_cnt+1 )); }
+  done
+  local post_year=$(( REF[3] + REF[4] + REF[5] ))
+  (( cw_cnt > 0 )) && post_year=$(( cw_sum / cw_cnt ))
+  local chain_left=0
+  for (( j=0; j<ntot; j++ )); do [[ "${SS[$((j*6+5))]}" == ok ]] || chain_left=$(( chain_left+1 )); done
+  local post_rem=$(( chain_left * post_year / (CW > 0 ? CW : 1) ))
+  local je_fin=$(( je_rem / (LANES > 0 ? LANES : 1) + post_year ))
+  local eta=$post_rem; (( je_fin > eta )) && eta=$je_fin
+
+  # ETA strings
+  local ETA_JE ETA_POST PROJ_LABEL PROJ_VAL
+  if (( NC >= NT && NT > 0 )); then
+    PROJ_LABEL="projection"; PROJ_VAL="all posted"
+  elif (( known == 0 )); then
+    PROJ_LABEL="projection"; PROJ_VAL="not enough data yet"
+  else
+    ETA_JE=$(date -r $(( NOW + je_rem / (LANES > 0 ? LANES : 1) )) '+%H:%M' 2>/dev/null || echo "?")
+    ETA_POST=$(date -r $(( NOW + eta )) '+%H:%M' 2>/dev/null || echo "?")
+    PROJ_LABEL="projection (rough)"
+    PROJ_VAL="JE gen ~${ETA_JE} · posting ~${ETA_POST} · (~$(( eta/3600 ))h$(( (eta%3600)/60 ))m from now)"
+  fi
+
+  # rows handled across all finished steps
+  local grows=0
+  for (( j=0; j<ntot; j++ )); do
+    for k in 0 1 2 3 4 5; do
+      [[ "${SS[$((j*6+k))]}" == ok ]] && grows=$(( grows + SRI[$((j*6+k))] + SRO[$((j*6+k))] ))
+    done
+  done
+  local GROWS_FMT; GROWS_FMT=$(printf '%s' "$grows" | awk '{
+    s=$1; o=""
+    while (length(s)>3) { o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3) }
+    print s o
+  }')
 
   cat <<HTML
 <!DOCTYPE html>
@@ -419,6 +498,12 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
   <div class="card"><div class="v">${OUT_SIZE}</div><div class="l">Output</div></div>
   <div class="card"><div class="v">${DISK_FREE}</div><div class="l">Disk free</div></div>
   <div class="card"><div class="v">${LOAD}</div><div class="l">Load</div></div>
+  <div class="card"><div class="v">${RETRIES}</div><div class="l">Retries</div></div>
+  <div class="card"><div class="v">${FAIL_MARKERS}</div><div class="l">Fails</div></div>
+</div>
+<div style="font-size:10px;color:#57606a;margin-bottom:6px">
+  <b>${PROJ_LABEL}:</b> ${PROJ_VAL} &nbsp;·&nbsp;
+  rows handled (read+written, finished steps): <b>${GROWS_FMT}</b>
 </div>
 
 $(if (( phase2 )); then
@@ -466,10 +551,11 @@ ${RPT_DETAIL}
 
 <h2>Refresh / Monitor</h2>
 <div class="cmd"># Re-generate this file (or use --watch for auto-loop)
-bash scripts/corpus_dashboard_html.sh
+bash scripts/corpus_dashboard_html.sh           # write once
+bash scripts/corpus_dashboard_html.sh --watch   # re-write every 20s
 
-# Terminal live dashboard (open in a separate Terminal window)
-bash scripts/dashboard_full_corpus.sh
+# Open both dashboards (HTML --watch + terminal) — same as auto-launch from run_full_corpus.sh
+bash scripts/open_run_windows.sh 15
 
 # Check process alive
 kill -0 \$(pgrep -f run_full_corpus.sh) 2>/dev/null &amp;&amp; echo running || echo stopped</div>
@@ -489,7 +575,7 @@ write_once() {
 
 if (( WATCH )); then
   printf 'Watching — writing %s every 20s. Ctrl-C to stop.\n' "$OUT" >&2
-  while true; do write_once; sleep 20; done
+  while true; do write_once || printf 'render error — will retry\n' >&2; sleep 20; done
 else
   write_once
 fi
