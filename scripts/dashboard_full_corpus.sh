@@ -153,7 +153,12 @@ while true; do
     "$(sed -nE 's/^# .* shared_slots=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '?')"
 
   # compound timing helpers: sum seconds across a range of step indices
-  compound_cell() {   # j start end  → "Ns ok" | "RUN M:SS" | "waiting"
+  # Vocabulary matches individual step cells and sort cell:
+  #   done    → "Ns ok"   (total elapsed seconds across all sub-steps)
+  #   running → "RUN M:SS"
+  #   failed  → "FAILED"
+  #   waiting → "-"
+  compound_cell() {   # j start end
     local j=$1 k_start=$2 k_end=$3
     local tot=0 any_run=0 any_ok=0 any_fail=0 any_none=0
     for (( k=k_start; k<=k_end; k++ )); do
@@ -167,11 +172,13 @@ while true; do
     done
     if   (( any_fail )); then printf '%-12s' 'FAILED'
     elif (( any_run  )); then printf '%-12s' "RUN $(fmt_ms $tot)"
-    elif (( any_ok && !any_none )); then printf '%-12s' "$(fmt_ms $tot)"
-    else printf '%-12s' 'waiting'
+    elif (( any_ok && !any_none )); then printf '%-12s' "${tot}s ok"
+    else printf '%-12s' '-'
     fi
   }
 
+  # ── Phase 1: year grid (while chains still running) ──────────────────────────
+  # ── Phase 2: collapsed summary (once all chains done) ────────────────────────
   printf '%-6s | %-12s | %-12s | %-12s | %s\n' YEAR 'SJE gen' 'Post' 'Sort' 'STATE'
   printf -- '-------+--------------+--------------+--------------+---------------\n'
   nprep=0; nchain=0; nsorted=0; grows=0
@@ -190,11 +197,12 @@ while true; do
     [[ "${SS[j*6+5]}" == ok ]] && { state="posted"; nchain=$((nchain+1)); }
     [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
 
-    # sort cell
+    # sort cell — same anatomy as SJE gen / Post cells: "Ns ok" / "RUN M:SS" / "FAIL" / "waiting"
     if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
       rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
       re2=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "$W" 2>/dev/null || true)
-      sort_cell="done"; [[ -n "$rs" && -n "$re2" ]] && sort_cell="$(fmt_ms $(( re2 - rs )))"
+      if [[ -n "$rs" && -n "$re2" ]]; then sort_cell="$(fmt_ms $(( re2 - rs ))) ok"
+      else sort_cell="done"; fi
       nsorted=$((nsorted+1)); [[ "$state" == posted ]] && state="sorted"
     elif [[ -f "$M/report_sort_$y.fail" ]]; then
       sort_cell="FAIL"
@@ -202,7 +210,13 @@ while true; do
       rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
       sort_cell="RUN $(fmt_ms $(( now - ${rs:-$now} )))"; state="sorting"
     else
-      sort_cell="waiting"
+      sort_cell="-"
+    fi
+
+    # In phase 2 (all chains done), suppress year rows — just track counters
+    if (( nchain == ntot && ntot > 0 )); then
+      grows=$(( grows + rtot ))
+      continue
     fi
 
     printf 'FY20%s | ' "$y"
@@ -212,15 +226,24 @@ while true; do
     printf '| %-12s | %s\n' "$sort_cell" "$state"
     grows=$(( grows + rtot ))
   done
+
+  # Phase 2: replace year grid with one-line summary
+  if (( nchain == ntot && ntot > 0 )); then
+    printf 'ALL %d | SJE gen %-4s | Posting %-4s | Rpt sort %d/%d | all years posted\n' \
+      "$ntot" "✓" "✓" "$nsorted" "$ntot"
+  fi
   printf -- '-------+--------------+--------------+--------------+---------------\n'
 
-  # ── reporting phase: pre-worker stages + per-worker grid ──
+  # ── reporting phase — same column frame as year rows ─────────────────────────
+  # LABEL  | col-A (12)   | col-B (12)   | col-C (12)   | STATE
+  # Each reporting sub-step occupies one row in that frame.
+  # col-A = sort/extract  col-B = manifest/reduce  col-C = ranges/combine
   attempt="$O/REPORT.attempt"
   vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
-  rpt_elapsed=""; [[ -z "$vs" ]] || { re=$(( now - vs )); rpt_elapsed="  elapsed $(fmt_ms "$re")"; }
+  rpt_elapsed=""; [[ -n "$vs" ]] && { re=$(( now - vs )); rpt_elapsed="$(fmt_ms "$re")"; }
 
   # overall state
-  rpt_state="waiting"
+  rpt_state="-"
   [[ -f "$attempt/sort.log"          ]] && rpt_state="sort"
   [[ -f "$attempt/manifest.log"      ]] && rpt_state="manifest"
   [[ -f "$attempt/ranges.log"        ]] && rpt_state="ranges"
@@ -229,58 +252,78 @@ while true; do
   [[ -f "$O/REPORT/REPORT_COMPLETE"  ]] && rpt_state="DONE"
   [[ -f "$M/views.fail"              ]] && rpt_state="FAILED"
 
-  # pre-worker stage cell: shows "Ns" when done, "RUN M:SS" when running, "waiting" when not started
-  rpt_stage_cell() {
-    local log="$attempt/$1.log" label="$2" t="waiting"
-    [[ -f "$log" ]] || { printf '%-16s' "$label:waiting"; return; }
+  # scell <log-basename>  →  prints a 12-char fixed-width timing cell
+  # "-" not started  |  "RUN M:SS" running  |  "Ns ok" done
+  scell() {
+    local log="$attempt/$1.log"
+    if [[ ! -f "$log" ]]; then printf '%-12s' '-'; return; fi
     local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
     if [[ -z "$secs" ]]; then
-      # running — show elapsed from log mtime
       local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || date +%s)
-      t="RUN $(fmt_ms $(( now - mt )))"
-    else t="${secs}s"; fi
-    printf '%-16s' "$label:$t"
+      printf '%-12s' "RUN $(fmt_ms $(( now - mt )))"
+    else printf '%-12s' "${secs}s ok"; fi
   }
-  printf 'RPTING | %s%s\n' "$rpt_state" "$rpt_elapsed"
-  printf '       | sort→manifest→ranges: '
-  rpt_stage_cell sort sort
-  rpt_stage_cell manifest manifest
-  rpt_stage_cell ranges ranges
-  echo
 
-  # worker count: from wallclock header (known before workers dir exists)
+  # wcell <worker-index> <phase>  →  prints a 12-char fixed-width timing cell
+  wcell() {
+    local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
+    local log="$attempt/${phase}_${wi}.log"
+    local done_marker; [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" \
+                                                 || done_marker="$wdir/REPORT_COMPLETE"
+    if [[ -f "${done_marker:-/dev/null}" ]]; then
+      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
+      printf '%-12s' "${secs:+${secs}s ok}${secs:-done}"
+    elif [[ -f "$log" ]]; then
+      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
+      local sp; sp=$(grep -c 'spill' "$log" 2>/dev/null || true)
+      local d=""; (( sp > 0 )) && d="+${sp}sp"
+      printf '%-12s' "RUN $(fmt_ms $(( now - mt )))${d}"
+    else printf '%-12s' '-'; fi
+  }
+
+  # fcell <filename>  →  prints a 12-char fixed-width file-present cell
+  fcell() {
+    local short="${1%.csv}"; short="${short#aim_}"
+    [[ -f "$O/REPORT/$1" ]] && printf '%-12s' "✓ $short" || printf '%-12s' "- $short"
+  }
+
+  # worker count
   nworkers=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "$W" 2>/dev/null || true)
   nworkers="${nworkers:-0}"
 
-  # worker_cell <wi> <phase>  → fixed-width cell: waiting / RUN M:SS[+Nsp] / NNNs (done)
-  worker_cell() {
-    local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
-    local log="$attempt/${phase}_${wi}.log" done_marker
-    [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
-    local cell
-    if [[ -f "$done_marker" ]]; then
-      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-      cell="${secs:+${secs}s}${secs:-done}"
-    elif [[ -f "$log" ]]; then
-      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
-      local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
-      local detail=""; (( spills > 0 )) && detail="+${spills}sp"
-      cell="RUN $(fmt_ms $(( now - mt )))${detail}"
-    else
-      cell="waiting"
-    fi
-    printf 'w%-2d %-11s' "$wi" "$cell"
-  }
+  # Row 1: pre-worker pipeline  sort | manifest | ranges
+  printf 'RPTING | '; scell sort; printf '| '; scell manifest; printf '| '; scell ranges
+  printf '| %s\n' "$rpt_state${rpt_elapsed:+  $rpt_elapsed}"
 
+  # Worker rows — same 3-cell frame as year rows.
+  # 1-3 workers: each fills one cell; remainder padded with -.
+  # 4 workers: two rows per phase: w0|w1|- then w2|w3|-
   if (( nworkers > 0 )); then
-    printf '       | extract (%d, parallel): ' "$nworkers"
-    for (( wi=0; wi<nworkers; wi++ )); do worker_cell "$wi" extract; done; echo
-    printf '       | reduce  (%d, parallel): ' "$nworkers"
-    for (( wi=0; wi<nworkers; wi++ )); do worker_cell "$wi" reduce;  done; echo
-    printf '       | combine:               '
-    rpt_stage_cell combine combine; echo
+    for phase in extract reduce; do
+      if (( nworkers <= 3 )); then
+        printf '       | '
+        for (( wi=0; wi<3; wi++ )); do
+          (( wi < nworkers )) && wcell $wi $phase || printf '%-12s' '-'
+          printf '| '
+        done
+        printf '%s\n' "$phase"
+      else
+        # row a: w0 | w1 | - | phase-a
+        printf '       | '; wcell 0 $phase; printf '| '; wcell 1 $phase; printf '| %-12s | %s w0-w1\n' '-' "$phase"
+        # row b: w2 | w3 | - | phase-b
+        printf '       | '; wcell 2 $phase; printf '| '; wcell 3 $phase; printf '| %-12s | %s w2-w3\n' '-' "$phase"
+      fi
+    done
+    printf '       | '; scell combine; printf '| %-12s | %-12s | combine\n' '-' '-'
   fi
-  printf -- '-------+----------------------------------+----------------------------------+---------------\n'
+
+  # Row: MILM output checklist  (5 files across 3+state columns, two rows of ~2-3 each)
+  printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
+  printf '| '; fcell aim_by_vendor.csv; printf '| MILM (1/2)\n'
+  printf '       | '; fcell aim_tuples.csv; printf '| '; fcell aim_residuals.csv
+  printf '| %-12s | MILM (2/2)\n' '-'
+
+  printf -- '-------+--------------+--------------+--------------+---------------\n'
 
   # ── 5v cross-year views (non-expanded runs) ──
   stat "$L/run2_views.log" 5v; vst="$ST"
@@ -312,5 +355,6 @@ while true; do
   fi
   echo "launch retries: $(cat "$L"/run2_*.log 2>/dev/null | grep -c 'RETRY ')    fail markers: $(find "$M" -name '*.fail' 2>/dev/null | wc -l | tr -d ' ')"
   echo "output: $(du -sh "$O" 2>/dev/null | cut -f1)    free: $(df -h "$HOME" | awk 'NR==2{print $4}')    $(uptime | sed 's/.*load/load/')    java: $(pgrep -f 'java.*sbt' | wc -l | tr -d ' ')"
+  [[ "$N" == "0" ]] && break
   sleep "$N"
 done
