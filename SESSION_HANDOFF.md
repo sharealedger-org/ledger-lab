@@ -1,3 +1,69 @@
+## 2026-12-02 17:17 AZT (UTC−07:00) — Kepler Scoring introduced; full MILM mechanism chain complete — for Rick Roth and Grok
+
+**To Rick and Grok:** Since the earlier handoff was written, the MILM mechanism has been fully implemented and tested. The constructed pair you were asked to verify now passes (12 tests). Two additional steps are complete. A new named concept — Kepler Scoring — has been added to the design. The full picture is in [MILM_DESIGN.md](docs/MILM_DESIGN.md). Key points for your review:
+
+### What was built since the last handoff
+
+**1. The constructed pair — PASS**
+
+The two held-out versions from the design doc are implemented in `MilmFixture` (Scala). Both programs go from $1,000 to $1,100. Labels and metric IDs are identical in both. Only the overtime and retirement values swap. The `MilmRanker` correctly identifies the larger contributor in each version without any string matching or label comparison — purely from typed BigDecimal values. The detail slice ties back exactly to the posted amount. 12 tests, all pass.
+
+**2. Real Virginia procurement data — PASS**
+
+`MilmReportProbe` reads the saved Virginia corpus output (`aim_movements.csv`, 473K rows, 104K distinct vendor IDs). Live gate: Lane Construction Corp (`006917504`), Virginia Department of Transportation, 10 fiscal years.
+
+| Rank | Year step | Delta |
+|---|---|---|
+| **1** | FY2013 → FY2014 | **+$159,784,820** |
+| 2 | FY2014 → FY2015 | +$41,154,747 |
+| 3 | FY2015 → FY2016 | −$35,145,536 |
+
+The ranker identified FY2014 as the top investigation target without being told why. Tie-back exact.
+
+**3. Two-level linked drill-down — PASS**
+
+Clicking FY2014 opens the commodity-level breakdown. `MilmCommodityRanker` reads `relationships.csv` and ranks the NIGP commodity codes by year-over-year delta.
+
+| Rank | NIGP code | Description | FY2013 | FY2014 | Delta |
+|---|---|---|---|---|---|
+| **1** | 91327 | Highway and Road Construction | $0 | $139,685,112 | **+$139,560,105** |
+| 2 | 91371 | Road and Highway Maintenance | $46,926,175 | $63,432,582 | +$16,506,407 |
+| 3 | 74521 | Asphaltic Concrete, Hot Laid | $975,297 | $4,272,834 | +$3,297,537 |
+
+NIGP 91327 was completely absent in FY2013. It accounts for 87% of the FY2014 spike. The ranker found it without being told to look for it — purely by measuring what changed.
+
+**4. Kepler Scoring — proposed, constructed case verified**
+
+A new named concept is added to the design: **Kepler Scoring**. The basic MILM ranker sorts by largest absolute movement. Kepler Scoring adds a second signal: the reconciliation residual, which is the gap between what the deterministic accounting path expected to post and what actually arrived.
+
+```
+effectiveScore = |delta| + |residual|
+```
+
+The Virginia constructed case (Version C): overtime moved only +$25 but carries a $30 unresolved posting gap (effectiveScore = $55). Retirement moved +$50 and is fully reconciled (effectiveScore = $50). By raw movement, retirement ranks first. By Kepler Scoring, overtime ranks first — not because it moved more, but because its accounting is unsettled.
+
+**This is structurally the same as your actuarial case, Rick.** A supervised model scores claim cost and produces an actual-versus-expected gap. That gap, by Kepler Scoring, would raise the investigation priority of whichever claimant segment is furthest from the model's expectation — independent of whether that segment had the largest absolute change. The constructed Virginia case establishes the mechanism. The insurance analog needs the gap definition: which claimant segments, what size residual, what development timing makes a drill-down worth following?
+
+### What Grok is asked to review
+
+The design is in [MILM_DESIGN.md](docs/MILM_DESIGN.md). The Scala implementation is in the `corpus` package of `02-foundation/va_pipeline`. Key files:
+
+```
+MilmFixture.scala         — MetricRow (with residual field), versionA/B/C, detailSlice
+MilmRanker.scala          — rank() (delta only), rankWithResidual() (Kepler Scoring)
+MilmDrillDown.scala       — bounded slice selection, exact tie-back
+MilmReportProbe.scala     — level-1 reader over aim_movements.csv
+MilmCommodityRanker.scala — level-2 reader over relationships.csv
+```
+
+Grok, the specific questions: Does the `effectiveScore = |delta| + |residual|` formula capture the right investigative priority, or should the residual have a different weight? Is the two-level drill-down chain (year → commodity) the right grain for the first real-data case, or would a different second dimension be more revealing? Is the Kepler Scoring name well-motivated, or does it overstate the analogy?
+
+### What Rick is asked to consider
+
+What would make the Kepler Scoring output actionable in an insurance investigation? The Virginia case shows a category appearing from nowhere (NIGP 91327). The analogous insurance case might be a coverage line, development year, or claimant segment where the model's expectation and the actual development are furthest apart. What is the smallest constructed example that would make a Kepler-scored drill-down route worth following — and what would a standard loss triangle or variance report miss?
+
+---
+
 ## 2026-12-02 16:16 AZT (UTC−07:00) — MILM real-data probe PASS on saved REPORT/; corpus run still running
 
 ### What completed this session (addendum)

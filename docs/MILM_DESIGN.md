@@ -1,6 +1,6 @@
 # Metric-Informed Language Model (MILM)
 
-Status — **mechanism verified, 2026-12-02.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Scorer training and the residual-redirect case remain open.
+Status — **mechanism verified, 2026-12-02. Kepler Scoring introduced.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down on real Virginia procurement data passes. Scorer training and live-data residual remain open.
 
 ## Evidence — 2026-12-02 16:51 AZT (UTC−07:00)
 
@@ -114,6 +114,62 @@ Both drill-down levels tie back exactly (BigDecimal). `MilmCommodityRankerSpec` 
 5. Residual on real data: identify a vendor×year where the posted amount in `movement_history.csv` differs from the commitment total in `relationships.csv` and wire that gap as a live `residual` field into level-1 MetricRows.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
+
+## Kepler Scoring
+
+*Named after Kepler's refusal to dismiss the 8 arc-minute discrepancy in Mars's orbit — the gap that redirected his inquiry from circular to elliptical motion.*
+
+### The idea
+
+MILM's basic ranker sorts metrics by absolute year-over-year delta. The largest movement ranks first. That is useful but it answers only one question: what changed most?
+
+Kepler Scoring answers a different question: **what requires investigation most urgently?** The answer is not always the largest movement. It is the metric whose current value is least settled — where a known gap between what the posting rules expected and what actually arrived has not yet been explained.
+
+A metric's **effective score** is:
+
+```
+effectiveScore = |delta| + |residual|
+```
+
+where `residual` is the reconciliation residual: the gap between the amount the deterministic accounting path expected to post and the amount that actually arrived in the event stream. Zero means fully reconciled. Non-zero means the books have an open question about this metric.
+
+A large residual raises a metric's investigation priority **independent of the direction or size of its gross movement**. A metric that barely moved but carries a large unresolved gap can outrank a metric with a larger but fully reconciled change.
+
+### The Virginia constructed case
+
+Three workers. Same labels in both scorers.
+
+| Object | Raw delta | Residual | Effective score | `rank()` | `rankWithResidual()` |
+|---|---|---|---|---|---|
+| Overtime (EXP270) | +$25 | **$30** | **$55** | #2 | **#1** |
+| Retirement (EXP243) | +$50 | $0 | $50 | #1 | #2 |
+| Salary (EXP6) | +$20 | $0 | $20 | #3 | #3 |
+
+By raw delta (standard ranking), retirement ranks first — it moved more. By Kepler scoring, overtime ranks first — it has an unresolved $30 gap that makes its current value unreliable. The labels are identical in both cases. Only the typed residual value changes the outcome.
+
+The drill-down for overtime ties back to the **posted amount** ($125.00), not the residual-inflated figure ($155.00). The residual is an investigative signal that changes where you look next, not a correction to the posted balance.
+
+### How this differs from a data quality flag
+
+A standard financial system treats a residual as an error to fix before reporting. The ETL rejects the row, routes it to an exception queue, and the report runs clean. The gap is invisible to the analyst.
+
+Kepler Scoring treats the gap as evidence. Something was expected that did not arrive. That gap is typed, measured, and given to the ranker. The analyst sees overtime surfaced as the top investigation target — not because it moved most, but because its accounting is unsettled. The residual stays open in the ranked result until the event stream provides an explanation.
+
+This is the Kepler instinct applied to financial data: a discrepancy is not noise to discard. It is a signal that the current model of that account is incomplete.
+
+### Relationship to the broader MILM design
+
+Kepler Scoring is a component of MILM, not a replacement for it. The full MILM interaction layer also includes label completion (language component), metric ID resolution (the mapping from natural language to qualified IDs), and multi-level linked drill-down (the navigation chain). Kepler Scoring names the specific behavior that makes MILM's ranking sensitive to accounting residuals. When no residuals are available, `rankWithResidual` degrades gracefully to `rank` — the two are identical when all residual fields are zero.
+
+The name is proposed here as a working term. Its placement in the eventual paper depends on whether the residual-redirect behavior turns out to be the central contribution or a supporting property. That is an open question for the research phase.
+
+### Rick Roth's actuarial parallel
+
+Rick's insurance framing separates two predictions: a supervised model scores a defined outcome (future claim cost) against a holdout, producing an actual-versus-expected result. That actual-versus-expected gap is structurally identical to a reconciliation residual — it is the difference between what a model said should be there and what the event stream delivered.
+
+Kepler Scoring says: feed that gap back into the ranker. If the actual-versus-expected gap for a given claimant segment, development period, or coverage line is large, that segment should rank higher in the investigation queue — not because it had the largest absolute movement, but because the model's expectation and the observed data are furthest apart.
+
+The constructed Virginia case establishes the mechanism. Defining what constitutes a meaningful gap in the insurance context — which claimant segments, what size residual, what development timing — is exactly the question Rick was asked in the collaborator handoff: what change in frequency, severity, or development timing would lead you to inspect a slice that a standard report would leave buried?
 
 ## Interaction and model input
 
