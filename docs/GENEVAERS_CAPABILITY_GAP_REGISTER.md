@@ -188,6 +188,120 @@ This is a future production/research access requirement, not required for the
 current synthetic selector pilot or an accepted cost point. Historical XIF
 address-based retrieval and the Scala/Python pilot do not close this gap.
 
+
+## GERS-005: ARE IPID-Partitioned Output for Parallel Post-Pass Execution
+
+**Status:** `candidate enhancement — design complete, not yet implemented`
+
+**Recorded:** 2026-12-03 by Bob/agent from live corpus run analysis.
+
+**Requirement:** The Assigned Record Engine (ARE / Step ttl / `standardizeAndSort`) must be able to
+write its output into N declared IPID-keyed partitions at sort time, so that each downstream posting
+worker reads only its own partition — a subset of the full year's SJE data — rather than a scan of
+the full merged file.
+
+**Why it matters to Ledger Lab:** The current posting pass (Step 3, `post.scala`) reads the entire
+`SortedJEFY{yr}merged.csv` for a year in a single sequential JVM. On the full Virginia corpus
+(monthly granularity, TTL type B) FY04 is 4.5 GB and takes ~74 minutes on the measurement Mac
+(4 CPU, 16 GiB). With IPID partitioning at the ARE, N posting workers each read ~4.5/N GB and
+run simultaneously, collapsing the posting wall time by a factor of N.
+
+This is the GenevaERS CKB parallel-reader contract: each partition worker owns a non-overlapping
+key range; there are no cross-partition account keys; the final LDGR is the ordered union of
+partition outputs.
+
+**Two-dimensional parallelism unlocked:**
+
+```
+Dimension 1 — IPID (across vendors, applied at ARE write time):
+  Partition 0: IPID 0000000000 → boundary_1    → SortedJEFY{yr}_p0_{month}_exp.csv
+  Partition 1: IPID boundary_1 → boundary_2    → SortedJEFY{yr}_p1_{month}_exp.csv
+  ...
+  Each posting worker reads only its partition → no wasted scan.
+
+Dimension 2 — Time (across months, free in monthly runs):
+  Monthly IL (transFiscalPeriod = "YYYY/MM"):
+    Each (IPID, account_dims, period) is a unique key. Month files within a
+    partition do NOT overlap in key space. No 2m merge needed — posting worker
+    processes its N month files sequentially; each file posts to different LDGR rows.
+
+  Annual IL (transFiscalPeriod = "YYYY"):
+    Month files within a partition SHARE keys (same account, all months = same period).
+    2m merge is still required within each partition before posting.
+    But each partition's merge is 1/N the data size.
+```
+
+**Required changes (declared, not yet implemented):**
+
+1. **`standardizeAndSort.scala` (ARE/TTL — Layer 01):**
+   Accept `--partitions N` parameter. At write time, route each output row to partition
+   `IPID.toLong % N`. Each partition's output file is sorted by the full 15-field key
+   (sort contract unchanged). Output naming: `SortedJEFY{yr}_p{k}_{YYYY}_{MM}_exp.csv`.
+   The partition boundary is a pure hash — deterministic, no shared state, no collisions
+   across runs.
+
+2. **`LedgerApp` step `2m` — monthly skip rule:**
+   When `--partitions N` and `periodGranularity=monthly`: skip 2m entirely per partition.
+   Monthly files within a partition are non-overlapping in key space; posting reads them
+   in filename order (month order) with no prior merge.
+   When `periodGranularity=annual`: run 2m per partition (merge N files instead of 1,
+   each of size `1/N`).
+
+3. **`run_full_corpus.sh` chain worker:**
+   After `prep.ok`: dispatch N partition workers, each running step 3 on its own files.
+   Wait for all N `LDGR{yr}_pN.csv`. Concat in partition-index order to `LDGR{yr}.csv`
+   (trivial: partitions are non-overlapping and already in IPID order).
+   Each posting worker acquires one admission slot; total active JVMs = N per year ×
+   years-in-flight.
+
+**Sort contract:** unchanged. `SortedJE.sortspec` (IPID first, period last) is preserved
+within each partition. `post.scala` match-merge logic is unchanged — it sees a valid
+IPID-ordered, period-last stream per partition.
+
+**Input contract:**
+- Raw VA source files (unchanged)
+- VendorMaster (unchanged)
+- `--partitions N` parameter (default 1 = current behaviour, fully backward-compatible)
+
+**Output contract per partition:**
+- `SortedJEFY{yr}_p{k}_{YYYY}_{MM}_exp.csv` — partition k, monthly granularity
+- `SortedJEFY{yr}_p{k}_merged.csv` — partition k, annual granularity (after 2m)
+- `LDGR{yr}_p{k}.csv` — partial LDGR for partition k
+- `LDGR{yr}.csv` — final LDGR (ordered concat of partitions 0..N-1)
+
+**Determinism:** `IPID.toLong % N` is deterministic. Same VendorMaster + same source
+files + same N = same partition assignment on every run.
+
+**Lineage:** each SJE row retains its source identity; `transIPID` is unchanged.
+The partition index is implicit in the filename; no new field is required.
+
+**Controls:** posting controls per partition (`RESULT step=3 partition=k`) plus a
+post-concat control verifying that `sum(LDGR_pk rows) = LDGR total rows` and that
+the financial balance holds in the concatenated file.
+
+**Memory contract:** O(1) per row during partition routing at ARE time (hash is
+computed inline, not accumulated). Each posting worker's memory contract is unchanged
+(O(open file handles) for the k-way month merge, or O(1) for monthly sequential scan).
+
+**Materialization cost:**
+- ARE: same sort cost per partition; N spill files instead of 1 (each N× smaller)
+- 2m (annual only): N merge jobs, each N× cheaper; total work unchanged, parallelism added
+- Post: N workers × (1/N scan) = same total I/O; wall time ≈ longest single partition
+- Concat: O(total LDGR rows) sequential write — one new physical pass, but trivially fast
+
+**Required before:** a full-corpus posting wall time below the longest single-year serial
+time can be claimed. At `partitions=4` on a 4-slot machine, posting wall time is bounded
+by `max(year_longest_partition)` rather than `sum(all years) / chainWidth`.
+
+**Current Scala approximation:** none — `post.scala` reads the full merged file per year.
+This is the correct baseline. IPID partitioning is an enhancement, not a bug fix.
+Mark full-corpus posting cost `scalable_with_partitions` pending this implementation.
+
+**Relationship to GERS-002:** GERS-002 addresses the name-resolution join at the ARE input.
+GERS-005 addresses the partition-at-write behaviour at the ARE output. Both must be
+implemented for the full CKB parallel execution model; they are independent enhancements.
+
+
 ## Boundary Rule
 
 **2026-11-13 expanded reporting application (design/construction):** `ReportingPass`/`ReportingReduce` apply GERS-003 to all cross-vendor reporting cuts with a bounded extract buffer and separate bounded-fan-in Scala merge/reduction processes. Input streams (SJEs, actual posted balances, sorted IP/contract dimensions) meet at the vendor boundary. These are explicitly exploratory prototype measurements, not proof of a GenevaERS MR88 sort-exit implementation or a new cost-curve point. The generic ordered entity join in GERS-002 remains a target capability limitation: no whole-population dimension map is used here, and required dimension sorting is an explicit input preparation boundary. Tests must force multiple spills and merge levels and check equivalent final output before promoting fixture status. No target-runtime gap is closed by this implementation.
