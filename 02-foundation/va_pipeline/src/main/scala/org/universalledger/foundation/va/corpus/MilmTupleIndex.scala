@@ -231,6 +231,54 @@ object MilmTupleIndex {
   // ── Builder ────────────────────────────────────────────────────────────────
 
   /**
+   * Build the index from aim_tuples.csv (the pre-aggregated corpus-pass output).
+   *
+   * Preferred over `build(relationships.csv)` for live session use: aim_tuples.csv
+   * is pre-aggregated to (vendor, fy, event, nigpClass, nigpCode, agencyName) grain,
+   * so this reads far fewer rows than the raw 3.87M-row relationships file.
+   *
+   * Memory contract: same as build() — one entry per observed (nigpClass, event, agencyName)
+   * cell.  The cell count is bounded by the sparse intersection observed in the corpus.
+   *
+   * @param aimTuplesPath  path to aim_tuples.csv
+   * @param maxRows        optional row cap for testing (None = read all rows)
+   */
+  def buildFromTuples(aimTuplesPath: String, maxRows: Option[Long] = None): Index = {
+    val br = new BufferedReader(new FileReader(aimTuplesPath))
+    val acc = mutable.HashMap[(String, String, String), mutable.ArrayBuffer[BigDecimal]]()
+    try {
+      val header = br.readLine()
+      if (header == null) return new Index(Map.empty)
+      val cols = header.split(",", -1).map(_.trim).zipWithIndex.toMap
+      // aim_tuples.csv schema: vendor_id, fiscal_year, event, nigp_class, nigp_code, agency_name, total_amount, row_count
+      val evCol  = cols.getOrElse("event",        2)
+      val ncCol  = cols.getOrElse("nigp_class",   3)
+      val agCol  = cols.getOrElse("agency_name",  5)
+      val amCol  = cols.getOrElse("total_amount", 6)
+      var read   = 0L
+      var line   = br.readLine()
+      while (line != null && maxRows.forall(_ > read)) {
+        val f = line.split(",", -1)
+        if (f.length > math.max(amCol, agCol)) {
+          val event  = f(evCol).trim
+          val nc     = f(ncCol).trim
+          val agency = f(agCol).trim
+          val amount = try BigDecimal(f(amCol).trim) catch { case _: Exception => BigDecimal(0) }
+          val key    = (nc, event, agency)
+          acc.getOrElseUpdate(key, mutable.ArrayBuffer.empty[BigDecimal]) += amount
+          read += 1
+        }
+        line = br.readLine()
+      }
+    } finally br.close()
+    val built = acc.map { case (key @ (cls, ev, ag), amounts) =>
+      val sorted = amounts.toVector.sorted
+      key -> CellDistribution(cls, ev, ag, sorted.length, sorted)
+    }.toMap
+    new Index(built)
+  }
+
+  /**
    * Build the index from a relationships.csv file in a single streaming pass.
    *
    * Memory contract: accumulates one List[BigDecimal] of amounts per (nigpClass, event,

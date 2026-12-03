@@ -52,6 +52,7 @@ object LedgerApp {
   def stepLabel(step: String): String = step match {
     case "ttl" => "Pay JEs (APA transform)"
     case "vmb" => "VendorMaster build"
+    case "nle" => "NIGP Label Extract"
     case "spp" => "Synthetic Payroll Prep (Population A)"
     case "srp" => "Synthetic Revenue Prep (Populations B+C)"
     case "2"   => "Standardize & Journalize"
@@ -213,6 +214,14 @@ object LedgerApp {
       // --poPath  directory containing VA_opendata_FY20XX.txt files
       // --out     destination path for VendorMaster_full.csv
       case "vmb" => VendorMasterBuild(params + ("poPath" -> inPath))
+
+      // Step nle: NigpLabelExtract — one-time utility to build aim_nigp_labels.csv.
+      // Streams all VA_opendata_FY20YY.txt PO files in --inPath, extracts NIGP code→description,
+      // and writes to --out (default: data/aim_nigp_labels.csv).
+      // Run once after PO data is in place; output stored in data/ not REPORT/.
+      case "nle" =>
+        val outFile = params.getOrElse("out", "data/aim_nigp_labels.csv")
+        org.universalledger.foundation.va.corpus.NigpLabelExtract.extract(inPath, outFile)
 
       // Step spp: SyntheticPayrollPrep — decompose real payroll batch totals into
       // synthetic employee source records (Population A).

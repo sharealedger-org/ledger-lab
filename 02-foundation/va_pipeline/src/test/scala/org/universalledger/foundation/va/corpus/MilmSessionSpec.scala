@@ -68,8 +68,7 @@ class MilmSessionSpec extends AnyFunSuite {
     }
   }
 
-  private def writeCsv(dir: File, rows: Seq[String]): File = {
-    val f = new File(dir, "relationships.csv")
+  private def writeCsv(f: File, rows: Seq[String]): File = {
     val pw = new PrintWriter(f, UTF_8.name())
     try { pw.println(csvHeader); rows.foreach(pw.println) } finally pw.close()
     f
@@ -85,25 +84,37 @@ class MilmSessionSpec extends AnyFunSuite {
   // The BI table sees VC as the dominant movement (large absolute amounts).
   // The anomaly surface sees VA at rank 1 (structural rarity of medical×VDOT).
   //
-  private val fixtureRows = Seq(
-    // VendorMedical: class 94, Health Dept — expected combination
+  // Index build discipline: the index is built from training rows (FY2012-2013) only.
+  // FY2014 rows are scored against the prior distribution.  VendorAnomaly only appears
+  // in FY2014, so the (94, COMMITMENT, VDOT) cell is absent from training → rarityPenalty=5.
+  //
+  // Training: FY2012-2013. VC stays near its training median in FY2014.
+  // VA appears only in FY2014 in an absent cell → rarityPenalty=5 → score = amount × 6.
+  // VA amount (6M × 6 = 36M) must exceed VC FY2014 anomaly (|10.5M - 9.75M|×(5-2+1) = 3M).
+  private val trainingRows = Seq(
     csvRow("VM", 2012, "COMMITMENT", "Health Dept", "94101", "480000"),
     csvRow("VM", 2013, "COMMITMENT", "Health Dept", "94101", "500000"),
+    csvRow("VC", 2012, "COMMITMENT", "VDOT", "91327", "9500000"),
+    csvRow("VC", 2013, "COMMITMENT", "VDOT", "91327", "10000000")
+  )
+
+  private val fixtureRows = trainingRows ++ Seq(
+    // FY2014 rows — scored against the training distribution above
     csvRow("VM", 2014, "COMMITMENT", "Health Dept", "94101", "520000"),
-    // VendorConstruct: class 91, VDOT — expected combination, large amounts
-    csvRow("VC", 2012, "COMMITMENT", "VDOT", "91327", "9000000"),
-    csvRow("VC", 2013, "COMMITMENT", "VDOT", "91327", "10000000"),
-    csvRow("VC", 2014, "COMMITMENT", "VDOT", "91327", "15000000"),
-    // VendorAnomaly: class 94 at VDOT — structurally absent in training years
-    csvRow("VA", 2014, "COMMITMENT", "VDOT", "94874", "200000")
+    // VC stays near training median ($9.75M) → small anomaly
+    csvRow("VC", 2014, "COMMITMENT", "VDOT", "91327", "10500000"),
+    // VendorAnomaly: class 94 × VDOT — absent from training → rarityPenalty=5 → score = 6M × 6 = 36M
+    csvRow("VA", 2014, "COMMITMENT", "VDOT", "94874", "6000000")
   )
 
   private def buildSession(dir: File): (MilmSession.Session, File) = {
-    val f    = writeCsv(dir, fixtureRows)
-    val idx  = MilmTupleIndex.build(f.getPath)
-    val obs  = loadObservations(f.getPath)
+    // Index built from training rows only (FY2012-2013); observations include all rows.
+    val trainFile = writeCsv(new File(dir, "training.csv"), trainingRows)
+    val allFile   = writeCsv(new File(dir, "all.csv"), fixtureRows)
+    val idx  = MilmTupleIndex.build(trainFile.getPath)
+    val obs  = loadObservations(allFile.getPath)
     val sess = MilmSession.open(idx, obs)
-    (sess, f)
+    (sess, allFile)
   }
 
   /**
@@ -285,14 +296,14 @@ class MilmSessionSpec extends AnyFunSuite {
   }
 
   // 11. renderBiTable amounts and deltas are correct for VDOT FY2014
-  test("renderBiTable: VDOT class-91 FY2014 row has correct delta (+$5M)") {
+  test("renderBiTable: VDOT class-91 FY2014 row has correct delta (+$500K)") {
     withTempDir { dir =>
       val (sess, _) = buildSession(dir)
       val table = sess.renderBiTable
       val vdot2014 = table.find(r => r.agencyName == "VDOT" && r.nigpClass == "91" && r.fiscalYear == 2014)
       assert(vdot2014.isDefined, "VDOT class-91 FY2014 row must exist")
-      assert(vdot2014.get.yoyDelta == BigDecimal("5000000"),
-        s"VDOT FY2014 delta must be +5M (15M-10M), got ${vdot2014.get.yoyDelta}")
+      assert(vdot2014.get.yoyDelta == BigDecimal("500000"),
+        s"VDOT FY2014 delta must be +500K (10.5M-10M), got ${vdot2014.get.yoyDelta}")
     }
   }
 

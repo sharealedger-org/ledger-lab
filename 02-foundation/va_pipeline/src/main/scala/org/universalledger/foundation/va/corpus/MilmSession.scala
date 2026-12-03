@@ -278,7 +278,7 @@ object MilmSession {
       val byAgCls = byCell.keys.map(k => (k._1, k._2)).toSet
       byAgCls.toVector.flatMap { case (ag, cls) =>
         val years = byCell.keys.collect { case (`ag`, `cls`, fy) => fy }.toVector.sorted
-        years.sliding(2).map { case Vector(priorFy, currFy) =>
+        years.sliding(2).collect { case Vector(priorFy, currFy) =>
           val (currAmt, vendorCount) = byCell((ag, cls, currFy))
           val (priorAmt, _)          = byCell.getOrElse((ag, cls, priorFy), (BigDecimal(0), 0))
           val delta = currAmt - priorAmt
@@ -392,4 +392,101 @@ object MilmSession {
     observations: Vector[MilmTupleIndex.TupleObservation]
   ): Session =
     new Session(index, observations, BoundContext(), Vector.empty)
+
+  /**
+   * Open a session directly from a ReportingPass REPORT/ directory.
+   *
+   * Reads aim_tuples.csv (pre-aggregated observations), aim_residuals.csv
+   * (committed vs. posted gap per vendor×year), builds the tuple index from the
+   * pre-aggregated file, annotates observations with residuals, and returns a
+   * fully-initialised session with no bound dimensions.
+   *
+   * This is the standard entry point for live session use.  It replaces the previous
+   * pattern of streaming 3.87M rows from relationships.csv at session-open time.
+   *
+   * @param reportPath  path to the REPORT/ directory (e.g. ".../output_full/REPORT/")
+   * @return            an open session ready for dimension binding and rendering
+   */
+  def loadFromReport(reportPath: String): Session = {
+    import java.io.{BufferedReader, FileReader}
+
+    val base = reportPath.stripSuffix("/")
+
+    // ── 1. Read aim_tuples.csv → TupleObservation (residual = 0 initially) ──
+    val tuplesCsv = base + "/aim_tuples.csv"
+    val observations: Vector[MilmTupleIndex.TupleObservation] = {
+      val buf = scala.collection.mutable.ArrayBuffer[MilmTupleIndex.TupleObservation]()
+      val br  = new BufferedReader(new FileReader(tuplesCsv))
+      try {
+        val header = br.readLine()
+        if (header != null) {
+          val cols   = header.split(",", -1).map(_.trim).zipWithIndex.toMap
+          // aim_tuples.csv: vendor_id, fiscal_year, event, nigp_class, nigp_code, agency_name, total_amount, row_count
+          val viCol  = cols.getOrElse("vendor_id",    0)
+          val fyCol  = cols.getOrElse("fiscal_year",  1)
+          val evCol  = cols.getOrElse("event",        2)
+          val ncCol  = cols.getOrElse("nigp_class",   3)
+          val nkCol  = cols.getOrElse("nigp_code",    4)
+          val agCol  = cols.getOrElse("agency_name",  5)
+          val amCol  = cols.getOrElse("total_amount", 6)
+          var line   = br.readLine()
+          while (line != null) {
+            val f = line.split(",", -1)
+            if (f.length > math.max(amCol, agCol)) {
+              val fy = try f(fyCol).trim.toInt catch { case _: Exception => 0 }
+              val am = try BigDecimal(f(amCol).trim) catch { case _: Exception => BigDecimal(0) }
+              if (fy > 0 && am >= 0)
+                buf += MilmTupleIndex.TupleObservation(
+                  vendorId   = f(viCol).trim,
+                  fiscalYear = fy,
+                  event      = f(evCol).trim,
+                  agencyName = f(agCol).trim,
+                  nigpCode   = f(nkCol).trim,
+                  nigpClass  = f(ncCol).trim,
+                  amount     = am
+                )
+            }
+            line = br.readLine()
+          }
+        }
+      } finally br.close()
+      buf.toVector
+    }
+
+    // ── 2. Read aim_residuals.csv → (vendorId, fiscalYear) → residual ──────
+    val residualsCsv = base + "/aim_residuals.csv"
+    val residuals: Map[(String, Int), BigDecimal] = {
+      val m  = scala.collection.mutable.HashMap[(String, Int), BigDecimal]()
+      val br = new BufferedReader(new FileReader(residualsCsv))
+      try {
+        val header = br.readLine()
+        if (header != null) {
+          val cols  = header.split(",", -1).map(_.trim).zipWithIndex.toMap
+          val viCol = cols.getOrElse("vendor_id",    0)
+          val fyCol = cols.getOrElse("fiscal_year",  1)
+          val reCol = cols.getOrElse("residual",     4)
+          var line  = br.readLine()
+          while (line != null) {
+            val f = line.split(",", -1)
+            if (f.length > math.max(reCol, fyCol)) {
+              val fy  = try f(fyCol).trim.toInt catch { case _: Exception => 0 }
+              val res = try BigDecimal(f(reCol).trim) catch { case _: Exception => BigDecimal(0) }
+              if (fy > 0) m((f(viCol).trim, fy)) = res
+            }
+            line = br.readLine()
+          }
+        }
+      } finally br.close()
+      m.toMap
+    }
+
+    // ── 3. Annotate observations with residuals ──────────────────────────────
+    val annotated = MilmResidualJoin.annotate(observations, residuals)
+
+    // ── 4. Build index from aim_tuples.csv (the same pre-aggregated data) ───
+    val index = MilmTupleIndex.buildFromTuples(tuplesCsv)
+
+    // ── 5. Open session ──────────────────────────────────────────────────────
+    open(index, annotated)
+  }
 }

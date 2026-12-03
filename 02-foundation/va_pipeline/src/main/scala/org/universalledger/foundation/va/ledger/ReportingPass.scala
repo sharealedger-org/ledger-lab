@@ -118,6 +118,28 @@ object ReportingPass {
     val moveFeatures = output("aim_movements.csv", featureKey ++ movementNames)
     val balFeatures = output("aim_balances.csv", featureKey ++ balanceNames)
     val combined = output("aim_combined.csv", featureKey ++ movementNames ++ balanceNames ++ Seq("has_movements", "has_balances", "eligible_matched_vendor", "vendor_name", "name_status"))
+    // MILM hierarchical views — pre-aggregated at vendor-close time for fast session load.
+    // See tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md
+    val aimSummary   = output("aim_summary.csv",    Seq("fiscal_year", "event", "nigp_class", "total_amount", "vendor_count", "agency_count", "row_count"))
+    val aimByAgency  = output("aim_by_agency.csv",  Seq("fiscal_year", "event", "nigp_class", "agency_name", "total_amount", "vendor_count", "row_count"))
+    val aimByVendor  = output("aim_by_vendor.csv",  Seq("vendor_id", "fiscal_year", "event", "nigp_class", "total_amount", "agency_count", "row_count"))
+    val aimTuples    = output("aim_tuples.csv",      Seq("vendor_id", "fiscal_year", "event", "nigp_class", "nigp_code", "agency_name", "total_amount", "row_count"))
+    val aimResiduals = output("aim_residuals.csv",   Seq("vendor_id", "fiscal_year", "committed_amount", "posted_amount", "residual"))
+    // Cross-vendor summary accumulators for aim_summary.csv and aim_by_agency.csv.
+    // Flushed once at the end after all vendors are processed.
+    // Memory discipline: no vendor-ID sets; vendor_count is a simple increment per vendor close.
+    // Agency codes (k(3), short 3–6 char strings, ~324 distinct values) are tracked in a compact
+    // HashSet per cell — bounded by (14 years × 2 events × ~100 nigpClass × 324 agencies) = ~900K
+    // entries max, well within heap budget.  Agent names are NOT stored in these sets.
+    case class SummaryCell(var amount: BigDecimal = 0, var vendorCount: Long = 0, agencyCodes: mutable.HashSet[String] = mutable.HashSet(), var rows: Long = 0)
+    case class AgencyCell(var amount: BigDecimal = 0, var vendorCount: Long = 0, var rows: Long = 0)
+    val summaryAcc  = mutable.HashMap[(String, String, String), SummaryCell]()   // (fy, event, nigpClass)
+    val byAgencyAcc = mutable.HashMap[(String, String, String, String), AgencyCell]() // (fy, event, nigpClass, agencyCode)
+    var aimSummaryRows = 0L; var aimByAgencyRows = 0L; var aimByVendorRows = 0L
+    var aimTuplesRows = 0L; var aimResidualsRows = 0L
+    // Per-vendor aim_by_vendor accumulator — cleared at each closeVendor(); bounded by (years × events × nigpClass).
+    case class VendorCell(var amount: BigDecimal = 0, agencyCodes: mutable.HashSet[String] = mutable.HashSet(), var rows: Long = 0)
+    val byVendorAcc = mutable.HashMap[(String, String, String), VendorCell]() // (fy, event, nigpClass)
     val synthetic = params.get("syntheticHistories").map(_ => new SyntheticReporting(params, out, manifest))
     val refs = mutable.HashMap[(String, String), Vector[String]]()
     val refHeaders = mutable.HashMap[String, Vector[String]]()
@@ -173,6 +195,10 @@ object ReportingPass {
       else if (candidates.size > 1) ("", "ambiguous_vendor")
       else candidates.head.values.get(field).filter(_.nonEmpty).map(v => (v, "matched_fy_cutoff")).getOrElse(("", "missing_attribute"))
     }
+    // nigp_class: leading two digits when commodity is a numeric code, else the full value.
+    def nigpClass(commodity: String): String =
+      if (commodity.length >= 2 && commodity.forall(_.isDigit)) commodity.take(2) else commodity
+
     def closeVendor(): Unit = if (current.nonEmpty) {
       vendorCount += 1
       peakVendorKeys = peakVendorKeys.max(buckets.peak + relationships.peak + mf.size + bf.size + dims.size)
@@ -226,7 +252,28 @@ object ReportingPass {
         val s = Sum(v(0), v(1).toLongExact); val absolute = v(2)
         val denom = eventAbs((k(0), k(1), k(2)))
         val status = if (k(6).isEmpty || k(6) == "0") "unattributed" else dimension("contract", k(0).toInt, k(6))._2
-        relationOut.println(csv(Seq(current) ++ k ++ Seq(s.amount, s.rows, absolute, if (denom == 0) BigDecimal(0) else absolute / denom, status, lookup("aRefAgencyCSV.txt", k(3))._1, lookup("aRefFundCSV.txt", k(4))._1)))
+        val agencyDesc = lookup("aRefAgencyCSV.txt", k(3))._1
+        relationOut.println(csv(Seq(current) ++ k ++ Seq(s.amount, s.rows, absolute, if (denom == 0) BigDecimal(0) else absolute / denom, status, agencyDesc, lookup("aRefFundCSV.txt", k(4))._1)))
+        // ── MILM hierarchical views ──────────────────────────────────────────
+        // Only debit-side rows contribute (consistent with aim_movements.csv which uses poAmount).
+        // k(1)=event, k(5)=commodity (NIGP code), agencyDesc already resolved above.
+        if (s.amount >= 0) {
+          val nc = nigpClass(k(5))
+          val fyStr = k(0); val evStr = k(1)
+          val agencyCode = k(3)
+          // aim_summary accumulator — vendor_count incremented once per vendor×cell below at flush
+          val sc = summaryAcc.getOrElseUpdate((fyStr, evStr, nc), SummaryCell())
+          sc.amount += s.amount; sc.agencyCodes += agencyCode; sc.rows += s.rows
+          // aim_by_agency accumulator — keyed by agency code (not description; resolve at flush)
+          val ac = byAgencyAcc.getOrElseUpdate((fyStr, evStr, nc, agencyCode), AgencyCell())
+          ac.amount += s.amount; ac.rows += s.rows
+          // aim_by_vendor accumulator (flushed after relationships.foreach)
+          val vc = byVendorAcc.getOrElseUpdate((fyStr, evStr, nc), VendorCell())
+          vc.amount += s.amount; vc.agencyCodes += agencyCode; vc.rows += s.rows
+          // aim_tuples (finest grain: vendor × fy × event × nigpCode × agencyName)
+          aimTuplesRows += 1
+          aimTuples.println(csv(Seq(current, fyStr, evStr, nc, k(5), agencyDesc, s.amount, s.rows)))
+        }
         val rootScope = Vector("currency" -> aggregateGuard(k(2)), "fiscal_year" -> k(0), "vendor" -> current)
         val eventScope = (rootScope :+ ("event" -> aggregateGuard(k(1)))).sortBy(_._1)
         val agencyScope = (rootScope :+ ("agency" -> aggregateGuard(k(3)))).sortBy(_._1)
@@ -253,8 +300,28 @@ object ReportingPass {
             aggregateId(scope), "refines_scope")
       }
       vendorCrossBytes += rollups.bytes; vendorCrossPasses += rollups.passes; rollups.close()
+      // Flush per-vendor aim_by_vendor accumulator; increment summary vendorCount per cell
+      byVendorAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3)).foreach { case ((fy, ev, nc), vc) =>
+        aimByVendor.println(csv(Seq(current, fy, ev, nc, vc.amount, vc.agencyCodes.size, vc.rows)))
+        aimByVendorRows += 1
+        // One vendor contributed to this (fy, ev, nc) cell — increment summary vendorCount
+        summaryAcc.get((fy, ev, nc)).foreach(_.vendorCount += 1)
+        // Increment vendorCount on all agency cells this vendor touched
+        vc.agencyCodes.foreach { agCode =>
+          byAgencyAcc.get((fy, ev, nc, agCode)).foreach(_.vendorCount += 1)
+        }
+      }
+      byVendorAcc.clear()
       val assignments = dims.filter(_.kind == "synthetic_assignment")
       require(assignments.size <= 1, s"Ambiguous synthetic assignment: $current")
+      // aim_residuals: one row per (vendor, fy) — committed vs posted gap
+      (mf.keySet ++ bf.keySet).toVector.sorted.foreach { fy =>
+        val m = mf.getOrElse(fy, new Features); val b = bf.getOrElse(fy, new Features)
+        val committed = m.poAmount; val posted = b.debit
+        val residual  = (committed - posted.abs).abs
+        aimResiduals.println(csv(Seq(current, fy, committed, posted, residual)))
+        aimResidualsRows += 1
+      }
       synthetic.foreach(_.finishVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id"))))
       mf.clear(); bf.clear(); dims.clear(); eventAbs.clear(); currencies.clear(); vendorRows = 0; syntheticReady = false
     }
@@ -355,6 +422,17 @@ object ReportingPass {
         advance(h.index)
       }
       closeVendor(); buckets.close(); relationships.close(); spills.flush(); synthetic.foreach(_.close())
+      // Flush cross-vendor summary accumulators to aim_summary.csv and aim_by_agency.csv
+      summaryAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3)).foreach { case ((fy, ev, nc), sc) =>
+        aimSummary.println(csv(Seq(fy, ev, nc, sc.amount, sc.vendorCount, sc.agencyCodes.size, sc.rows)))
+        aimSummaryRows += 1
+      }
+      // aim_by_agency: resolve agency description at flush time (refs map already loaded)
+      byAgencyAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3, k._1._4)).foreach { case ((fy, ev, nc, agCode), ac) =>
+        val agencyDesc = lookup("aRefAgencyCSV.txt", agCode)._1
+        aimByAgency.println(csv(Seq(fy, ev, nc, agencyDesc, ac.amount, ac.vendorCount, ac.rows)))
+        aimByAgencyRows += 1
+      }
       inputs.foreach(in => row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, in.hash))
       val metrics = output("extract_metrics.csv", Seq("metric", "value"))
       Seq("records_read" -> readRows, "vendors" -> vendorCount, "peak_vendor_rows" -> peakVendorRows,
@@ -370,6 +448,9 @@ object ReportingPass {
         "aggregate_merge_passes" -> (buckets.passes + relationships.passes + vendorCrossPasses), "peak_buffer_keys" -> spills.peak,
         "spill_chunks" -> spills.chunks, "partial_rows" -> spills.partials, "spill_bytes" -> spills.bytes,
         "reference_bytes" -> refFiles.map(_.length()).sum, "reconciliation_failures" -> failed,
+        "aim_summary_rows" -> aimSummaryRows, "aim_by_agency_rows" -> aimByAgencyRows,
+        "aim_by_vendor_rows" -> aimByVendorRows, "aim_tuples_rows" -> aimTuplesRows,
+        "aim_residuals_rows" -> aimResidualsRows,
         "elapsed_seconds" -> ((System.nanoTime() - start) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
       writers.foreach(_.flush()); require(!writers.exists(_.checkError()), "Reporting output write failed")
       require(failed == 0, s"Reporting reconciliation failed at $failed posting keys")
