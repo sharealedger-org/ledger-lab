@@ -1,26 +1,4 @@
 #!/usr/bin/env bash
-# Unified entry point: automatically displays the prepared derived baseline when
-# present. --derived [root] [seconds] selects it explicitly; --legacy [seconds]
-# selects the original full-corpus display. VA_LOGS/VA_OUT also select legacy.
-# The default refresh interval remains 30 seconds; derived interval 0 renders once.
-dashboard_repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-derived_root="$dashboard_repo/session-run.tmp/phase2_derived_baseline_v1"
-if [[ -d "$dashboard_repo/session-run.tmp/phase2_derived_baseline.current" ]]; then
-  derived_root="$(cd "$dashboard_repo/session-run.tmp/phase2_derived_baseline.current" && pwd -P)"
-fi
-case "${1:-}" in
-  --derived)
-    shift
-    if [[ "${1:-}" == /* ]]; then derived_root="$1"; shift; fi
-    exec bash "$dashboard_repo/scripts/dashboard_phase2_derived.sh" "$derived_root" "${1:-30}"
-    ;;
-  --legacy) shift ;;
-  *)
-    if [[ -z "${VA_LOGS:-}" && -z "${VA_OUT:-}" && -f "$derived_root/STATUS" ]]; then
-      exec bash "$dashboard_repo/scripts/dashboard_phase2_derived.sh" "$derived_root" "${1:-30}"
-    fi
-    ;;
-esac
 # Read-only per-year dashboard for scripts/run_full_corpus.sh. Usage: bash scripts/dashboard_full_corpus.sh [seconds]  (default 30; Ctrl-C to stop)
 # Parses START/RESULT lines in $HOME/workspace/va_fresh_logs/run2_prep_fy*.log and run2_chain_fy*.log. Changes nothing, runs no engine step.
 # The "rows" line under each year shows records read>written for each finished step (written only when the step reports no input
@@ -295,26 +273,20 @@ while true; do
   printf 'RPTING | '; scell sort; printf '| '; scell manifest; printf '| '; scell ranges
   printf '| %s\n' "$rpt_state${rpt_elapsed:+  $rpt_elapsed}"
 
-  # Worker rows — same 3-cell frame as year rows.
-  # 1-3 workers: each fills one cell; remainder padded with -.
-  # 4 workers: two rows per phase: w0|w1|- then w2|w3|-
+  # Worker rows — one row per worker: worker-N | extract | reduce | combine-status
+  # combine is global (single step); only the last worker row shows its cell, others show "-"
   if (( nworkers > 0 )); then
-    for phase in extract reduce; do
-      if (( nworkers <= 3 )); then
-        printf '       | '
-        for (( wi=0; wi<3; wi++ )); do
-          (( wi < nworkers )) && wcell $wi $phase || printf '%-12s' '-'
-          printf '| '
-        done
-        printf '%s\n' "$phase"
+    for (( wi=0; wi<nworkers; wi++ )); do
+      printf 'w%-5d | ' "$wi"
+      wcell $wi extract; printf '| '
+      wcell $wi reduce;  printf '| '
+      if (( wi == nworkers - 1 )); then
+        scell combine
       else
-        # row a: w0 | w1 | - | phase-a
-        printf '       | '; wcell 0 $phase; printf '| '; wcell 1 $phase; printf '| %-12s | %s w0-w1\n' '-' "$phase"
-        # row b: w2 | w3 | - | phase-b
-        printf '       | '; wcell 2 $phase; printf '| '; wcell 3 $phase; printf '| %-12s | %s w2-w3\n' '-' "$phase"
+        printf '%-12s' '-'
       fi
+      printf '| worker-%d\n' "$wi"
     done
-    printf '       | '; scell combine; printf '| %-12s | %-12s | combine\n' '-' '-'
   fi
 
   # Row: MILM output checklist  (5 files across 3+state columns, two rows of ~2-3 each)

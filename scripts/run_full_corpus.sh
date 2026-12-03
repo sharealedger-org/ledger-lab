@@ -327,7 +327,7 @@ say "corpus start: years=$YEARS lanes=$LANES chainWidth=$CHAIN_WIDTH  wall-clock
 # request Terminal automation permission; headless users can pass --noDashboard.
 if [[ "$OPEN_DASHBOARD" == 1 && "$(uname -s)" == Darwin ]] && command -v osascript >/dev/null 2>&1; then
   (
-    VA_LOGS="$LOGS" VA_OUT="$OUT_ROOT" bash "$SCRIPT_DIR/open_run_windows.sh" 30 --dashboard-only \
+    VA_LOGS="$LOGS" VA_OUT="$OUT_ROOT" bash "$SCRIPT_DIR/open_run_windows.sh" 30 \
       > "$LOGS/dashboard_startup.log" 2>&1 || say "Dashboard unavailable; see $LOGS/dashboard_startup.log"
   ) &
 fi
