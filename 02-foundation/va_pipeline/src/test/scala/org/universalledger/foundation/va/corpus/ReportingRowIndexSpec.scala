@@ -152,4 +152,34 @@ class ReportingRowIndexSpec extends AnyFunSuite {
       assert(tree(1)._2 == 0L)
     }
   }
+
+  // Regression: non-(2^k-1) entry count left null slots in the Eytzinger tree,
+  // causing MatchError in write() and search().  Reproduce with n=2 (not 1 or 3).
+  test("write and search do not crash for non-(2^k-1) entry counts (n=2, n=4, n=5)") {
+    withTempDir { dir =>
+      // n entries => n sampled rows => tree of size n+1.
+      // n=2: tree slots 1,2 filled; slot 3 is right child of 1 and unreachable with 2 entries.
+      // n=4: similarly leaves slot 7 unreachable.
+      // n=5: slots 1-5 have 5 entries in BFS layout but slot 7 is unreachable.
+      Seq(2, 4, 5, 6, 10).foreach { n =>
+        // Create a file with exactly n*samplePeriod rows so we get exactly n samples.
+        val period = ReportingRowIndex.samplePeriod
+        val rows = (0 until n * period).map(i => f"vendor_$i%010d").sorted.toVector
+        val f = new File(dir, s"test_n$n.csv")
+        val pw = new java.io.PrintWriter(f, "UTF-8")
+        rows.foreach(v => pw.println(s"$v,ACTUALS,FIN,BOOK,100,0,0,0,EXP6,0,USD,TXN,USD,BASE-LE,2016/01,100,1"))
+        pw.close()
+        // write must not throw
+        ReportingRowIndex.write(f)
+        // load must succeed and return a tree
+        val tree = ReportingRowIndex.load(f).getOrElse(fail(s"n=$n: sidecar not found"))
+        assert(tree.length == n + 1, s"n=$n: tree.length=${tree.length}, expected ${n+1}")
+        // search must not throw for any target
+        val result = ReportingRowIndex.search(tree, rows.head)
+        assert(result >= 0L, s"n=$n: search for first entry must return a valid offset")
+        val resultLast = ReportingRowIndex.search(tree, rows.last)
+        assert(resultLast >= 0L, s"n=$n: search for last entry must return a valid offset")
+      }
+    }
+  }
 }

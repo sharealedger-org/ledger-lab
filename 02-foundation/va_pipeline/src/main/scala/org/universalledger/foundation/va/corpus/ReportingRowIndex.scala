@@ -69,14 +69,22 @@ object ReportingRowIndex {
     eytzingerBuild(sorted, tree, 1, 0, n)
     val out = new DataOutputStream(new BufferedOutputStream(new FileOutputStream(sidecar), 65536))
     try {
+      // Write all n BFS-ordered slots, using a sentinel (empty vendorId, offset -1) for
+      // positions that eytzingerBuild left null (unfilled leaves in non-(2^k-1) trees).
+      // This preserves the BFS layout so the reader's 2*i / 2*i+1 navigation is correct.
       out.writeInt(n)
       var i = 1
       while (i <= n) {
-        val (vid, off) = tree(i)
-        val bytes = vid.getBytes(UTF_8)
-        out.writeShort(bytes.length)
-        out.write(bytes)
-        out.writeLong(off)
+        if (tree(i) != null) {
+          val (vid, off) = tree(i)
+          val bytes = vid.getBytes(UTF_8)
+          out.writeShort(bytes.length)
+          out.write(bytes)
+          out.writeLong(off)
+        } else {
+          out.writeShort(0)   // sentinel: zero-length vendorId
+          out.writeLong(-1L)  // sentinel: invalid offset
+        }
         i += 1
       }
     } finally out.close()
@@ -98,9 +106,10 @@ object ReportingRowIndex {
       while (i <= n) {
         val len = in.readShort() & 0xFFFF
         val bytes = new Array[Byte](len)
-        in.readFully(bytes)
+        if (len > 0) in.readFully(bytes)
         val off = in.readLong()
-        tree(i) = (new String(bytes, UTF_8), off)
+        // Sentinel slots (len=0, off=-1) remain null in the array; search skips them.
+        if (len > 0) tree(i) = (new String(bytes, UTF_8), off)
         i += 1
       }
       Some(tree)
@@ -116,9 +125,15 @@ object ReportingRowIndex {
     var i = 1
     var best = -1L
     while (i <= n) {
-      val (vid, off) = tree(i)
-      if (vid <= target) { best = off; i = 2 * i + 1 }  // go right: larger values
-      else i = 2 * i                                      // go left: smaller values
+      if (tree(i) == null) {
+        // Sentinel slot (unfilled Eytzinger leaf): treat as "larger than target",
+        // which is the conservative choice — navigate left toward smaller values.
+        i = 2 * i
+      } else {
+        val (vid, off) = tree(i)
+        if (vid <= target) { best = off; i = 2 * i + 1 }  // go right: larger values
+        else i = 2 * i                                      // go left: smaller values
+      }
     }
     best
   }
