@@ -141,3 +141,35 @@ the terminal view should also show.
 - Font sizes are intentionally small (10–11px body, 9px table) to fit a small screen alongside VS Code.
 - The terminal dashboard uses `clear` + reprint to simulate a live display; it is suitable for a dedicated Terminal window.
 - The HTML dashboard is suitable for VS Code's Live Preview pane next to the editor.
+
+---
+
+## Planned extension: GERS-005 partition worker rows (do not implement before the engine change)
+
+When GERS-005 (ARE IPID-partitioned output) is implemented, both dashboard scripts must be
+updated **in the same commit** as the orchestration change. The design is recorded in full in
+[`docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`](GENEVAERS_CAPABILITY_GAP_REGISTER.md) under
+"Dashboard contract". Summary:
+
+**While partition workers are running (chain_{yr}.ok absent, run2_chain_fy{yr}_p*.log present):**
+Each year row expands to N posting sub-rows:
+```
+FY2003     | 793s ok | —       | —    | JEs done
+FY2003/p0  | —       | RUN 4:12| —    | posting p0
+FY2003/p1  | —       | 241s ok | —    | posted p1
+FY2003/p2  | —       | RUN 2:58| —    | posting p2
+FY2003/p3  | —       | RUN 3:44| —    | posting p3
+```
+
+**Once complete (chain_{yr}.ok present — written after LDGR concat):**
+Collapses back to single year row, state "posted", same as today.
+
+**Fallback:** `post_partitions` absent or 1 in wallclock header → current behaviour,
+no partition sub-rows. Zero regression on existing runs.
+
+**New marker paths to add to "Data sources" table when implemented:**
+| File | Phase |
+|---|---|
+| `$VA_LOGS/run2_chain_fy<yy>_p<k>.log` | Partition posting (step 3) |
+| `$VA_LOGS/markers_<stamp>/chain_<yy>_p<k>.ok` | Partition k posting committed |
+| `$VA_LOGS/markers_<stamp>/chain_<yy>_concat.ok` | LDGR concat committed |

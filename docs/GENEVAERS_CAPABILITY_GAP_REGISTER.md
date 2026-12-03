@@ -301,6 +301,41 @@ Mark full-corpus posting cost `scalable_with_partitions` pending this implementa
 GERS-005 addresses the partition-at-write behaviour at the ARE output. Both must be
 implemented for the full CKB parallel execution model; they are independent enhancements.
 
+**Dashboard contract (implement in parallel with GERS-005 — do not implement speculatively before):**
+
+The two permanent dashboard scripts (`scripts/corpus_dashboard_html.sh` and
+`scripts/dashboard_full_corpus.sh`) must be updated **in the same commit** as the
+orchestration change that introduces partition workers. The contract is:
+
+*Markers emitted by the chain worker (new):*
+- `$MARKERS/chain_${yr}_p${k}.ok` — partition k posting complete for year yr
+- `$MARKERS/chain_${yr}_p${k}.fail` — partition k failed
+- `$MARKERS/chain_${yr}_concat.ok` — LDGR concat complete (chain_${yr}.ok still written last, unchanged)
+- Log: `$LOGS/run2_chain_fy${yr}_p${k}.log` — per-partition posting log
+
+*Year row expansion (while partitions are running):*
+When `chain_${yr}.ok` is absent but any `run2_chain_fy${yr}_p*.log` exists:
+- Replace the single year row with N sub-rows, one per partition:
+  `FY20{yr}/p{k} | — | {post_cell_k} | — | posting p{k}`
+- Each sub-row shows the posting cell for its partition (running elapsed / done / failed)
+- The SJE gen and sort columns remain on the parent year row or are shown as summary cells
+
+*Year row collapse (once all N partitions are done):*
+When `chain_${yr}.ok` is present (written after concat):
+- Collapse back to a single year row showing the total wall time (concat_end − chain_start)
+- State: "posted" (same as today)
+- Sub-rows disappear
+
+*HTML implementation:* `section_years()` in `corpus_dashboard_html.sh` — detect partition
+count from wallclock header (`# post_partitions=N`); expand year row to N+1 rows while
+running; collapse to 1 row when `chain_${yr}.ok` present.
+
+*Terminal implementation:* same logic in `dashboard_full_corpus.sh` year loop — extra
+`printf` lines for partition sub-rows, suppressed when `chain_${yr}.ok` is present.
+
+*Fallback:* when `post_partitions` is absent or 1, behaviour is identical to today — one
+row per year, no partition sub-rows. Zero regression.
+
 
 ## Boundary Rule
 
