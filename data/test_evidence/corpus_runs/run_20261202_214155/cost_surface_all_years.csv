@@ -1,0 +1,14 @@
+"run_id","run_timestamp","curve","config_description","years","steps",total_compute_s,total_storage_bytes,master_file_count,total_cost_proxy,"capability_layer","period_granularity","materialization_scope",ledger_row_count,ldgr_file_bytes,view_file_bytes,permutation_rows,permutation_capacity
+"run_20261202_214155_81453","2026-12-02 21:41:55","CCP2","fullcorpus-prep-B-fy03","03","ttl,2p,2m",520,9552164589,0,10072.16,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_222728_90356","2026-12-02 22:27:28","CCP1","fullcorpus-run2-chain-fy03","03","3,20,21",411,9654672106,0,10065.67,"CCP1","monthly","unspecified",430996,65950731,0,430996,3347946575811818
+"run_20261202_214155_81462","2026-12-02 21:41:55","CCP2","fullcorpus-prep-B-fy04","04","ttl,2p,2m",472,9162654825,0,9634.65,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_214155_81476","2026-12-02 21:41:55","CCP2","fullcorpus-prep-B-fy05","05","ttl,2p,2m",406,8029956375,0,8435.96,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_224333_43235","2026-12-02 22:43:33","CCP2","fullcorpus-prep-B-fy06","06","ttl,2p,2m",625,11369410476,0,11994.41,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_215929_5907","2026-12-02 21:59:29","CCP2","fullcorpus-prep-B-fy07","07","ttl,2p,2m",775,12970258160,0,13745.26,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_220149_8616","2026-12-02 22:01:49","CCP2","fullcorpus-prep-B-fy08","08","ttl,2p,2m",929,15654574037,0,16583.57,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_220328_12009","2026-12-02 22:03:28","CCP2","fullcorpus-prep-B-fy09","09","ttl,2p,2m",782,11833849176,0,12615.85,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_230450_35559","2026-12-02 23:04:50","CCP2","fullcorpus-prep-B-fy10","10","ttl,2p,2m",809,14623990730,0,15432.99,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_222905_95826","2026-12-02 22:29:05","CCP2","fullcorpus-prep-B-fy11","11","ttl,2p,2m",879,15403103843,0,16282.10,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_223640_21097","2026-12-02 22:36:40","CCP2","fullcorpus-prep-B-fy12","12","ttl,2p,2m",815,15902355488,0,16717.36,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_230848_52230","2026-12-02 23:08:48","CCP2","fullcorpus-prep-B-fy14","14","ttl,2p,2m",975,17431269455,0,18406.27,"CCP2","monthly","unspecified",0,0,0,0,0
+"run_20261202_231210_65684","2026-12-02 23:12:10","CCP2","fullcorpus-prep-B-fy15","15","ttl,2p,2m",930,16207013010,0,17137.01,"CCP2","monthly","unspecified",0,0,0,0,0

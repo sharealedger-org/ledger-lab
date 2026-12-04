@@ -1,3 +1,39 @@
+## 2026-12-04 07:51 AZT (UTC−07:00) — Handoff: key-order specs resolved (`345cae8`); full corpus run `20261204_072521` launched and running
+
+Author: Bob (agent). Clock read 07:49:51 AZT. Direct observations unless marked inherited or unmeasured. This entry supersedes the "uncommitted" list and the "before the next full run" list in the 2026-12-03 22:50 entry below, which was written before these steps.
+
+### What changed
+
+- **Owner decision on the two failing specs:** make `CKBViews` use the same field-by-field order as `SortEngine` (decision A in `IL_MODEL_AND_KEY_GATE.md`).
+- **Commit `345cae8`:** [`CKBViews.scala`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/CKBViews.scala) now uses `SortEngine.compareKeys` for the k-way merge queue and the order guard; `MergeInput.prevKey` holds an `ExtractedKey`. `post.scala` already compared NUL-separated tuple keys (`ldgrKey`, `jrnlKey`), so `CKBViews` was the only glued-key consumer left in the path.
+- **Specs:**
+  - `CKBViewsSpec` test 15 now asserts that a vendor id that prefixes another (`V1`, `V1X`) stays one key group in tuple order (vendor-year survival rows `V1`=2, `V1X`=1), and that the old glued order is rejected by the order guard.
+  - `ReportingPassSpec` "origin-preserving…" no longer expects the `presorted` guard to reject glued-order input (tuple order and `reportingKey` order now agree); it builds an explicitly reversed input to test the guard.
+- **Verification:** full suite in a separate copy (`/tmp/kb_test`, archive of `HEAD` plus the changed files, `session-run.tmp` created): **379 passed, 0 failed, 10 canceled** (live gates). A first run of the two specs gave 3 failures; one was the missing `session-run.tmp` in the copy, one was the old `CKBViewsSpec` expectation, one was the old `ReportingPassSpec` expectation.
+
+### The launch
+
+- **Build:** `~/workspace/va_fresh_root/builds/345cae8/` (a `git archive` of `345cae8`). Jar 1,872,070 bytes, SHA-256 `29ea69994afb…0beb`. The jar's `CKBViews$` contains `compareKeys`; `ReportingReduce` is present. Classpath file: `…/builds/345cae8/classpath.txt`; hashes in `…/builds/345cae8/LAUNCH_HASHES.txt` (commit, jar, six scripts, `aRefNigpCSV.txt`, `VendorMaster_full.csv`). The six script hashes equal those in the `3995048` receipt: no script changed.
+- **Command:** `VA_PIPELINE_CLASSPATH=$(cat …/builds/345cae8/classpath.txt) bash scripts/run_full_corpus.sh --vendorMaster data/VendorMaster_full.csv --ttlType B --lanes 4 --reportWorkers 4`, started in the tool's background mode. Start 2026-12-04 07:25:21 AZT. Header: `chain_width=4 views_early=Y caffeinate=on expanded_report_workers=4 report_sort_width=4 git=345cae8 dirty_files=1` (the one dirty path is the untracked failed-run archive, committed with this entry).
+- **Files:** `~/workspace/va_fresh_logs/corpus_wallclock_20261204_072521.csv`, `run2_prep_fy*.log`, `admission_20261204_072521/`; output in `~/workspace/va_fresh_root/output_full/`. Disk was 379 GB free with 48 GB written at about 07:40.
+- **Progress when this entry was written (07:49):** prep lanes FY03–FY06 finished their first 13 month lines by 07:40 with no error or exception lines; the wall-clock file shows `chain_start_fy05` 07:46:23 and `chain_start_fy04` 07:49:03. No `chain_end`, `report_sort_*` or `views_*` events yet. FY07–FY16 had not started prep.
+
+### Open, not measured
+
+- **The new reporting path has still never run on real data.** The append-only spill, sort-then-stream reduce, `ReportingRanges` repartitioning and the combine of the `aim_*` views are tested only on fixtures. Whether extract gets faster, and whether worker skew is gone, is a hypothesis until this run's reporting stage finishes. Watch worker row counts in `vendor_ranges.csv` and the per-worker extract and reduce times; the damaged run's worker 2 took 21,672 s in extract and 4,015 s in reduce.
+- **Do not edit `scripts/` or the jar while the run is live.** Compare script hashes against `LAUNCH_HASHES.txt` if anything looks wrong.
+- **The key rule now differs from the glued order that the prior runs used.** SJE and ledger files from this run are in tuple order, so control totals should be unchanged but file order is not byte-comparable with `20261202_*` and earlier outputs. Control-total equality against the previous run was not checked.
+- **Handoff and track pages not otherwise updated:** the 2026-12-03 22:50 entry's AIM work state stands unchanged. `tracks/D-experiment/ccp/STATUS.md` has a short pointer to this entry.
+- **AIM is not started.** It chains after `corpus_end` exits 0 per the owner's decision of 2026-12-03.
+
+### Committed with this entry
+
+- `SESSION_HANDOFF.md` and `tracks/D-experiment/ccp/STATUS.md`. The three `ccp/` gate documents listed as uncommitted in the earlier entry were already committed in `64e81fa`.
+- `data/test_evidence/corpus_runs/run_20261202_214155/`: 10 files, 115 KB, evidence of the earlier failed run (`corpus_end_FAILED`; FY03–FY05 chains only). **It is failed-run evidence, not a result.** The summary is a union of the logs directory at archive time, so some `run_id` timestamps (22:00–23:00) are later than the 21:41 run tag; that was not reconciled.
+
+---
+
+
 ## 2026-12-03 22:50 AZT (UTC−07:00) — Handoff: damaged run discarded; new build and commit ready; next full launch is not started
 
 Author: Bob (agent). Clock read 22:48:12 AZT. Direct observations unless marked inherited or unmeasured. Read `RESEARCH_ORIENTATION.md`, `STATUS.md`, `tracks/D-experiment/ccp/STATUS.md` and `tracks/D-experiment/aim/STATUS.md` first, as AGENTS.md requires. The owner is starting a separate session on synthetic contract generation; this one is the AIM and reporting-path session.

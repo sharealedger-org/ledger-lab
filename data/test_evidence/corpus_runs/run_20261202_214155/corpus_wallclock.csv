@@ -1,0 +1,21 @@
+event,epoch_s,local_time
+corpus_start,1796272915,2026-12-02 21:41:55
+# years=03,04,05,06,07,08,09,10,11,12,13,14,15,16 lanes=4 periodGranularity=monthly
+# ttl_type=B vendor_master=data/VendorMaster_full.csv
+# chain_width=2 views_early=Y caffeinate=on
+# expanded_report_workers=4 report_sort_width=4
+# git=7f842ed dirty_files=1
+# host=Kips-MBP cpus=4 total_kib=16777216 available_kib=8087560 available_source=vm_stat_free_inactive_purgeable usable_kib=8087560 reserve_cpus=0 job_cpus=1 reserve_mib=0 job_allowance_mib=2048 detected_slots=3 shared_slots=3 admission_dir=/Users/ktwitchell001/workspace/va_fresh_logs/admission_20261202_214155
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+chain_start_fy04,1796274117,2026-12-02 22:01:57
+chain_start_fy03,1796274217,2026-12-02 22:03:37
+chain_end_fy03,1796276612,2026-12-02 22:43:32
+chain_start_fy05,1796276613,2026-12-02 22:43:33
+report_sort_start_fy03,1796276613,2026-12-02 22:43:33
+report_sort_end_fy03,1796281782,2026-12-03 00:09:43
+chain_end_fy05,1796281783,2026-12-03 00:09:43
+chain_end_fy04,1796281783,2026-12-03 00:09:43
+prep_all_done,1796281785,2026-12-03 00:09:45
+chain_all_done,1796281785,2026-12-03 00:09:45
+views_all_done,1796281785,2026-12-03 00:09:45
+corpus_end_FAILED,1796281785,2026-12-03 00:09:45
