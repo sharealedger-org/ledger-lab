@@ -173,7 +173,7 @@ object CKBViews {
 
   // One open input of the k-way merge
   private final class MergeInput(val file: File, val reader: BufferedReader) {
-    var prevKey: String = null
+    var prevKey: SortEngine.ExtractedKey = null
     var lineNo:  Long   = 0L
   }
 
@@ -275,7 +275,7 @@ object CKBViews {
       // k-way merge queue ordered by ascending engine key
       val pq = new mutable.PriorityQueue[(SortEngine.ExtractedKey, Int)]()(
         Ordering.fromLessThan[(SortEngine.ExtractedKey, Int)] { case ((ka, _), (kb, _)) =>
-          ka.keyStr.compareTo(kb.keyStr) > 0
+          SortEngine.compareKeys(ka, kb, spec) > 0
         }
       )
 
@@ -289,11 +289,11 @@ object CKBViews {
         }
         if (line != null) {
           val key = SortEngine.extractKey(line.trim, spec)
-          if (in.prevKey != null && key.keyStr.compareTo(in.prevKey) < 0)
+          if (in.prevKey != null && SortEngine.compareKeys(key, in.prevKey, spec) < 0)
             throw new IllegalStateException(
               s"5v order guard: ${in.file.getPath} line ${in.lineNo} is out of engine-key order " +
-              s"(key '${key.keyStr}' < previous '${in.prevKey}'); CKB input must be sorted by SortedJE.sortspec")
-          in.prevKey = key.keyStr
+              s"(key '${key.keyStr}' < previous '${in.prevKey.keyStr}'); CKB input must be sorted by SortedJE.sortspec")
+          in.prevKey = key
           pq.enqueue((key, idx))
         }
       }

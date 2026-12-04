@@ -220,7 +220,13 @@ class ReportingPassSpec extends AnyFunSuite {
         }
       assert(table(sequential.resolve("extract_metrics.csv")).find(_("metric")=="reporting_input_passes").get("value")=="1")
       assert(!sequential.toFile.listFiles().exists(_.getName.startsWith("order_index_")))
-      intercept[IllegalArgumentException](run(dir,options + ("inputOrder"->"presorted"),"wrong-order"))
+      // SortEngine now orders by tuple, the same order as reportingKey, so disorder must be made explicit.
+      val wrong=Files.createDirectories(dir.resolve("wrong-order-source"))
+      source.toFile.listFiles().filter(_.isFile).foreach(f=>Files.copy(f.toPath,wrong.resolve(f.getName)))
+      Files.copy(Files.createDirectories(source.resolve("metrics")).resolve("run_manifest.csv"),
+        Files.createDirectories(wrong.resolve("metrics")).resolve("run_manifest.csv"))
+      write(wrong.resolve("SortedJEFY14merged.csv"),SortEngine.sortChunk(rows,spec).reverse)
+      intercept[IllegalArgumentException](run(dir,options + ("inputOrder"->"presorted") + ("inPaths"->wrong.toString),"wrong-order"))
     }
   }
   test("reporting workers enforce physical UTF-8 byte bounds at sort and range consumers") {

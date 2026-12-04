@@ -530,21 +530,29 @@ class CKBViewsSpec extends AnyFunSuite {
     }
   }
 
-  // ── Test 15: engine key can interleave a vendor with a longer vendor id ─────
-  test("CKBViews: a vendor whose key group is split by another vendor stops the step") {
+  // ── Test 15: a vendor id that is a prefix of another stays one key group ────
+  test("CKBViews: keys compare field by field, so a vendor that prefixes another vendor stays one key group") {
     withTempDirectory("ckbv-splitgroup-") { tempDir =>
-      // Engine key = col 0 ++ cols 9..22.  "V1"+"ZZZ" sorts after "V1X"+"AAA", so V1 is split by V1X.
+      // Under the old glued key "V1"+"ZZZ" sorted after "V1X"+"AAA" and split V1.  Under tuple order
+      // V1 < V1X on the first field, so both V1 rows are adjacent and V1X follows.
       def withCol9(r: String, v: String): String = { val c = r.split(",", -1); c(9) = v; c.mkString(",") }
       val rows = Seq(
         withCol9(makeRow("V1",  "PO1", "COMMITMENT", "AGY1", "08015", "2003", "2003/09/01", "10.00"), "AAA"),
         withCol9(makeRow("V1X", "PO2", "COMMITMENT", "AGY1", "08015", "2003", "2003/09/01", "20.00"), "AAA"),
         withCol9(makeRow("V1",  "PO3", "COMMITMENT", "AGY1", "08015", "2003", "2003/09/01", "30.00"), "ZZZ"))
-      writeFile(tempDir, "SortedJEFY03merged.csv", rows)
+      // Written in tuple order: V1/AAA, V1/ZZZ, V1X/AAA
+      writeFile(tempDir, "SortedJEFY03merged.csv", Seq(rows(0), rows(2), rows(1)), sorted = false)
 
+      CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> "2003"))
+      val b = readCsvData(new File(tempDir.toFile, "view_vendor_year_survival.csv"))
+      assert(b.map(r => (r(0), r(6))).toSet == Set(("V1", "2"), ("V1X", "1")), b.map(_.mkString("|")).mkString("; "))
+
+      // The old glued-key order (V1/AAA, V1X/AAA, V1/ZZZ) is out of tuple order and is rejected by the guard.
+      writeFile(tempDir, "SortedJEFY03merged.csv", rows, sorted = false)
       val ex = intercept[IllegalStateException] {
         CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> "2003"))
       }
-      assert(ex.getMessage.contains("key group reappears"), ex.getMessage)
+      assert(ex.getMessage.contains("order guard"), ex.getMessage)
     }
   }
 
