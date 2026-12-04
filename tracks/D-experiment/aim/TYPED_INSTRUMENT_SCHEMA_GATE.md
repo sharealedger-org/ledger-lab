@@ -92,7 +92,7 @@ employees/payers need this schema to resolve their IDs correctly through the TTL
 
 # Amendment 1 (2026-12-04): Opaque IDs in TTL, retained crosswalk, origin fields
 
-**Declared:** 2026-12-04 · **Author:** Bob (agent) · **Status:** declared, **pending owner review; no code may rely on it yet** (plan step S0a)
+**Declared:** 2026-12-04 · **Author:** Bob (agent) · **Status:** **accepted by owner 2026-12-04 13:51 AZT** (plan step S0a), including A1.5 as read: agency-unattributed IDs stay in vendor features as noise, no reporting change. Review edit: A1.1 updated for S2.
 **Plan:** `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md` §3.1, §3.2, §6, §6b
 **Supersedes in §2 above:** the `PB/IT/CA/IS/RS` ID prefixes. The kinds stay; they move out of the ID.
 
@@ -102,7 +102,9 @@ Can the corpus carry one stable, meaning-free vendor ID shape, assigned in TTL (
 balance does not depend on literal ID text and (b) the way back to the original data is retained? Measured limits
 that motivate it: 66% of Apr 2005 expenditure events remain `0000000000` with the master loaded (258,525 of 391,904);
 `typedFallbackInstId` classifies on `take(2)` of the surrogate `OBJ_OBJECT_KEY`, not the true 2-digit class
-(8 of 470 keys match). One month, expenditures only.
+(8 of 470 keys match). One month, expenditures only. **Update 2026-12-04 13:46 AZT:** plan step S2 fixed the class
+bug (true 2-digit class from `aRefObjectCSV.txt`); on Apr 2005 zero-ID events fell from 258,525 (66.0%) to 163,516
+(41.7%), with every column except `transIPID` unchanged. The remaining zero share is the work of rules 3 to 5 below.
 
 ## A1.2 Schema change
 

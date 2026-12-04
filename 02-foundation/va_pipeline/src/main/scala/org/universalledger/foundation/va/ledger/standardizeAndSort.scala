@@ -215,11 +215,13 @@ object standardizeAndSort {
   //
   // These IDs are deterministic: the same agency/object/program always produces
   // the same ID regardless of run order.
-  private def typedFallbackInstId(objCode: String, agency: String, prog: String): Option[String] = {
-    // Derive the leading two digits of the object code (APA object codes may be
-    // 4-digit "1101", "1401", etc.; the first two digits give the class).
-    val cls = if (objCode.length >= 2) objCode.take(2) else objCode
-    cls match {
+  //
+  // objKey is the surrogate OBJ_OBJECT_KEY, not a class code. The true 2-digit class
+  // comes from aRefObjectCSV.txt ("2-DIGIT OBJECT CODE") through objectClassByKey
+  // (plan step S2). A key absent from the map has no known class and gets no typed ID.
+  private def typedFallbackInstId(objKey: String, objectClassByKey: Map[String, String],
+                                  agency: String, prog: String): Option[String] = {
+    objectClassByKey.getOrElse(objKey, "") match {
       case "11" => Some(StablePartyIdentity.opaque("PAYROLL_BATCH",  agency + ":" + prog, "PB"))
       case "14" => Some(StablePartyIdentity.opaque("INT_TRANSFER",   agency + ":" + prog, "IT"))
       case "15" => Some(StablePartyIdentity.opaque("COST_ALLOC",     agency + ":" + prog, "CA"))
@@ -288,6 +290,9 @@ object standardizeAndSort {
     // Load VendorMaster
     val (resolvedVmPath, vendorMap) = loadRequestedVendorMaster(vmPath)
     println(s"  VendorMaster : $resolvedVmPath  (${vendorMap.size} entries)")
+    // True object classes for the typed fallback (S2). Without --refPath there are no typed IDs.
+    val objectClassByKey = params.get("refPath").map(p => loadObjectClassByKey(p.stripSuffix("/"))).getOrElse(Map.empty[String, String])
+    println(s"  ObjectClasses: ${objectClassByKey.size} keys")
 
     // ── Chunk → spill loop ──────────────────────────────────────────────────
     val tmpDir    = new File(outPath, ".sortedJE_spill_" + System.currentTimeMillis()).getPath
@@ -311,7 +316,7 @@ object standardizeAndSort {
 
     def processRow(cols: Array[String], rowNumber: Int): Unit = {
       validateSourceRow(cols, recFormat, rowNumber)
-      val pairs = buildJEPairs(cols, recFormat, recType, vendorMap,
+      val pairs = buildJEPairs(cols, recFormat, recType, vendorMap, objectClassByKey,
                                accountingRule, year, acctDate, jrnlID + 1)
       if (pairs.nonEmpty) {
         jrnlID += 1
@@ -924,17 +929,19 @@ object standardizeAndSort {
   private def buildJEPairs(
       cols: Array[String], recFormat: String, recType: String,
       vendorMap: Map[String, String],
+      objectClassByKey: Map[String, String],
       accountingRule: AccountingRule,
       year: String, acctDate: String, seqNo: Int
     ): Seq[(String, Boolean, BigDecimal)] = {
 
-    if (recType == "E") buildExpensePairs(cols, recFormat, vendorMap, accountingRule, year, acctDate, seqNo)
+    if (recType == "E") buildExpensePairs(cols, recFormat, vendorMap, objectClassByKey, accountingRule, year, acctDate, seqNo)
     else                buildRevenuePairs(cols, recFormat, vendorMap, accountingRule, year, acctDate, seqNo)
   }
 
   private def buildExpensePairs(
       cols: Array[String], recFormat: String,
       vendorMap: Map[String, String],
+      objectClassByKey: Map[String, String],
       accountingRule: AccountingRule,
       year: String, acctDate: String, seqNo: Int,
       source: Option[SourceRecord] = None
@@ -956,7 +963,7 @@ object standardizeAndSort {
     val instId = vendorMap.getOrElse(vendor.toUpperCase, UNKNOWN_INST) match {
       case UNKNOWN_INST =>
         // Typed fallback: resolve known non-vendor object classes to deterministic IDs.
-        typedFallbackInstId(objCode, agency, prog).getOrElse(UNKNOWN_INST)
+        typedFallbackInstId(objCode, objectClassByKey, agency, prog).getOrElse(UNKNOWN_INST)
       case id => id
     }
     val matched = instId != UNKNOWN_INST
@@ -1058,8 +1065,14 @@ object standardizeAndSort {
     fundByName:    Map[String, String],   // UPPER(name) → FNDDTL_FUND_DETAIL_KEY string
     objectByName:  Map[String, String],   // UPPER(name) → OBJ_OBJECT_KEY string
     programByName: Map[String, String],   // UPPER(name) → SPRG_SUB_PROGRAM_KEY string
-    sourceByName:  Map[String, String]    // UPPER(name) → SRC_SOURCE_KEY string
+    sourceByName:  Map[String, String],   // UPPER(name) → SRC_SOURCE_KEY string
+    objectClassByKey: Map[String, String] = Map.empty // OBJ_OBJECT_KEY → true 2-DIGIT OBJECT CODE
   )
+
+  // OBJ_OBJECT_KEY → "2-DIGIT OBJECT CODE" (the true class). loadRefTable maps UPPER(nameCol) → keyCol,
+  // so the key column is passed as the "name" and the class column as the "key"; digits are unchanged by upper-casing.
+  private def loadObjectClassByKey(base: String): Map[String, String] =
+    loadRefTable(s"$base/aRefObjectCSV.txt", "2-DIGIT OBJECT CODE", "OBJ_OBJECT_KEY")
 
   // Load one reference table: returns Map[UPPER(nameCol) → keyCol]
   private def loadRefTable(path: String, keyCol: String, nameCol: String): Map[String, String] = {
@@ -1106,7 +1119,8 @@ object standardizeAndSort {
       fundByName    = loadRefTable(s"$base/aRefFundCSV.txt",    "FNDDTL_FUND_DETAIL_KEY", "FNDDTL_FUND_DETAIL_NAME"),
       objectByName  = loadRefTable(s"$base/aRefObjectCSV.txt",  "OBJ_OBJECT_KEY",         "4-DIGIT OBJECT NAME"),
       programByName = loadRefTable(s"$base/aRefProgramCSV.txt", "SPRG_SUB_PROGRAM_KEY",   "SPRG_SUB_PROGRAM_NAME"),
-      sourceByName  = loadRefTable(s"$base/aRefSourceCSV.txt",  "SRC_SOURCE_KEY",         "SRC_SOURCE_NAME")
+      sourceByName  = loadRefTable(s"$base/aRefSourceCSV.txt",  "SRC_SOURCE_KEY",         "SRC_SOURCE_NAME"),
+      objectClassByKey = loadObjectClassByKey(base)
     )
   }
 
@@ -1391,7 +1405,7 @@ object standardizeAndSort {
                           .relativize(inFile.toPath.toAbsolutePath.normalize()).toString.replace(File.separatorChar, '/')
                         val provenance = SourceRecord(if (recType == "E") cols(7) else "",
                           locator("VARawFiles/" + relative, rowNum - 1L))
-                        val pairs = buildJEPairsAPA(normalized, recType, vendorMap,
+                        val pairs = buildJEPairsAPA(normalized, recType, vendorMap, ref.objectClassByKey,
                                                     accountingRule, filePeriodKey, acctDate, jrnlID, provenance)
                         pairOutput match {
                           case Some(emit) => emit(pairs.map(_._1).toVector);sjeRows+=pairs.size
@@ -1498,6 +1512,7 @@ object standardizeAndSort {
       normalized:     Array[String],
       recType:        String,
       vendorMap:      Map[String, String],
+      objectClassByKey: Map[String, String],
       accountingRule: AccountingRule,
       year:           String,
       acctDate:       String,
@@ -1510,7 +1525,7 @@ object standardizeAndSort {
       buildRevenuePairs(cols, "RC", vendorMap, accountingRule, year, acctDate, seqNo, Some(source))
     } else {
       // expense: reuse buildExpensePairs with format "B" (agencyKey, fundKey, objKey, progKey, vendorName, amount, transDate)
-      buildExpensePairs(normalized, "B", vendorMap, accountingRule, year, acctDate, seqNo, Some(source))
+      buildExpensePairs(normalized, "B", vendorMap, objectClassByKey, accountingRule, year, acctDate, seqNo, Some(source))
     }
   }
 }

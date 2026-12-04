@@ -3,7 +3,7 @@
 **Declared:** 2026-12-04
 **Author:** Bob (agent session)
 **Gate required by:** `docs/AGENTIC_ARCHITECTURE_GATES.md` §1
-**Status:** declared, **pending owner review; no code may rely on it yet** (plan step S0c)
+**Status:** **accepted by owner 2026-12-04 13:51 AZT** (plan step S0c). Review edit: the ledger's contract field is not a fact (§3); the `arrangementReclass.scala:392` consumer must be settled before contracts are populated (before S6).
 **Plan:** `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md` §3.5
 **Depends on:** `TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1 (opaque IDs, crosswalk, meaning declarations).
 
@@ -35,6 +35,14 @@ partition? Reporting already reads `contract_id` (`ReportingPass.scala:91, 288`)
 - eVA has a `Contract Number` column (90.2% populated in a 200,000-row 2018 sample) but covers 2016–2027, the VA corpus
   FY2003–FY2016, and the crosswalk matches 1.1% of vendors (1,462 of 128,170). **Real eVA contracts cannot be attached to
   real VA payments.** eVA is used only for shape: lines per contract, type mix, amendment rate.
+
+- **Ledger contract is not meaningful (review finding 2026-12-04).** Posting groups by the 15-field key, which excludes
+  contract, and `formatBalwTran` (`post.scala:377`) copies `transContractID` from the first journal row of each key
+  group. Once a vendor has several contracts in one agency/fund/object/period, `ldgrContractID` holds one of them while
+  the amount is the sum of all. Rule: **contract-level answers come from SJE (movement) rows only; the ledger's contract
+  field must not be read as a fact.** `ReportingPass` already reads contract from movement rows only. **Open consumer:**
+  `arrangementReclass.scala:392` copies `ldgrContractID` into `transContractID`; before contracts are populated it must
+  either be given a declared meaning or not carry the field. This is the same pattern as the source field.
 
 ## 4. Controls
 

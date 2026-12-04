@@ -1,3 +1,40 @@
+## 2026-12-04 13:51 AZT (UTC−07:00) — S0 gates reviewed and accepted by the owner
+
+Author: Bob (agent). Clock read 13:51:50 AZT. Docs only in this block; no run live. S2 code and these doc edits are uncommitted.
+
+**Accepted (owner, 13:51):** `TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1 (including A1.5: agency-unattributed IDs stay in vendor features as noise, no reporting change; this was my reading and the owner confirmed it), `ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md`, `CONTRACT_DIMENSION_GATE.md`. S3 is no longer blocked.
+
+**Review findings I checked against code and wrote into the gates:**
+1. **Contract gate §3:** posting copies `transContractID` from the first journal row of each 15-field key group (`post.scala:377`), so once contracts are populated the ledger's contract field is arbitrary. Rule: contract-level answers come from SJE rows only. `ReportingPass` already does. **Open consumer:** `arrangementReclass.scala:392` copies `ldgrContractID` into `transContractID`; settle it before S6. I did not read that file beyond the one line.
+2. **Partition gate §4/§6.3:** LDGR concatenation is key-ordered within a domain only; across domains it is a merge (a vendor appears in payment and PO). `ReportingPass` merges per-input sorted streams already, but reads only `LDGR[0-9]{4}.csv` and caps inputs at `maxInputs`. Both need declaring before S7/S8.
+3. **Amendment 1 A1.1:** updated for S2 (zero-ID events 66.0% → 41.7% on Apr 2005).
+
+**Not checked:** `maxInputs` default and whether 14 years × partitions fits it; whether `arrangementReclass` is part of any corpus run.
+
+**Next:** S3 (opaque IDs in TTL, retained crosswalk, vendor record fields; controls A1.4). S4a, S4, S4p, and S6 follow per the plan.
+
+---
+
+
+
+## 2026-12-04 13:46 AZT (UTC−07:00) — S2 done: typed fallback uses the true 2-digit object class (uncommitted)
+
+Author: Bob (agent). Clock read 13:46:09 AZT. No run live. Earlier work (S1, deletions, gates) was committed at 13:30 as `c04d5d8`; only this S2 change (two files: `standardizeAndSort.scala`, `ApaTtlSpec.scala`) plus these doc edits are uncommitted.
+
+**Change (Scala only, `standardizeAndSort.scala`):** `typedFallbackInstId` now takes the surrogate `OBJ_OBJECT_KEY` plus a new map `objectClassByKey` (key → `2-DIGIT OBJECT CODE` from `aRefObjectCSV.txt`) and matches on the true class. A key not in the map gets no typed ID (stays `0000000000`). `ApaReferenceData` gained `objectClassByKey` (default empty); `applyAPA` passes it through `buildJEPairsAPA` → `buildExpensePairs`. The ID text is unchanged (`PB/IT/CA/IS` prefixes still there; they are replaced in S3).
+
+**Behavior change to know about:** the legacy step 2 (`processRow`, formats A/B/C) now loads the map only when `--refPath` is given. Without it, step 2 assigns no typed IDs (before: `take(2)` of the numeric key, which was the bug). I did not check whether any script runs step 2 with `--refPath`.
+
+**Verified:** new test `ApaTtlSpec` "typed fallback uses the true object class" (key 247 → class 11 gets the PB ID; decoy key 11 with class 12 stays unknown); `sbt test` 371 succeeded, 0 failed, 10 canceled (same count as before; the cancels were not examined). Real data, Apr 2005 expenditures, `VendorMaster_full.csv` (77,153 entries), old code vs new code on the same input: 391,904 events, 783,808 SJE lines both; the sorted multiset of every column except `transIPID` has the same sha (`336f4c89…`), so amounts, accounts, periods and balancing are unchanged. Lines carrying `0000000000`: **517,050 → 327,032** (events: 258,525 → 163,516; 66.0% → 41.7% of events). Typed-ID lines 136,166 → 326,184; master-matched lines 130,592 unchanged.
+
+**Not verified:** one month, expenditures only. The typed-ID mix by class was not broken out, and whether the new assignments are the *right* instruments (versus the old accidental ones) was not judged beyond the class rule. Revenue (`typedFallbackRevInstId`) was not touched. The remaining 41.7% zero events are the S4 identity rules' work.
+
+**Next:** S3 (opaque IDs in TTL, crosswalk, vendor record fields) is blocked on owner review of the S0 gates (`TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1, the partition gate, the contract gate); the plan says S3 depends on S0a. The 13:28 entry's questions were answered, but the gate review itself has not been recorded.
+
+---
+
+
+
 ## 2026-12-04 13:28 AZT (UTC−07:00) — `ranges` path deleted (owner instruction); identity map retained; owner answers recorded
 
 Author: Bob (agent). Clock read 13:26:13 AZT. No run live. **Nothing committed** (S1 and this are in the working tree; deletions are staged with `git rm`, so `git restore --staged --worktree` recovers them).
