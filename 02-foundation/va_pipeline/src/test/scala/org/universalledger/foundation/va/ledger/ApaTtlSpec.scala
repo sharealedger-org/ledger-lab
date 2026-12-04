@@ -4,6 +4,7 @@ import java.io.File
 import java.nio.file.{Files, Path, Paths}
 
 import org.scalatest.funsuite.AnyFunSuite
+import org.universalledger.foundation.va.corpus.StablePartyIdentity
 
 import scala.io.Source
 
@@ -543,6 +544,41 @@ class ApaTtlSpec extends AnyFunSuite {
       val instIds = rows.map(_.split(",", -1)(0))
       assert(instIds.forall(_ == "0000000001"),
         s"instID should be '0000000001' (ACME CORP lookup); got $instIds — VENDOR_NAME may be shifted")
+    }
+  }
+
+  // S2: the typed fallback classifies by the true "2-DIGIT OBJECT CODE" of the reference row, not by
+  // take(2) of the surrogate OBJ_OBJECT_KEY. Key 247 is class 11 (take(2) = "24" would miss it); key 11 is
+  // class 12 (take(2) = "11" would wrongly make it a payroll batch). Amounts and row counts are unchanged.
+  test("Step ttl: typed fallback uses the true object class, not the first two digits of the object key") {
+    withTempDirectory("ttl-objclass-") { tempDir =>
+      val inDir  = Files.createDirectory(tempDir.resolve("VARawFiles"))
+      val fyDir  = Files.createDirectory(inDir.resolve("FY 2003 Expenditure"))
+      val refDir = Files.createDirectory(tempDir.resolve("data"))
+      val outDir = Files.createDirectory(tempDir.resolve("out"))
+      writeRefTables(refDir)
+      Files.write(refDir.resolve("aRefObjectCSV.txt"),
+        ("OBJ_OBJECT_KEY,2-DIGIT OBJECT CODE,2-DIGIT OBJECT NAME,4-DIGIT OBJECT CODE,4-DIGIT OBJECT NAME\n" +
+         "247,11,PERSONAL SERVICES,1112,SOCIAL SECURITY AND MEDICARE\n" +
+         "11,12,CONTRACTUAL SERVICES,1299,DECOY OBJECT\n").getBytes("UTF-8"))
+      val master = tempDir.resolve("vm.csv")
+      Files.write(master, "instID,instHolderName\n0000000001,ACME CORP\n".getBytes("UTF-8"))
+
+      def row(obj: String, amount: String) =
+        "\"The College of William and Mary in Virginia\"," + amount + ",\"HIGHER EDUCATION OPERATING\",\"VIRGINIA\",\"" +
+          obj + "\",\"CUSTODIAL SERVICE\",\"NOBODY INC\",\"V1\",07-08-02"
+      writeExpFile(fyDir, "Jul 2002", row("SOCIAL SECURITY AND MEDICARE", "100.00"), row("DECOY OBJECT", "50.00"))
+
+      standardizeAndSort.applyAPA(Map("inPath" -> inDir.toString, "refPath" -> refDir.toString,
+        "outPath" -> outDir.toString, "vendormaster" -> master.toAbsolutePath.toString, "year" -> "2003", "type" -> "E"))
+
+      val src  = Source.fromFile(outDir.resolve("SortedJEFY03q1exp.csv").toFile, "UTF-8")
+      val rows = try src.getLines().filter(_.trim.nonEmpty).map(_.split(",", -1)).toVector finally src.close()
+      assert(rows.length == 4, s"Row count must be 2 per source row; got ${rows.length}")
+      assert(rows.map(r => BigDecimal(r(25))).sum == BigDecimal(0))
+      val expected = StablePartyIdentity.opaque("PAYROLL_BATCH", "237:2701", "PB")
+      assert(rows.map(_(0)).groupBy(identity).mapValues(_.length).toMap == Map(expected -> 2, "0000000000" -> 2),
+        s"Class 11 row must get the PB id and the class 12 decoy must stay unknown; got ${rows.map(_(0)).toVector}")
     }
   }
 }
