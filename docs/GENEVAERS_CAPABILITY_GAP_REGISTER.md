@@ -195,6 +195,72 @@ address-based retrieval and the Scala/Python pilot do not close this gap.
 
 **Recorded:** 2026-12-03 by Bob/agent from live corpus run analysis.
 
+### Revision 2026-12-04 (owner direction) — the ARE partition is the only vendor partition
+
+Author: Bob (agent), recording owner direction. This revision extends GERS-005 from "parallel posting" to
+"the single, permanent vendor partition for posting **and** reporting". It supersedes the earlier handoff
+item "Partition-file reporting sort" (opt #3) and the after-the-fact repartitioning it left in place.
+
+- **Rule:** the ARE assigns each row to a partition once. The assignment is a deterministic function of the
+  vendor/instrument ID, never changes, and nothing downstream reshuffles it. Posting worker *k* and
+  extract worker *k* read partition *k* only. The only cross-partition step is the reduce for aggregates that
+  span partitions (for example `cross_vendor_totals`).
+- **Removed by this rule:** `ReportingRanges` (cut selection, `vendor_ranges.csv`, the 97 GB hash re-read),
+  `RangedInput` byte-slice reads, the `ReportingRowIndex` sidecar, the global `ranges` barrier, and the
+  per-year all-vendor reporting sort. Measured cost of what is removed: `ranges` 933 s in run
+  `20261203_035700`; reporting sort 16,485 slot-seconds and about 93 GB rewritten.
+- **Reporting order — DECIDED 2026-12-04: no reporting sort of the posted files.** Extract reads the posting output
+  as it is, summarizes while reading, and writes extracts per partition. Cross-vendor reports are produced by
+  sorting the extracts of all partitions together; reduce runs as that sort's exit. `3995048` already added
+  append-only spill and sort-then-stream reduce.
+  - *Why the existing reporting sort adds nothing:* `ReportingSupport.reportingKey` (movement) is the vendor ID plus
+    columns 9–22, the same 15 fields and order as `SortedJE.sortspec` and `post.scala` `jrnlKey`. For balances it is
+    the ledger vendor plus columns 5–18, the same as `ldgrKey`. The post-key order is the reporting order.
+  - *Measured:* full FY05 `SortedJEFY05merged.csv` of the stopped run `20261204_072521` (11,277,546 rows, written
+    under the tuple-order fix `345cae8`) passes `sort -s -c -t, -k1 -k10..-k23` with `LC_ALL=C`, rc=0. A first check
+    without `-s` flagged line 3; that was `sort -c` breaking ties on the whole line (rows 2 and 3 share all 15 key
+    fields), not an order break. One year, SJE only; the ledger (`LDGR`) file was checked on samples only (no
+    inversions in a 500,000-row sample), not in full.
+  - *What the sort in `ReportingSort` actually did:* a full external re-sort and rewrite (spill, merge, rewrite) of
+    already-ordered files, plus the `.origin` sidecar (original row ordinal per row) and `.rowindex`. Extract
+    reads the ordinal only for provenance rows (`ReportingPass` lines 383, 392, 398, 404, 426). If provenance by
+    source row number must be kept, it is the input file's own row number and needs no sort.
+  - *Remaining check (not a blocker):* `--inputOrder presorted` and `--reportFlow ckb` demand `reportingKey` order and
+    reject disorder (`ReportingPass` lines 80, 381–382). Those files already satisfy it, so extract can read posting
+    output directly. A run of extract on FY05 posting output without the sort step has **not** been done.
+- **Partition function:** any deterministic function is acceptable; the requirement is balanced files.
+  `IPID.toLong % N` in the text below is **not valid**: IDs now carry letter prefixes (`PB`, `IT`, `CA`, `IS`,
+  `RS`, `PE`). Use a hash or a declared range table. A hash leaves LDGR as a union of N sorted partition files
+  (no globally ordered concat); a range table keeps the ordered concat. Decide before implementing.
+- **Zero-vendor skew (measured 2026-12-04):** 7,532,663 of 11,277,546 rows (67%) in the stopped run's
+  `SortedJEFY05merged.csv` carry `0000000000`. A single key lands in one partition under any ID-based
+  function, so partitioning cannot balance it. Findings, in order of cause:
+  1. **That run never loaded the VendorMaster.** `run2_prep_fy*.log` of `20261204_072521` (11 logs with the line)
+     show `VendorMaster: data/VendorMaster_full.csv (0 entries)` and `WARNING: VendorMaster not found`. The launch
+     passed a relative path; `LedgerApp` runs with cwd `02-foundation/va_pipeline`, where it does not resolve, and
+     `resolveVmPath` then falls through to a default that also misses. Reproduced on `Expenditures Apr 2005.csv`
+     with the `345cae8` jar: relative path 0 entries, absolute path 77,153 entries. The same 0-entry line is in the
+     `prev_run2_before_20261203_035700` logs (14 files). Which earlier runs had the same fault was not checked
+     (the `20261203_035700` prep logs were overwritten; its wall-clock header shows an absolute path).
+  2. **With the master loaded the zero group is still large.** Same month, type E, absolute path: 783,808 SJE rows,
+     517,050 (66%) under `0000000000`, 6,210 distinct IDs. Of the 391,904 events, 258,525 (66%) are zero-ID.
+     Zero-ID rows come in pairs: both legs of an event share the ID, so the `CASH_CLEARING` rows I reported
+     earlier were only the offset leg of those events, not a separate cash population. Correction to my earlier
+     note that treated them as a possible vendorless cash leg.
+  3. **What the unresolved events are.** 47,961 distinct source vendor-name strings in that one month. The top
+     names are payroll and internal transactions (`PAYROLL`, `AGENCY TRANSACTION VOUCHER`, `Usages`,
+     `Journal Entry`, `INTERAGENCY TRANSACTIONS`, `VCU EXPENSE TRANSFERS`, `04/15 PAYROLL EXPENSE`,
+     `HR Payroll 2005 FT 212 0`, `Straight Time`, `Cash Receipt`) mixed with real trade names that the master
+     lacks exactly (`OFFICEMAX/BOISE`, `UVA MEDICAL CENTER INTERNAL`). The typed fallback covers only object
+     classes 11, 13, 14, 15 (about 17.4% of rows in this month, prefixes PB/IS/CA/IT); everything else falls to
+     `0000000000`.
+  - **Limits:** one month (Apr 2005), type E only, one year. The stopped run's FY05 file was not re-broken down by
+    cause. Whether revenue rows (type B) change the share was not measured.
+  - **Owner direction:** if unresolved events are vendors, distribute them in synthetic generation; if they are
+    other functions (payroll and so on), give each its own identifier. Resolve before choosing N or the
+    partition function.
+
+
 **Requirement:** The Assigned Record Engine (ARE / Step ttl / `standardizeAndSort`) must be able to
 write its output into N declared IPID-keyed partitions at sort time, so that each downstream posting
 worker reads only its own partition — a subset of the full year's SJE data — rather than a scan of

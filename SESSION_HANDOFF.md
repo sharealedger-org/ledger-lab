@@ -1,3 +1,135 @@
+## 2026-12-04 13:28 AZT (UTC−07:00) — `ranges` path deleted (owner instruction); identity map retained; owner answers recorded
+
+Author: Bob (agent). Clock read 13:26:13 AZT. No run live. **Nothing committed** (S1 and this are in the working tree; deletions are staged with `git rm`, so `git restore --staged --worktree` recovers them).
+
+**Owner answers this session:** (1) "Delete the ranges path immediately. We are starting fresh without that." (2) A1.5: the owner did not recognize it; "some noise in the data is useful for realism." I read this as: agency-unattributed IDs stay in vendor features (no reporting change). **That is my reading, not confirmed.** (3) Yes, copy the identity map. (4) Yes, each vendor/voucher gets its own contract.
+
+**Done:**
+- Identity map copied to `data/test_evidence/phase1_identity_upgrade_20261116/identity_map.csv` (+ `IDENTITY_MAP_COMPLETE`), sha256 matches the original; not git-ignored. 65,716 mapped rows per the earlier record; I did not recount.
+- Deleted Scala: `ReportingRanges`, `ReportingRowIndex`, `ReportingOrigins`, `ReportingParentManifest`, `ReportingPartitionCombine`, `ReportingRowIndexSpec`. Removed from `ReportingSort`: worker mode, origin sidecar, row index, `prepareWorkers`, `--preparedPaths` (its `main` now rejects `workerMode`/`preserveOrigin`/`preparedPaths`). Removed from `ReportingPass`: `vendorRangeIndex`, `vendorRangeWorker`, `compressWorkerViews`, `worker_identity.csv`. `ReportingPassSpec` lost the worker/partition/range tests (the two big ones) and keeps the byte-bound serial test and the rest.
+- Scripts: `run_reporting.sh` is now serial only (5v then 5r). `run_full_corpus.sh` lost the `report-sort` worker, `expanded_views_pass`, `--reportWorkers`, `--reportSortWidth`; it always runs the plain `5v` views pass. Both dashboards lost the sort/manifest/ranges/worker cells.
+- Gates and plan updated to say this was done before the equivalence checks, which overrides the gate's earlier "only after" rule.
+
+**Verified:** `sbt test:compile` clean; `sbt test` 370 succeeded, 0 failed, 10 canceled (down from 379 because the deleted specs are gone; the cancels were not examined); `bash -n` passes on `run_reporting.sh`, `run_full_corpus.sh`, both dashboards, `run_pipeline.sh`.
+
+**Not verified:** no script was *run* after the edit (only syntax-checked); the dashboards were not rendered; the removed `ReportingSort` worker mode had no remaining caller I could find in Scala.
+
+**Known breakage (not touched):** these scripts still pass removed options and will fail: `run_four_configurations.sh` (`--workers`), `run_phase2_measured.sh`, `run_phase2_measured_v2.sh` (`--workers`, `--preparedSortPaths`, `--workerMode`), `run_phase2_validation.sh`, `run_aim_measured_v1.sh` (`--workerMode`), `finalize_three_way_reporting_evidence.sh` (copies `vendor_ranges.csv`). `capture_reporting_ckb_study.sh` was checked and does not use a removed option. I did not check whether any other script, or `run_phase2_validation.sh` beyond its `--workers`/`--preparedSortPaths` lines, breaks. Phase 2 is retained evidence; I did not decide whether to delete or fix them. Also `.rowindex` is no longer written, so `MilmReportProbe` has no row index to use (its comment mentions it only as a possible later locator).
+
+**Next:** S2 (true 2-digit object class in `typedFallbackInstId`). The S0 gates still need owner review before S3.
+
+---
+
+
+## 2026-12-04 12:45 AZT (UTC−07:00) — S0 gate entries drafted (docs only; owner review pending)
+
+Author: Bob (agent). Clock read 12:44:44 AZT. No code changed in this block; no run live; nothing committed.
+
+Three gate declarations, each marked "declared, pending owner review; no code may rely on it yet":
+- `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md` — **Amendment 1**: one constant-prefix opaque ID, resolution order, retained crosswalk, `origin_id`/`origin_kind` fields, controls A1.4, reporting consumer A1.5. (The repo's existing gate lives under `tracks/`, not `docs/`.)
+- `tracks/D-experiment/ccp/ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md` — new: domain partitions (payment, PO, revenue, payroll), equal-width ranges, no reporting sort of posted files, ledger carries no source, removal of the `ranges` path only after four equivalence checks, elapsed-time review.
+- `tracks/D-experiment/aim/CONTRACT_DIMENSION_GATE.md` — new: `vendor × voucher` in `transContractID`, dimension and crosswalk, controls.
+
+**Questions the owner must settle before S2/S3 start:** (1) A1.5, is `origin_kind = agency_unattributed` ⇒ report as `unattributed`/`other` the intended reading of principle 1; (2) copy the Phase 1 `identity_map.csv` out of git-ignored `session-run.tmp` into retained evidence (not done); (3) 3,783 multi-vendor vouchers become one contract per vendor — acceptable?
+
+**Next:** after review, S2 (true 2-digit object class in `typedFallbackInstId`). S1 (12:42 entry) is also uncommitted.
+
+---
+
+
+## 2026-12-04 12:42 AZT (UTC−07:00) — S1 launch safety implemented and verified (uncommitted)
+
+Author: Bob (agent). Clock read 12:42:44 AZT. No run live (checked with `ps`). Nothing committed.
+
+**What changed (plan step S1, Scala check plus Bash orchestration only; no financial logic):**
+- `standardizeAndSort.scala`: new `loadRequestedVendorMaster`, used by both entry points (step 2 and TTL). When `--vendormaster` is given, it fails if the file is not found (no silent fallback to the default master) or if it loads 0 entries. With no `--vendormaster`, the old auto-discovery is unchanged.
+- `run_full_corpus.sh`: converts `--vendorMaster` to an absolute path, fails if it has no data rows, and records `vendor_master_rows=` in the wall-clock header (launch receipt).
+- `run_pipeline.sh`: converts `--vendorMaster` to an absolute path before the Scala steps run from `02-foundation/va_pipeline`.
+
+**Verified:** `sbt compile` clean; `bash -n` on both scripts; `run_full_corpus.sh` stops on a missing file and on a header-only master; the Scala step stops with "loaded 0 entries; refusing to continue" on an empty master and loads 77,153 entries from `data/VendorMaster_full.csv`; `sbt test` 379 succeeded, 0 failed, 10 canceled (the cancels were not examined).
+
+**Not verified:** no TTL output was produced; the effect on the zero-ID share was not re-measured (the master is only cause 1; cause 2, the 66% coverage gap, remains). `run_pipeline.sh` was changed without its own test run beyond `bash -n`.
+
+**Next (plan order):** S0 gate entries (three, in `AGENTIC_ARCHITECTURE_GATES.md`), then S2 (true 2-digit object class in `typedFallbackInstId`).
+
+---
+
+
+## 2026-12-04 09:19 AZT (UTC−07:00) — Run `20261204_072521` stopped by owner; reporting redesign direction recorded
+
+Author: Bob (agent). Clock read 09:18:41 AZT. Observations are direct unless marked.
+
+### What happened
+
+- **Owner stopped the run** because the reporting path (global `ranges` barrier, per-year reporting sort, byte-slice reads) is the wrong architecture. I sent SIGTERM to process group 569 (driver, xargs pools, JVMs, caffeinate, dashboard watcher). No process in the group and no `va_pipeline` JVM remained afterwards. The stamp `corpus_end_FAILED` at 09:02:33 in `corpus_wallclock_20261204_072521.csv` is the kill, not a pipeline failure. The run was about 1h37m old: prep done for FY03–FY10, FY12, FY13, FY15; FY11 and FY14 prep and FY04/FY06/FY08/FY09 chain were in progress. Report sorts had started for FY03, FY05 and FY07; none committed.
+- **Partial output was left in place and nothing was deleted.** `run_full_corpus.sh` requires `output_full` to hold no `FY*` entries, so move or delete it before any new launch (owner approval needed to delete). 291 GB free at 09:18.
+
+### Owner direction (recorded in the gap register, GERS-005 "Revision 2026-12-04", and TODO)
+
+- The ARE vendor partition is set once and never changes; nothing reshuffles it except cross-partition aggregates in the reduce. Extract worker *k* reads partition *k*. No cuts, no `ranges`.
+- No reporting sort of SJE files. Sort only the extracted, summarized records; reduce is the sort exit.
+- Partition function is open (any deterministic function; balanced files wanted).
+- Zero-vendor skew must be fixed at the source: distribute true vendors in synthetic generation, and give payroll and other functions their own identifiers.
+
+### Measured this session
+
+- FY05 `SortedJEFY05merged.csv` (this run, `--ttlType B`): 11,277,546 rows; the first non-zero ID `001184480` follows 7,532,663 rows under `0000000000` (67%).
+- **Cause 1, a launch fault:** this run never loaded the VendorMaster. 11 `run2_prep_fy*.log` files show `VendorMaster: data/VendorMaster_full.csv (0 entries)` and a "not found" warning; the launch passed a relative path and `LedgerApp` runs from `02-foundation/va_pipeline`. Reproduced on one month with the `345cae8` jar: relative 0 entries, absolute 77,153. `prev_run2_before_20261203_035700` has the same 0-entry line in 14 logs. Earlier runs were not checked.
+- **Cause 2, a coverage gap that remains with the master loaded:** one month (Apr 2005, type E, absolute path) still has 66% of events under `0000000000` (258,525 of 391,904) and 47,961 distinct unresolved name strings: payroll and internal-transaction descriptions plus trade names the master lacks. The typed fallback covers only object classes 11/13/14/15. Details in GERS-005 "Revision 2026-12-04".
+- **Correction:** the `CASH_CLEARING` share I reported earlier is the offset leg of the same zero-ID events (both legs share the ID), not a separate cash population.
+- Several full-file `awk` scans of the 4 GB file timed out; only the head-sample and early-exit results above completed.
+
+### Corrections to my earlier statements in this session
+
+- I first said partition-file reporting sort was "designed, not implemented" and then proposed computing cuts from sort-emitted samples. That kept after-the-fact repartitioning; the owner's design removes it. Not implemented either way.
+- GERS-005's `IPID.toLong % N` is invalid for letter-prefixed IDs.
+
+### Open, in order
+
+0. **Reporting question decided (owner asked for it first):** no reporting sort of posted files. `reportingKey` (vendor + columns 9–22) is the same key as `SortedJE.sortspec` and `post.scala jrnlKey`; the full FY05 SJE file (11,277,546 rows) passes `sort -s -c` on it, rc=0. Extract reads posting output directly; cross-vendor reports sort the per-partition extracts and reduce is the exit. Detail and limits in GERS-005 "Revision 2026-12-04". Not done: an extract run on FY05 posting output without the sort step; LDGR checked on a 500,000-row sample only.
+1. Resolve the zero-vendor question (generation vs fallback mapping); it fixes the achievable balance. Owner: this becomes a rework of the synthetics and feeds the partition function choice.
+2. Choose the partition function and its effect on LDGR concat.
+3. ~~Check with a fixture whether extract can run on posting-key order.~~ Answered by item 0 for ordering; the end-to-end extract run remains.
+4. Write the `AGENTIC_ARCHITECTURE_GATES.md` entry, then implement: `standardizeAndSort --partitions N`, per-partition posting, per-partition extract, reduce as sort exit; delete the `ranges` path only after equivalence and control totals pass.
+5. No code was changed this session; nothing was committed (see the later block below).
+
+### Later in the same session (10:50–11:58 AZT): plan written and decisions recorded
+
+Author: Bob (agent), recording owner decisions. Docs only; no code changed and nothing committed.
+
+- **Plan:** [`docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`](docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md) — steps S0–S9 plus S4a (common offset function) and S4p (payroll TTL).
+- **Reporting:** decided, no reporting sort of posted files (full FY05 SJE file passes `sort -s -c` on the posting key).
+- **Zero vendors:** two causes measured. (1) The stopped run never loaded the VendorMaster (relative path, 0 entries; reproduced 0 vs 77,153). (2) With the master loaded, 66% of Apr 2005 expenditure events still carry `0000000000`. Also found: `typedFallbackInstId` classifies on the surrogate object key, not the true class (8 of 470 keys match).
+- **Principles** recorded in `docs/VA_DATA_MODEL_CONTRACT.md` ("Corpus reporting principles", 1–7): tie to VA data with an explicit `unattributed`/`other` category; one common aggregated-offset function; SJE standard across domains; partition by domain; CCP/AIM wall deferred; TTL unique per source; origin fields easy to understand. Phase 3 needs in `docs/SYNTHETIC_CONNECTED_PROCESS_STRATEGY.md`.
+- **Identity:** opaque IDs in TTL, constant prefix, crosswalk retained, origin ID/kind carried on vendor and contract records. Domain is carried by the partition, not the ID (my reading of the owner's answers). Contracts keyed vendor × voucher, built now. Hashing individuals' names allowed. IP subtype per role only if needed.
+- **Payroll:** payroll-specific TTL reads the payments file and is the synthetic generation (no `spp` then TTL). Own source value `Payroll Sys`, own partition. Employee lines on a distinct payroll account outside `EXP*`; one aggregated offset per batch on `0000`. Detection rule and employee split are rough and unvalidated (Apr 2005 only).
+- **Unmeasured:** volume per opaque ID, payroll volume, unattributed share per agency, partition balance. Other consumers of nominal accounts (owner deferred).
+- **Open:** earlier results keyed on literal IDs (translate or supersede), names in `instHolderName`, and the PO-merge condition (payment and PO SJEs must be separate partitions for the "no source on the ledger" decision). The owner left the remaining design questions to Bob; my choices are in plan §6b.
+- **Next:** S0 gate entries and S1 launch-safety fix. No run is live.
+
+### Final state at handoff (2026-12-04 12:35 AZT)
+
+Author: Bob (agent). Docs only; **no code changed, nothing committed, no run live.** Uncommitted: `SESSION_HANDOFF.md`, `TODO.md`, `docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`, `docs/SYNTHETIC_CONNECTED_PROCESS_STRATEGY.md`, `docs/VA_DATA_MODEL_CONTRACT.md`, new `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`. Untracked `data/test_evidence/corpus_runs/run_20261204_072521/` was not created by this session.
+
+**Read the plan first** (§6 decisions, §6b payroll TTL). Decisions since the 11:58 block, all owner-made unless noted:
+
+- **Translate earlier results to the opaque IDs** using the Phase 1 map `session-run.tmp/phase1_identity_upgrade_v1/identity_map.csv` (65,716 mapped rows). **That folder is git-ignored; copy the map into retained evidence before S3 depends on it (not done).**
+- **Keep vendor names** in `instHolderName` and the crosswalk. The ID carries no name.
+- **New partitions, no reuse of old files:** payment, PO (commitment), revenue, plus payroll (S4p). Each has its own TTL output, source value, nominal accounts and posting. The step-2m payment/PO merge is not carried forward. Reasoning: no ledger partition mixes sources, so the ledger needs no source field.
+- **IDs missing from the map: create them** in a new namespace per source; crosswalk records how it was created, `origin_id` keeps the original. Checked PO files of the stopped run (FY03–FY10, FY12, FY13): 39,265 distinct vendor IDs, **all** in the map. **Not checked:** FY14/FY16 PO, revenue IDs, payment IDs outside the master.
+- **Payroll accounts:** option A (employee lines on a distinct payroll account outside `EXP*`, offset on `0000`). Other consumers of nominal accounts are deferred.
+
+**Corrections made this session (do not repeat):** I said FY05 had no PO rows (wrong: 2,064 rows in `SortedJEFY05q1PO.csv`); I said only FY05 was available to check (wrong: 11 year directories exist). The earlier "CASH_CLEARING is a separate cash population" note was also wrong (it is the offset leg of the same zero-ID events).
+
+**Still unmeasured:** volume per opaque ID; payroll volume per month; unattributed share per agency; partition balance; revenue ID quality (the FY05 count of 3,450 distinct IDs, none zero, comes from the typed fallback, which has the object-class bug); whether the 2,064 FY05 PO rows reached the ledger; whether extract runs on posting output without the sort; ledger (LDGR) order checked on a 500,000-row sample only.
+
+**Gates:** S0 needs three `AGENTIC_ARCHITECTURE_GATES.md` entries before any code: (a) amend `TYPED_INSTRUMENT_SCHEMA_GATE.md`, (b) ARE partition and no-sort reporting with the four partitions, (c) contracts. No payroll account name is final (`PAYROLL` is a working name).
+
+**Do not:** start a full run on the old path; edit `scripts/` or rebuild the jar without checking that no run is live; delete `output_full` (owner approval needed, `run_full_corpus.sh` requires it free of `FY*`).
+
+
+---
+
 ## 2026-12-04 07:51 AZT (UTC−07:00) — Handoff: key-order specs resolved (`345cae8`); full corpus run `20261204_072521` launched and running
 
 Author: Bob (agent). Clock read 07:49:51 AZT. Direct observations unless marked inherited or unmeasured. This entry supersedes the "uncommitted" list and the "before the next full run" list in the 2026-12-03 22:50 entry below, which was written before these steps.

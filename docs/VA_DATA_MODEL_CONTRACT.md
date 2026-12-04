@@ -241,6 +241,58 @@ The first implementation must test:
 - Involved Party attributes may be loaded for direct lookup rather than becoming a competing CKB sort path; and
 - Contract and Resource processing records the chosen access strategy when their CKB sort orders differ.
 
+## Corpus reporting principles
+
+Owner principles, recorded 2026-12-04 10:58 AZT (UTC−07:00) by Bob (agent). They apply to every corpus
+the lab builds from the Virginia financial data, real, synthetic or mixed. Not yet implemented; each needs its
+architecture gate entry before code.
+
+1. **Reports tie to the VA financial data at the highest level.** Attribution detail (vendor, employee,
+   contract) may be incomplete, but the total is never lost. Where detail does not exist, the corpus carries an
+   explicit `unattributed` or `other` category so that every report total equals the corresponding VA control
+   total. Unattributed amounts are shown as such, never dropped and never assigned to an invented party
+   without a recorded rule. Consequence to test: for each report, attributed amounts plus the
+   `unattributed`/`other` category equal the VA control total.
+2. **Detail rows come with generated offsets, from one common function.** Wherever detailed rows are added for an
+   amount that already exists in aggregate form (for example synthetic employees under a posted payroll batch),
+   one shared function generates aggregated offsets, so reporting at the detail level does not count the same
+   value twice. Every offset is clearly marked with how it was generated: the generating function and version,
+   the rule, and the aggregate it offsets. Consequence to test: detail rows plus their offsets reproduce the
+   original aggregate exactly, and an offset can be traced to its source through the retained crosswalk.
+3. **The SJE is the standard transaction representation across domains; differences live in the instrument
+   structures.** As the lab moves across business processes, the key ID changes by domain: vendor, customer,
+   employee, inventory or SKU item. Commitment, contract and involved-party structures may differ by process.
+   If those differences are held there, the metric processing stays the same across domains, and detail and
+   summary data keep total fidelity to each other (principles 1 and 2 apply unchanged to every domain).
+4. **Partition by subject domain as well as by key.** Separate subject partitions per domain (for example
+   payroll, vendor, payer) are advisable, for parallelism and so that a process does not read files it does not
+   need. Recorded as owner direction, 2026-12-04 11:16 AZT. How domain interacts with the key-range partition
+   and with cross-domain aggregates is **not yet designed**; see the open questions in
+   [`implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`](implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md) §6.
+
+5. **A semi-permeable wall between the corpus (CCP) and AIM is expected later; it is deferred.** The corpus
+   may eventually hold meaningful data that AIM should not see, with views deciding what AIM sees. The experiment
+   has no sensitive data today (owner, 2026-12-04 11:32 AZT), so no wall is designed now. What is required now:
+   fields that say where a record came from are named and valued so a reader understands them at once
+   (principle 7). If a need for the wall appears, it is fixed then.
+6. **TTL is unique per source and may write several files for ARE processing in different domains.** Most data
+   arrives as files, so TTL routes by file. Row-level routing for mixed files is a future capability: no
+   current VA input needs it (owner suspects none; not exhaustively checked). SJEs are partitioned by source and
+   domain, so every partition holds one source. The ledger therefore does not need to carry the source field,
+   and no ledger record can mix sources.
+7. **Origin fields are easy to understand.** Fields that say where a record came from (the source,
+   `origin_kind`, `origin_id`, and the later process and bookcode fields) use plain, self-describing values and
+   names, with each value's meaning written next to the field definition. Owner direction, 2026-12-04 11:32 AZT.
+
+
+
+
+Related decisions of the same date: opaque IDs are assigned as early as possible, with a retained crosswalk to the
+original data; the originating ID or marker is carried as a field on the vendor record and on the contract
+record; an engine can use those fields only when told what they mean. See
+[`implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`](implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md).
+
+
 ## First measurable workload
 
 The first VA workload should be deliberately small:
