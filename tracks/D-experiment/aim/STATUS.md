@@ -1,5 +1,16 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-03 22:52 AZT (UTC−07:00) — Run 20261203_035700 discarded; AIM reporting path rebuilt and committed (`3995048`); crosswalk and platform probe still not written.**
+
+The corpus run never reached `corpus_end` and the owner deleted its outputs. Nothing AIM-related ran on a finished report. See [`SESSION_HANDOFF.md`](../../../SESSION_HANDOFF.md) (entry 2026-12-03 22:50) for the full state, the build locations and the launch hashes.
+
+- Done and committed: `nle` rewrite (17 files, 8,426 codes, 9,197 dated runs, 37,741 rejected records, 85 s); label lookup in extract (`commodity_description`, `labels_missing`); combine of all five `aim_*` views; append-only spill and sort-then-stream reduce.
+- Not done: the eVA crosswalk rewrite (falsifiers not yet run), the A3 platform probe (needs its own gate), `scripts/run_aim.sh`.
+- Open decision for the owner: two specs fail because `SortEngine` now orders keys field by field while `CKBViews` and two specs expect the old concatenated order.
+- Design reading for the next AIM step uses the salvage in `~/workspace/va_fresh_logs/aim_salvage_20261203_035700/` (old schema).
+
+
+
 **2026-12-03 03:36 AZT (UTC−07:00) — MILM reporting views complete. 82 tests pass. Branch milm-reporting-views committed; full corpus run is next.**
 
 All five pre-aggregated MILM view outputs are implemented in `ReportingPass`. `MilmSession.loadFromReport()` replaces the 3.87M-row streaming path at session time. `NigpLabelExtract` (step `nle`) handles label decoration outside the engine path. Architecture gate declared at `tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md`. Branch `milm-reporting-views` committed at `8cd922e`. Next: merge PR → launch full corpus run → verify five new files appear in REPORT/.

@@ -28,6 +28,38 @@ a new measurement or a claim that a cost minimum has been demonstrated.
   are not measured implementations of alternative systems. CCP4/CCP5 have fixture
   evidence, not comparable corpus cost points. The target GenevaERS runtime gaps stay open.
 
+**2026-12-03 IL reconciliation gate (declaration only):** posting, the IL producer, should emit
+the exact per-key reconciliation from its existing match-merge, replacing the Bash/awk
+`sje_balance` re-scan that holds ~55% of prep/chain slot time. Reporting reuses the same class
+only when it reads SJEs. See [IL_RECONCILIATION_GATE.md](IL_RECONCILIATION_GATE.md). No code
+changed; implementation waits for run `20261203_035700`. Saving is an unmeasured hypothesis.
+
+
+**2026-12-03 08:42 AZT Phase 2 plan (planning only):** owner direction to fix the IL model
+(anchor IPID/Contract/Commitment/Event Type, wider measure set, monthly IL reporting without SJEs)
+and the reconciliation before running any new cost curves, and to rerun synthetic generation if
+needed. AIM iteration comes first; cost curves run near last on a new baseline. See
+[PHASE2_PLAN.md](PHASE2_PLAN.md). No code, script or schema changed.
+
+**2026-12-03 09:40 AZT IL model, key comparison and hash gate declared (no code changed):**
+[IL_MODEL_AND_KEY_GATE.md](IL_MODEL_AND_KEY_GATE.md). Findings: the posting sort and match-merge glue
+the 15 key fields with no separator; the FY09 merged file breaks tuple order at row 46,092, and every
+posted ledger FY03–FY12 checked has about 1,000 to 1,900 adjacent keys out of tuple order; the sort
+engine's declared type (`CH`/`NU`) and order (`A`/`D`) are validated but never used in comparison.
+The reporting sort (about 275 slot-minutes, 93 GB) exists because reporting needs tuple order. Owner
+decisions: field-by-field comparison, hash on write and confirm on read, reporting reads posting
+output, lineage is not a reporting input, RBA indexes are outputs, commitment and event type are in
+the IL key.
+
+**2026-12-03 12:02:25 AZT (UTC−07:00) Implementation completed:**
+- `SortEngine.scala`: Implemented field-by-field tuple comparator respecting `typeCode` (`CH`/`NU`) and `order` (`A`/`D`), eliminating string concatenation and prefix collisions.
+- `post.scala`: Aligned match-merge keys to field-by-field tuple order with null-separated keys; implemented FY period override (`--periodGranularity annual` / `--postGranularity annual`) dynamically mapping periods to `YYYY` from monthly SJEs without re-prep.
+- `ReportingRanges.scala`: Fixed partition quantile skew (strictly increasing cut points) eliminating Worker 2 tail; removed mandatory `.origin` sidecar requirement for reporting.
+- `scripts/run_reporting.sh`: Eliminated global wave extract barrier in favor of concurrent per-worker `extract_$i -> reduce_$i` pipelining.
+- `scripts/run_four_configurations.sh`: Created multi-configuration driver managing Monthly IL, Annual IL, Left Wall, and Right Wall.
+
+
+
 ## Next work and decisions
 
 Follow the primary experiment's versioned synthetic-design and admission sequence.
