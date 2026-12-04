@@ -120,18 +120,16 @@ while true; do
 
   clear
   # read parallelism config from wallclock header
-  rtsw=$(sed -nE 's/^# .* report_sort_width=([0-9]+).*/\1/p' "$W" 2>/dev/null || true); rtsw="${rtsw:-1}"
   printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n' "$(date '+%H:%M:%S')" \
     "$(awk -v e=$(( now - ${T0:-$now} )) 'BEGIN{printf "%d:%02d:%02d", e/3600, (e%3600)/60, e%60}')" \
     "$(pgrep -f run_full_corpus.sh >/dev/null && echo ALIVE || echo STOPPED)"
-  printf '    parallelism: JE gen lanes=%s  chain width=%s  rpt sort width=%s  rpt workers=%s  cpus=%s slots=%s\n\n' \
-    "$LANES" "$CW" "$rtsw" \
-    "$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '-')" \
+  printf '    parallelism: JE gen lanes=%s  chain width=%s  cpus=%s slots=%s\n\n' \
+    "$LANES" "$CW" \
     "$(sed -nE 's/^# .* cpus=([0-9]+) .*/\1/p' "$W" 2>/dev/null || echo '?')" \
     "$(sed -nE 's/^# .* shared_slots=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '?')"
 
   # compound timing helpers: sum seconds across a range of step indices
-  # Vocabulary matches individual step cells and sort cell:
+  # Vocabulary matches individual step cells:
   #   done    → "Ns ok"   (total elapsed seconds across all sub-steps)
   #   running → "RUN M:SS"
   #   failed  → "FAILED"
@@ -157,9 +155,9 @@ while true; do
 
   # ── Phase 1: year grid (while chains still running) ──────────────────────────
   # ── Phase 2: collapsed summary (once all chains done) ────────────────────────
-  printf '%-6s | %-12s | %-12s | %-12s | %s\n' YEAR 'SJE gen' 'Post' 'Sort' 'STATE'
-  printf -- '-------+--------------+--------------+--------------+---------------\n'
-  nprep=0; nchain=0; nsorted=0; grows=0
+  printf '%-6s | %-12s | %-12s | %s\n' YEAR 'SJE gen' 'Post' 'STATE'
+  printf -- '-------+--------------+--------------+---------------\n'
+  nprep=0; nchain=0; grows=0
   for (( j=0; j<ntot; j++ )); do
     y="${yl[j]}"; rtot=0
     for k in 0 1 2 3 4 5; do
@@ -175,21 +173,6 @@ while true; do
     [[ "${SS[j*6+5]}" == ok ]] && { state="posted"; nchain=$((nchain+1)); }
     [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
 
-    # sort cell — same anatomy as SJE gen / Post cells: "Ns ok" / "RUN M:SS" / "FAIL" / "waiting"
-    if [[ -f "$O/report_order/FY$y/SORT_COMPLETE" ]]; then
-      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
-      re2=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "$W" 2>/dev/null || true)
-      if [[ -n "$rs" && -n "$re2" ]]; then sort_cell="$(fmt_ms $(( re2 - rs ))) ok"
-      else sort_cell="done"; fi
-      nsorted=$((nsorted+1)); [[ "$state" == posted ]] && state="sorted"
-    elif [[ -f "$M/report_sort_$y.fail" ]]; then
-      sort_cell="FAIL"
-    elif [[ -f "$L/run2_report_sort_fy$y.log" ]]; then
-      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "$W" 2>/dev/null || true)
-      sort_cell="RUN $(fmt_ms $(( now - ${rs:-$now} )))"; state="sorting"
-    else
-      sort_cell="-"
-    fi
 
     # In phase 2 (all chains done), suppress year rows — just track counters
     if (( nchain == ntot && ntot > 0 )); then
@@ -201,31 +184,29 @@ while true; do
     compound_cell $j 0 2   # SJE gen: ttl+2p+2m
     printf '| '
     compound_cell $j 3 5   # Post: 3+20+21
-    printf '| %-12s | %s\n' "$sort_cell" "$state"
+    printf '| %s\n' "$state"
     grows=$(( grows + rtot ))
   done
 
   # Phase 2: replace year grid with one-line summary
   if (( nchain == ntot && ntot > 0 )); then
-    printf 'ALL %d | SJE gen %-4s | Posting %-4s | Rpt sort %d/%d | all years posted\n' \
-      "$ntot" "✓" "✓" "$nsorted" "$ntot"
+    printf 'ALL %d | SJE gen %-4s | Posting %-4s | all years posted\n' \
+      "$ntot" "✓" "✓"
   fi
-  printf -- '-------+--------------+--------------+--------------+---------------\n'
+  printf -- '-------+--------------+--------------+---------------\n'
 
   # ── reporting phase — same column frame as year rows ─────────────────────────
   # LABEL  | col-A (12)   | col-B (12)   | col-C (12)   | STATE
   # Each reporting sub-step occupies one row in that frame.
-  # col-A = sort/extract  col-B = manifest/reduce  col-C = ranges/combine
+  # single 5v extract + 5r reduce pass over all years
   attempt="$O/REPORT.attempt"
   vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
   rpt_elapsed=""; [[ -n "$vs" ]] && { re=$(( now - vs )); rpt_elapsed="$(fmt_ms "$re")"; }
 
   # overall state
   rpt_state="-"
-  [[ -f "$attempt/sort.log"          ]] && rpt_state="sort"
-  [[ -f "$attempt/manifest.log"      ]] && rpt_state="manifest"
-  [[ -f "$attempt/ranges.log"        ]] && rpt_state="ranges"
-  [[ -d "$attempt/workers"           ]] && rpt_state="workers"
+  [[ -f "$attempt/extract.log"       ]] && rpt_state="extract"
+  [[ -f "$attempt/reduce.log"        ]] && rpt_state="reduce"
   [[ -f "$O/REPORT/EXTRACT_COMPLETE" ]] && rpt_state="extract done"
   [[ -f "$O/REPORT/REPORT_COMPLETE"  ]] && rpt_state="DONE"
   [[ -f "$M/views.fail"              ]] && rpt_state="FAILED"
@@ -242,22 +223,6 @@ while true; do
     else printf '%-12s' "${secs}s ok"; fi
   }
 
-  # wcell <worker-index> <phase>  →  prints a 12-char fixed-width timing cell
-  wcell() {
-    local wi="$1" phase="$2" wdir="$attempt/workers/$wi"
-    local log="$attempt/${phase}_${wi}.log"
-    local done_marker; [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" \
-                                                 || done_marker="$wdir/REPORT_COMPLETE"
-    if [[ -f "${done_marker:-/dev/null}" ]]; then
-      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-      printf '%-12s' "${secs:+${secs}s ok}${secs:-done}"
-    elif [[ -f "$log" ]]; then
-      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
-      local sp; sp=$(grep -c 'spill' "$log" 2>/dev/null || true)
-      local d=""; (( sp > 0 )) && d="+${sp}sp"
-      printf '%-12s' "RUN $(fmt_ms $(( now - mt )))${d}"
-    else printf '%-12s' '-'; fi
-  }
 
   # fcell <filename>  →  prints a 12-char fixed-width file-present cell
   fcell() {
@@ -265,29 +230,6 @@ while true; do
     [[ -f "$O/REPORT/$1" ]] && printf '%-12s' "✓ $short" || printf '%-12s' "- $short"
   }
 
-  # worker count
-  nworkers=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "$W" 2>/dev/null || true)
-  nworkers="${nworkers:-0}"
-
-  # Row 1: pre-worker pipeline  sort | manifest | ranges
-  printf 'RPTING | '; scell sort; printf '| '; scell manifest; printf '| '; scell ranges
-  printf '| %s\n' "$rpt_state${rpt_elapsed:+  $rpt_elapsed}"
-
-  # Worker rows — one row per worker: worker-N | extract | reduce | combine-status
-  # combine is global (single step); only the last worker row shows its cell, others show "-"
-  if (( nworkers > 0 )); then
-    for (( wi=0; wi<nworkers; wi++ )); do
-      printf 'w%-5d | ' "$wi"
-      wcell $wi extract; printf '| '
-      wcell $wi reduce;  printf '| '
-      if (( wi == nworkers - 1 )); then
-        scell combine
-      else
-        printf '%-12s' '-'
-      fi
-      printf '| worker-%d\n' "$wi"
-    done
-  fi
 
   # Row: MILM output checklist  (5 files across 3+state columns, two rows of ~2-3 each)
   printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
@@ -312,7 +254,7 @@ while true; do
   (( vtot > 0 )) && printf '       | %s%s\n' "$vdet" "   (total $(fmt_n "$vtot"))"
   echo
   case "$vst" in none) vword=waiting ;; run) vword=running ;; ok) vword=done ;; fail) vword=FAILED ;; esac
-  echo "JE gen: $nprep/$ntot   posting: $nchain/$ntot   rpt sort: $nsorted/$ntot   reporting: $rpt_state   5v: $vword"
+  echo "JE gen: $nprep/$ntot   posting: $nchain/$ntot   reporting: $rpt_state   5v: $vword"
   echo "rows handled (read+written, all finished steps): $(printf '%s' "$grows" | awk '{s=$1; o=""; while (length(s)>3) {o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3)} print s o}')"
   if (( nchain == ntot )) && [[ "$vst" != none ]]; then
     case "$vst" in
