@@ -217,32 +217,28 @@ else
     worker_options+=(--openingFiles "$sorted_opening")
   fi
   mkdir "$attempt/workers"
-  wave() {
-    local phase="$1" i dir pid rc=0
-    active=()
-    for ((i=0;i<workers;i++)); do
-      dir="$attempt/workers/$i"; mkdir -p "$dir"
-      if [[ "$phase" == extract ]]; then
-        run_main "extract_$i" org.universalledger.foundation.va.ledger.LedgerApp \
-          --step 5v --reportProfile expanded --inPaths "$sorted_inputs" --outPath "$(to_jvm_path "$dir")" \
-          --inputOrder presorted --reportFlow ckb --vendorRangeIndex "$(to_jvm_path "$attempt/vendor_ranges.csv")" \
-          --vendorRangeWorker "$i" --compressWorkerViews true --mergeFanIn "$fan_in" "${worker_options[@]}" &
-      else
-        run_main "reduce_$i" org.universalledger.foundation.va.ledger.LedgerApp \
-          --step 5r --outPath "$(to_jvm_path "$dir")" --mergeFanIn "$fan_in" &
-      fi
-      active+=("$!")
-    done
-    for pid in "${active[@]}"; do wait "$pid" || rc=1; done
-    active=()
-    (( rc == 0 )) || return "$rc"
-    for ((i=0;i<workers;i++)); do
-      if [[ "$phase" == extract ]]; then [[ -f "$attempt/workers/$i/EXTRACT_COMPLETE" ]] || return 1
-      else [[ -f "$attempt/workers/$i/REPORT_COMPLETE" ]] || return 1; fi
-    done
+  worker_pipeline() {
+    local i="$1" dir="$attempt/workers/$i"
+    mkdir -p "$dir"
+    run_main "extract_$i" org.universalledger.foundation.va.ledger.LedgerApp \
+      --step 5v --reportProfile expanded --inPaths "$sorted_inputs" --outPath "$(to_jvm_path "$dir")" \
+      --inputOrder presorted --reportFlow ckb --vendorRangeIndex "$(to_jvm_path "$attempt/vendor_ranges.csv")" \
+      --vendorRangeWorker "$i" --compressWorkerViews true --mergeFanIn "$fan_in" "${worker_options[@]}"
+    [[ -f "$dir/EXTRACT_COMPLETE" ]] || return 1
+    run_main "reduce_$i" org.universalledger.foundation.va.ledger.LedgerApp \
+      --step 5r --outPath "$(to_jvm_path "$dir")" --mergeFanIn "$fan_in"
+    [[ -f "$dir/REPORT_COMPLETE" ]] || return 1
   }
-  wave extract
-  wave reduce
+
+  active=()
+  for ((i=0;i<workers;i++)); do
+    worker_pipeline "$i" &
+    active+=("$!")
+  done
+  rc=0
+  for pid in "${active[@]}"; do wait "$pid" || rc=1; done
+  active=()
+  (( rc == 0 )) || exit "$rc"
   worker_paths=""
   for ((i=0;i<workers;i++)); do worker_paths+="${worker_paths:+,}$(to_jvm_path "$attempt/workers/$i")"; done
   run_main combine org.universalledger.foundation.va.ledger.ReportingPartitionCombine \

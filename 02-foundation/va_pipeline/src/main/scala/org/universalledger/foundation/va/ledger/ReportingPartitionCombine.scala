@@ -9,7 +9,8 @@ import scala.collection.mutable
 object ReportingPartitionCombine {
   import ReportingSupport._
   val vendorNames=Vector("movement_history","balance_history","reconciliation","relationships","vendor_activity",
-    "aim_movements","aim_balances","aim_combined","vendor_temporal_cuts","vendor_attribute_totals",
+    "aim_movements","aim_balances","aim_combined","aim_by_vendor","aim_tuples","aim_residuals",
+    "vendor_temporal_cuts","vendor_attribute_totals",
     "synthetic_conservation","synthetic_vendor_coverage","analysis_packets","coverage","dimension_attributes",
     "aggregate_nodes","aggregate_links")
   val globals=Vector("cross_vendor_totals"->6,"vendor_temporal_summary"->13,"vendor_attribute_summary"->10)
@@ -106,6 +107,25 @@ object ReportingPartitionCombine {
       val output=writer(out,name+".csv",header)
       try sums.foreach((k,v)=>output.println(csv(k++v)))finally{output.flush();val bad=output.checkError();output.close();sums.close();require(!bad)}
     }
+    // aim_by_agency and aim_summary are cross-vendor sums. Vendor ranges are disjoint, so amount, vendor_count and row_count add.
+    // agency_count is a distinct count and does NOT add (one agency spans vendors in several workers). It is rebuilt from the
+    // combined aim_by_agency: one row per (fy, event, nigp_class, agency_code), the same set aim_summary counted per worker.
+    def sumView(name:String,keys:Int,finish:(Vector[String],Vector[BigDecimal])=>Vector[String]):Unit={
+      val sums=new ReportingSums(new File(out,name+"_combine_partials"),10000,fanIn,true,33554432)
+      var header=Vector.empty[String]
+      workers.foreach{w=>val in=new Input(source(w,name),"combine",true);try{
+        if(header.isEmpty)header=in.header else require(header==in.header)
+        var r=in.next();while(r.nonEmpty){require(r.get.size==header.size);sums.add(r.get.take(keys),r.get.drop(keys).map(BigDecimal(_)):_*);r=in.next()}
+      }finally in.close()}
+      val output=writer(out,name+".csv",header)
+      try sums.foreach((k,v)=>output.println(csv(finish(k,v))))finally{output.flush();val bad=output.checkError();output.close();sums.close();require(!bad)}
+    }
+    val agenciesPerCell=mutable.HashMap[Vector[String],Long]()
+    // keys: fiscal_year, event, nigp_class, agency_code, agency_name; values: total_amount, vendor_count, row_count
+    sumView("aim_by_agency",5,(k,v)=>{val c=k.take(3);agenciesPerCell(c)=agenciesPerCell.getOrElse(c,0L)+1;k++v.map(_.toString)})
+    // keys: fiscal_year, event, nigp_class; values: total_amount, vendor_count, agency_count (worker value, discarded), row_count
+    sumView("aim_summary",3,(k,v)=>k++Vector(v(0).toString,v(1).toString,agenciesPerCell.getOrElse(k,0L).toString,v(3).toString))
+
     (Vector("reference_attributes") ++ (if(synthetic)Vector("synthetic_validation","synthetic_view_config") else Vector.empty)).foreach{name=>
       def hash(f:File):String={val in=new Input(f,"shared",true);try{while(in.next().nonEmpty)();in.hash}finally in.close()}
       val files=workers.map(source(_,name));val expected=hash(files.head);require(files.tail.forall(f=>hash(f)==expected),s"Shared output differs $name")
