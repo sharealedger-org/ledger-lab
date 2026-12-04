@@ -35,8 +35,43 @@ object post {
     def journal(columns:Array[String]):Unit
     def balance():Unit
   }
+  def ldgrKey(r: Ledger): String =
+    r.ldgrIPID + "\u0000" +
+    r.ldgrLedgerID + "\u0000" +
+    r.ldgrJrnlType + "\u0000" +
+    r.ldgrBookCodeID + "\u0000" +
+    r.ldgrLegalEntityID + "\u0000" +
+    r.ldgrCenterID + "\u0000" +
+    r.ldgrProjectID + "\u0000" +
+    r.ldgrProductID + "\u0000" +
+    r.ldgrNominalAccountID + "\u0000" +
+    r.ldgrAltAccountID + "\u0000" +
+    r.ldgrCurrencyCodeSourceID + "\u0000" +
+    r.ldgrCurrencyTypeCodeSourceID + "\u0000" +
+    r.ldgrCurrencyCodeTargetID + "\u0000" +
+    r.ldgrCurrencyTypeCodeTargetID + "\u0000" +
+    r.ldgrLedgerPeriod + "\u0000"
+
+  def jrnlKey(r: Transaction, effectivePeriod: String): String =
+    r.transIPID + "\u0000" +
+    r.transLedgerID + "\u0000" +
+    r.transJrnlType + "\u0000" +
+    r.transBookCodeID + "\u0000" +
+    r.transLegalEntityID + "\u0000" +
+    r.transCenterID + "\u0000" +
+    r.transProjectID + "\u0000" +
+    r.transProductID + "\u0000" +
+    r.transNominalAccountID + "\u0000" +
+    r.transAltAccountID + "\u0000" +
+    r.transCurrencyCodeSourceID + "\u0000" +
+    r.transCurrencyTypeCodeSourceID + "\u0000" +
+    r.transCurrencyCodeTargetID + "\u0000" +
+    r.transCurrencyTypeCodeTargetID + "\u0000" +
+    effectivePeriod + "\u0000"
+
   def apply(fileInLocation: String, fileOutLocation: String, filterYear: String = "",
-            journalNameContains: String = "", observer:Option[Observer]=None): Unit = {
+            journalNameContains: String = "", observer:Option[Observer]=None,
+            params: Map[String, String] = Map.empty): Unit = {
     val t0 = System.currentTimeMillis()
 
     println("*" * 100)
@@ -104,6 +139,8 @@ object post {
       val ledgerYear = "20" + fn.getName.substring(10, 12)  // "SortedJEFY" = 10 chars, then "YY"
       val ledgerFilePrefix = "LDGR" + ledgerYear
       val ledgerFileName = ledgerFilePrefix + ".csv"
+      val isAnnual = params.getOrElse("periodGranularity", params.getOrElse("postGranularity", "")).toLowerCase == "annual"
+      def getJrnlPeriod(r: Transaction): String = if (isAnnual) ledgerYear else r.transFiscalPeriod
 
       //-----------------------------------------------------------------------------------------
       // Temporary Output Ledger File--will be renamed to actual ledger file at end of this loop
@@ -137,22 +174,7 @@ object post {
             BigDecimal(e(19)), // amount
             e(20), BigDecimal(e(21)), //Stat amount
             e(22), e(23), e(24), e(25), e(26), e(27), e(28), e(29)) // )
-        testLdgrFullKey =
-          ldgrRec.ldgrIPID +
-          ldgrRec.ldgrLedgerID +
-          ldgrRec.ldgrJrnlType +
-          ldgrRec.ldgrBookCodeID +
-          ldgrRec.ldgrLegalEntityID +
-          ldgrRec.ldgrCenterID +
-          ldgrRec.ldgrProjectID +
-          ldgrRec.ldgrProductID +
-          ldgrRec.ldgrNominalAccountID +
-          ldgrRec.ldgrAltAccountID +
-          ldgrRec.ldgrCurrencyCodeSourceID +
-          ldgrRec.ldgrCurrencyTypeCodeSourceID +
-          ldgrRec.ldgrCurrencyCodeTargetID +
-          ldgrRec.ldgrCurrencyTypeCodeTargetID +
-          ldgrRec.ldgrLedgerPeriod
+        testLdgrFullKey = ldgrKey(ldgrRec)
 
         ldgrAmtAccum += ldgrRec.ldgrTransAmount
         // if (debugPrint == "Y") println("bal rec full key: " + testLdgrFullKey)
@@ -218,22 +240,7 @@ object post {
           e(31), e(32), e(33), e(34), e(35), e(36), e(37), e(38))
         observer.foreach(_.journal(e))
 //        try {
-          testJrnlFullKey =
-              jrnlRec.transIPID +           // instrument ID — must be first to key by vendor
-              jrnlRec.transLedgerID +
-              jrnlRec.transJrnlType +
-              jrnlRec.transBookCodeID +
-              jrnlRec.transLegalEntityID +
-              jrnlRec.transCenterID +
-              jrnlRec.transProjectID +
-              jrnlRec.transProductID +
-              jrnlRec.transNominalAccountID +
-              jrnlRec.transAltAccountID +
-              jrnlRec.transCurrencyCodeSourceID +
-              jrnlRec.transCurrencyTypeCodeSourceID +
-              jrnlRec.transCurrencyCodeTargetID +
-              jrnlRec.transCurrencyTypeCodeTargetID +
-              jrnlRec.transFiscalPeriod
+          testJrnlFullKey = jrnlKey(jrnlRec, getJrnlPeriod(jrnlRec))
 //        }
 //        catch {
 //          case e: ArrayIndexOutOfBoundsException =>
@@ -391,7 +398,7 @@ object post {
         jrnlRec.transCurrencyTypeCodeSourceID,
         jrnlRec.transCurrencyCodeTargetID,
         jrnlRec.transCurrencyTypeCodeTargetID,
-        jrnlRec.transFiscalPeriod,         //  Figure out this value
+        getJrnlPeriod(jrnlRec),            // supports FY override for annual posting
         BigDecimal(0),                      // initial balance is 0; amount accumulated via ldgrAmtAccum
         jrnlRec.transUnitOfMeasure,
         jrnlRec.transStatisticAmount,

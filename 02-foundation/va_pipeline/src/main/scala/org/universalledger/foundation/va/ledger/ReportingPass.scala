@@ -108,7 +108,7 @@ object ReportingPass {
     val attrs = output("dimension_attributes.csv", Seq("vendor_id", "dimension", "attribute", "value", "source", "record"))
     val refOut = output("reference_attributes.csv", Seq("table", "key", "attribute", "value", "source", "record"))
     val packets = output("analysis_packets.csv", Seq("vendor_id", "kind", "source", "record", "canonical_record_csv"))
-    val relationOut = output("relationships.csv", Seq("vendor_id", "fiscal_year", "event", "currency", "agency", "fund", "commodity", "contract_id", "amount", "rows", "absolute_amount", "absolute_share_within_event_currency", "contract_status", "agency_description", "fund_description"))
+    val relationOut = output("relationships.csv", Seq("vendor_id", "fiscal_year", "event", "currency", "agency", "fund", "commodity", "contract_id", "amount", "rows", "absolute_amount", "absolute_share_within_event_currency", "contract_status", "agency_description", "fund_description", "commodity_description"))
     val aggregateNodes = output("aggregate_nodes.csv", Seq("vendor_id") ++ AggregateEvidenceGraph.nodeHeader)
     val aggregateLinks = output("aggregate_links.csv", Seq("vendor_id") ++ AggregateEvidenceGraph.linkHeader)
     val activity = output("vendor_activity.csv", Seq("vendor_id", "fiscal_year", "side", "event", "rows", "direct_amount", "offset_amount", "negative_direct_rows", "observed_periods", "largest_inactive_month_gap", "period_grain"))
@@ -121,7 +121,7 @@ object ReportingPass {
     // MILM hierarchical views — pre-aggregated at vendor-close time for fast session load.
     // See tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md
     val aimSummary   = output("aim_summary.csv",    Seq("fiscal_year", "event", "nigp_class", "total_amount", "vendor_count", "agency_count", "row_count"))
-    val aimByAgency  = output("aim_by_agency.csv",  Seq("fiscal_year", "event", "nigp_class", "agency_name", "total_amount", "vendor_count", "row_count"))
+    val aimByAgency  = output("aim_by_agency.csv",  Seq("fiscal_year", "event", "nigp_class", "agency_code", "agency_name", "total_amount", "vendor_count", "row_count"))
     val aimByVendor  = output("aim_by_vendor.csv",  Seq("vendor_id", "fiscal_year", "event", "nigp_class", "total_amount", "agency_count", "row_count"))
     val aimTuples    = output("aim_tuples.csv",      Seq("vendor_id", "fiscal_year", "event", "nigp_class", "nigp_code", "agency_name", "total_amount", "row_count"))
     val aimResiduals = output("aim_residuals.csv",   Seq("vendor_id", "fiscal_year", "committed_amount", "posted_amount", "residual"))
@@ -151,7 +151,13 @@ object ReportingPass {
     require(refFiles.map(_.length()).sum <= maxRefBytes, "Reference byte allowance exceeded")
     // Explicit known VA lookup contracts; all other reference attributes remain available by first-column key.
     val refSpec = Map("aRefAgencyCSV.txt" -> (1, 2), "aRefFundCSV.txt" -> (0, 2),
-      "aRefObjectCSV.txt" -> (0, 4), "aRefProgramCSV.txt" -> (0, 7), "aRefSourceCSV.txt" -> (0, 5))
+      "aRefObjectCSV.txt" -> (0, 4), "aRefProgramCSV.txt" -> (0, 7), "aRefSourceCSV.txt" -> (0, 5),
+      "aRefNigpCSV.txt" -> (0, 3))
+    // Dated reference tables (nigp_code,effective_start_fy,effective_end_fy,description) repeat a key once per
+    // description run. The join keys on the code alone and takes the run with the latest effective_end_fy;
+    // dates stay in reference_attributes.csv so a date-effective join can be added later.
+    val datedLatestWins = Set("aRefNigpCSV.txt")
+    def effectiveEnd(v: Vector[String]): Int = v.lift(2).flatMap(s => scala.util.Try(s.trim.toInt).toOption).getOrElse(-1)
     def lookup(table: String, key: String): (String, String) = refs.get((table, key)) match {
       case Some(r) if r.isEmpty => ("", "ambiguous_reference")
       case Some(r) => (r.lift(refSpec.getOrElse(table, (0, 1))._2).getOrElse(""), "matched_current_reference")
@@ -253,7 +259,7 @@ object ReportingPass {
         val denom = eventAbs((k(0), k(1), k(2)))
         val status = if (k(6).isEmpty || k(6) == "0") "unattributed" else dimension("contract", k(0).toInt, k(6))._2
         val agencyDesc = lookup("aRefAgencyCSV.txt", k(3))._1
-        relationOut.println(csv(Seq(current) ++ k ++ Seq(s.amount, s.rows, absolute, if (denom == 0) BigDecimal(0) else absolute / denom, status, agencyDesc, lookup("aRefFundCSV.txt", k(4))._1)))
+        relationOut.println(csv(Seq(current) ++ k ++ Seq(s.amount, s.rows, absolute, if (denom == 0) BigDecimal(0) else absolute / denom, status, agencyDesc, lookup("aRefFundCSV.txt", k(4))._1, lookup("aRefNigpCSV.txt", k(5))._1)))
         // ── MILM hierarchical views ──────────────────────────────────────────
         // Only debit-side rows contribute (consistent with aim_movements.csv which uses poAmount).
         // k(1)=event, k(5)=commodity (NIGP code), agencyDesc already resolved above.
@@ -335,7 +341,11 @@ object ReportingPass {
             val values = r.get
             require(values.size == in.header.size, s"Reference shape: $f record ${in.count}")
             val id = values(refSpec.getOrElse(f.getName, (0, 1))._1)
-            refs((f.getName, id)) = if (refs.contains((f.getName, id))) Vector.empty else values
+            refs((f.getName, id)) = refs.get((f.getName, id)) match {
+              case Some(prev) if datedLatestWins(f.getName) => if (effectiveEnd(values) >= effectiveEnd(prev)) values else prev
+              case Some(_) => Vector.empty
+              case None => values
+            }
             in.header.zip(values).foreach { case (h, v) => row(refOut, f.getName, id, h, v, f.getCanonicalPath, in.count) }
             r = in.next()
           }
@@ -430,7 +440,7 @@ object ReportingPass {
       // aim_by_agency: resolve agency description at flush time (refs map already loaded)
       byAgencyAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3, k._1._4)).foreach { case ((fy, ev, nc, agCode), ac) =>
         val agencyDesc = lookup("aRefAgencyCSV.txt", agCode)._1
-        aimByAgency.println(csv(Seq(fy, ev, nc, agencyDesc, ac.amount, ac.vendorCount, ac.rows)))
+        aimByAgency.println(csv(Seq(fy, ev, nc, agCode, agencyDesc, ac.amount, ac.vendorCount, ac.rows)))
         aimByAgencyRows += 1
       }
       inputs.foreach(in => row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, in.hash))
@@ -448,6 +458,7 @@ object ReportingPass {
         "aggregate_merge_passes" -> (buckets.passes + relationships.passes + vendorCrossPasses), "peak_buffer_keys" -> spills.peak,
         "spill_chunks" -> spills.chunks, "partial_rows" -> spills.partials, "spill_bytes" -> spills.bytes,
         "reference_bytes" -> refFiles.map(_.length()).sum, "reconciliation_failures" -> failed,
+        "labels_missing" -> (if (refHeaders.contains("aRefNigpCSV.txt")) 0 else 1),
         "aim_summary_rows" -> aimSummaryRows, "aim_by_agency_rows" -> aimByAgencyRows,
         "aim_by_vendor_rows" -> aimByVendorRows, "aim_tuples_rows" -> aimTuplesRows,
         "aim_residuals_rows" -> aimResidualsRows,

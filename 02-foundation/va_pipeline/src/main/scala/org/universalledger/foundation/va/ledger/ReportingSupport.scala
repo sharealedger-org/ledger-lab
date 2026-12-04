@@ -102,43 +102,52 @@ object ReportingSupport {
   case class Sum(var amount: BigDecimal = 0, var rows: Long = 0, var contributors: Long = 0) {
     def add(a: BigDecimal, n: Long, c: Long): Unit = { amount += a; rows += n; contributors += c }
   }
-  /** GERS-003 prototype: bounded key buffer, sorted partials, then a separate reducer JVM.
-    * LRU eviction: on a new-key capacity hit, evict only the least-recently-used entry as a
-    * single-row partial rather than flushing the entire buffer. Hot keys (frequently updated
-    * across many vendors) stay resident; cold keys evict immediately. flush() writes whatever
-    * remains at close time (unchanged). */
+  /** GERS-003 prototype: bounded key buffer, one append-only partial file, then a separate reducer JVM.
+    * LRU eviction: on a new-key capacity hit, evict only the least-recently-used entry. Hot keys
+    * (frequently updated across many vendors) stay resident; cold keys leave immediately. Every
+    * evicted row, and the resident remainder at flush(), is APPENDED to one open file
+    * (`spill_all.csv`). Extract does no sorting and creates no per-key files; the reducer sorts
+    * the file. `chunks` is the number of spill files (0 or 1); EXTRACT_COMPLETE records it. */
   final class Spills(dir: File, capacity: Int) {
     require(capacity > 0)
     // accessOrder=true: get/put moves the entry to the most-recently-used position.
     private val lru = new java.util.LinkedHashMap[String, Sum](capacity + 1, 0.75f, true)
     val buffer: java.util.LinkedHashMap[String, Sum] = lru   // kept for test visibility
     var chunks = 0; var peak = 0; var partials = 0L; var bytes = 0L
+    private val file = new File(dir, "spill_all.csv")
+    private var out: PrintWriter = null
+    private def append(k: String, v: Sum): Unit = {
+      if (out == null) { out = new PrintWriter(new BufferedWriter(new OutputStreamWriter(new FileOutputStream(file), StandardCharsets.UTF_8), 1 << 20)); chunks = 1 }
+      out.println(s"$k,${v.amount},${v.rows},${v.contributors}"); partials += 1
+    }
     private def evictOne(): Unit = {
       val eldest = lru.entrySet().iterator().next()
-      val f = new File(dir, s"spill_0_$chunks.csv")
-      val p = new PrintWriter(f, "UTF-8")
-      val v = eldest.getValue
-      try p.println(s"${eldest.getKey},${v.amount},${v.rows},${v.contributors}")
-      finally { p.flush(); val error = p.checkError(); p.close(); require(!error, s"Spill write failed: $f") }
-      bytes += f.length(); partials += 1; chunks += 1; lru.remove(eldest.getKey)
+      append(eldest.getKey, eldest.getValue); lru.remove(eldest.getKey)
     }
     def add(k: String, a: BigDecimal, n: Long, c: Long): Unit = {
       if (!lru.containsKey(k) && lru.size() >= capacity) evictOne()
       val s = lru.get(k); if (s != null) s.add(a, n, c) else { val s2 = Sum(); s2.add(a, n, c); lru.put(k, s2) }
       peak = peak.max(lru.size())
     }
-    def flush(): Unit = if (!lru.isEmpty) {
-      val f = new File(dir, s"spill_0_$chunks.csv")
-      val p = new PrintWriter(f, "UTF-8")
+    def flush(): Unit = {
       import scala.collection.JavaConverters._
-      try lru.entrySet().iterator().asScala.toVector.sortBy(_.getKey).foreach { e =>
-        val v = e.getValue; p.println(s"${e.getKey},${v.amount},${v.rows},${v.contributors}") }
-      finally { p.flush(); val error = p.checkError(); p.close(); require(!error, s"Spill write failed: $f") }
-      bytes += f.length(); partials += lru.size(); chunks += 1; lru.clear()
+      lru.entrySet().iterator().asScala.foreach(e => append(e.getKey, e.getValue)); lru.clear()
+      if (out != null) {
+        out.flush(); val error = out.checkError(); out.close(); out = null
+        require(!error, s"Spill write failed: $file"); bytes = file.length()
+      }
     }
   }
 }
 
+
+/** Global cross-vendor reduction (GERS-003 reducer exit). The extract appended every partial row to
+  * ONE file, `spill_all.csv`, unsorted. This process sorts that file with the SortEngine contract
+  * (bounded chunks -> sorted temp runs in `reduce_work`, then one k-way merge) and streams the
+  * sorted rows straight into the combiner, which sums equal keys and writes cross_vendor_totals.csv.
+  * No merged file is materialized or reread. Memory is bounded by `reduceChunkRows` (default 200000
+  * rows) plus one row per run; the run count is rows / reduceChunkRows and all runs are merged at
+  * once, so there is a single merge pass. `spillPath` reads spill_all.csv from another directory. */
 object ReportingReduce {
   import ReportingSupport._
   def apply(params: Map[String, String]): Unit = {
@@ -146,51 +155,59 @@ object ReportingReduce {
     val dir = new File(params("outPath"))
     require(new File(dir, "EXTRACT_COMPLETE").isFile, "Extraction did not complete/reconcile")
     require(!new File(dir, "REPORT_COMPLETE").exists(), "Report already reduced")
-    val fanIn = params.getOrElse("mergeFanIn", "16").toInt
-    require(fanIn >= 2 && fanIn <= 128)
-    var count = new String(Files.readAllBytes(new File(dir, "EXTRACT_COMPLETE").toPath), StandardCharsets.UTF_8).trim.toInt
+    val chunkRows = params.getOrElse("reduceChunkRows", "200000").toInt
+    require(chunkRows >= 1)
+    val spillDir = new File(params.getOrElse("spillPath", dir.getPath))
+    val files = new String(Files.readAllBytes(new File(dir, "EXTRACT_COMPLETE").toPath), StandardCharsets.UTF_8).trim.toInt
+    require(files == 0 || files == 1, s"EXTRACT_COMPLETE must record 0 or 1 spill file, found $files")
+    val spill = new File(spillDir, "spill_all.csv")
+    require(files == 0 || spill.isFile, s"Missing spill file $spill")
+    val work = new File(dir, "reduce_work")
+    if (work.isDirectory) work.listFiles().foreach(f => require(f.delete(), s"Cannot clear stale $f"))
+    require(work.isDirectory || work.mkdirs(), s"Cannot create $work")
     val sortSpec = Seq(SortEngine.SortField("report_key", 0, "CH", "A"))
-    var level = 0; var intermediateBytes = 0L; var mergedRows = 0L
-    def reduceFile(input: File, output: File, expectedRows: Long): Unit = {
-      val src = scala.io.Source.fromFile(input, "UTF-8"); val p = new PrintWriter(output, "UTF-8")
-      var current: String = null; var acc = Sum(); var rowsRead = 0L
-      def flush(): Unit = if (current != null) p.println(s"$current,${acc.amount},${acc.rows},${acc.contributors}")
-      try src.getLines().foreach { line =>
-        rowsRead += 1
-        val r = line.split(",", -1); require(r.length == 4)
-        if (current != r(0)) { flush(); current = r(0); acc = Sum() }
-        acc.add(BigDecimal(r(1)), r(2).toLong, r(3).toLong)
-      } finally { flush(); src.close(); p.flush(); val error = p.checkError(); p.close(); require(!error, s"Reduction write failed: $output") }
-      require(rowsRead == expectedRows, s"Merge output truncated: $input")
-    }
-    while (count > 1) {
-      var next = 0; var start = 0
-      while (start < count) {
-        val paths = (start until math.min(start + fanIn, count)).map(i => new File(dir, s"spill_${level}_$i.csv").getPath)
-        val merged = new File(dir, s"merge_${level}_$next.csv")
-        val n = SortEngine.mergeSpills(paths, merged.getPath, sortSpec)
-        mergedRows += n
-        intermediateBytes += merged.length()
-        val reduced = new File(dir, s"spill_${level + 1}_$next.csv")
-        reduceFile(merged, reduced, n); intermediateBytes += reduced.length()
-        start += fanIn; next += 1
-      }
-      count = next; level += 1
-    }
-    val out = writer(dir, "cross_vendor_totals.csv", Seq("side", "fiscal_year", "agency", "fund", "account", "currency", "amount", "rows", "contributors"))
-    var finalRows = 0L
-    try if (count == 1) {
-      val src = scala.io.Source.fromFile(new File(dir, s"spill_${level}_0.csv"), "UTF-8")
-      try src.getLines().foreach { line =>
-        val r = line.split(",", -1); out.println(csv(unkey(r(0)) ++ r.drop(1))); finalRows += 1
+    var inputRows = 0L; var intermediateBytes = 0L; var finalRows = 0L
+    val runs = scala.collection.mutable.ArrayBuffer[String]()
+    // Sort phase: bounded chunks of the single appended file become sorted runs.
+    if (files == 1) {
+      val src = new BufferedReader(new InputStreamReader(new FileInputStream(spill), StandardCharsets.UTF_8), 1 << 16)
+      try {
+        val chunk = scala.collection.mutable.ArrayBuffer[String]()
+        def sortRun(): Unit = if (chunk.nonEmpty) {
+          val path = SortEngine.spillChunk(SortEngine.sortChunk(chunk.toSeq, sortSpec), work.getPath, runs.size)
+          runs += path; intermediateBytes += new File(path).length(); chunk.clear()
+        }
+        var line = src.readLine()
+        while (line != null) {
+          if (line.nonEmpty) { chunk += line; inputRows += 1; if (chunk.size >= chunkRows) sortRun() }
+          line = src.readLine()
+        }
+        sortRun()
       } finally src.close()
+    }
+    // Exit: the sorted stream is combined and written; nothing is materialized between them.
+    val out = writer(dir, "cross_vendor_totals.csv", Seq("side", "fiscal_year", "agency", "fund", "account", "currency", "amount", "rows", "contributors"))
+    try if (runs.nonEmpty) {
+      val cursor = SortEngine.openMerge(runs.toSeq, sortSpec)
+      try {
+        var cur: String = null; var acc: Sum = null
+        def emit(): Unit = if (cur != null) { out.println(csv(unkey(cur) ++ Seq(acc.amount, acc.rows, acc.contributors))); finalRows += 1 }
+        while (cursor.hasNext) {
+          val r = cursor.next().split(",", -1); require(r.length == 4, s"Malformed partial in $spill")
+          if (cur != r(0)) { emit(); cur = r(0); acc = Sum() }
+          acc.add(BigDecimal(r(1)), r(2).toLong, r(3).toLong)
+        }
+        emit()
+      } finally cursor.close()
     } finally { out.flush(); val error = out.checkError(); out.close(); require(!error, "Final reduction output write failed") }
+    runs.foreach(p => require(new File(p).delete(), s"Cannot remove consumed run $p"))
+    require(work.delete(), s"Unconsumed reduce intermediates: $work")
     val metrics = writer(dir, "reduce_metrics.csv", Seq("metric", "value"))
-    Seq("merge_passes" -> level, "fan_in" -> fanIn, "merged_rows" -> mergedRows,
-      "intermediate_bytes" -> intermediateBytes, "output_rows" -> finalRows,
+    Seq("merge_passes" -> (if (runs.nonEmpty) 1 else 0), "sort_runs" -> runs.size, "chunk_rows" -> chunkRows,
+      "merged_rows" -> inputRows, "intermediate_bytes" -> intermediateBytes, "output_rows" -> finalRows,
       "elapsed_seconds" -> ((System.nanoTime() - started) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
     metrics.flush(); val metricsError = metrics.checkError(); metrics.close(); require(!metricsError, "Metrics write failed")
     Files.write(new File(dir, "REPORT_COMPLETE").toPath, "PASS\n".getBytes(StandardCharsets.UTF_8))
-    println(s"RESULT step=5r rc=0 records_written=$finalRows merge_passes=$level")
+    println(s"RESULT step=5r rc=0 records_written=$finalRows merge_passes=${if (runs.nonEmpty) 1 else 0} sort_runs=${runs.size}")
   }
 }

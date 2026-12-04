@@ -215,12 +215,13 @@ object LedgerApp {
       // --out     destination path for VendorMaster_full.csv
       case "vmb" => VendorMasterBuild(params + ("poPath" -> inPath))
 
-      // Step nle: NigpLabelExtract — one-time utility to build aim_nigp_labels.csv.
-      // Streams all VA_opendata_FY20YY.txt PO files in --inPath, extracts NIGP code→description,
-      // and writes to --out (default: data/aim_nigp_labels.csv).
-      // Run once after PO data is in place; output stored in data/ not REPORT/.
+      // Step nle: NigpLabelExtract — builds the dated NIGP label reference table aRefNigpCSV.txt.
+      // Streams all VA_opendata_FY20YY.txt PO files in --inPath and writes one row per
+      // (code, description) run: nigp_code,effective_start_fy,effective_end_fy,description.
+      // Written to --out (default: data/aRefNigpCSV.txt), where the reporting extract reads it
+      // with the other aRef* tables. Run before the corpus run whose extract should carry labels.
       case "nle" =>
-        val outFile = params.getOrElse("out", "data/aim_nigp_labels.csv")
+        val outFile = params.getOrElse("out", "data/aRefNigpCSV.txt")
         org.universalledger.foundation.va.corpus.NigpLabelExtract.extract(inPath, outFile)
 
       // Step spp: SyntheticPayrollPrep — decompose real payroll batch totals into
@@ -265,7 +266,7 @@ object LedgerApp {
 
       // Step 3: post sorted SJE to instrument ledger.
       // post.scala reads all SortedJEFY{yr}*.csv files as a k-way match-merge — no pre-merge needed.
-      case "3"  => post(outPath, outPath, year)
+      case "3"  => post(outPath, outPath, year, params = params)
       case "4"  => contraCreation(outPath)
       case "5"  => dataAggregation(outPath, inPath + "ViewSpec.csv")
       case "6"  => financialAllocation(outPath, params.getOrElse("allocationRules", inPath))

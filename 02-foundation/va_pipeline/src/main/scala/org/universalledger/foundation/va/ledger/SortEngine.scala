@@ -86,7 +86,32 @@ object SortEngine {
   type SortSpec = Seq[SortField]
 
   // Key extractor for fast in-memory and priority queue sorting
-  final class ExtractedKey(val keyStr: String, val originalRow: String)
+  final class ExtractedKey(val fields: Array[String], val originalRow: String) {
+    lazy val keyStr: String = fields.mkString("\u0000")
+  }
+
+  // ── Key comparator implementing declared field-by-field order and types ──
+  def compareKeys(k1: ExtractedKey, k2: ExtractedKey, spec: SortSpec): Int = {
+    var i = 0
+    val len = spec.length
+    while (i < len) {
+      val sf = spec(i)
+      val v1 = if (i < k1.fields.length) k1.fields(i) else ""
+      val v2 = if (i < k2.fields.length) k2.fields(i) else ""
+      val cmp = if (sf.typeCode == "NU") {
+        val bd1 = try BigDecimal(v1.trim) catch { case _: Exception => BigDecimal(0) }
+        val bd2 = try BigDecimal(v2.trim) catch { case _: Exception => BigDecimal(0) }
+        bd1.compareTo(bd2)
+      } else {
+        v1.compareTo(v2)
+      }
+      if (cmp != 0) {
+        return if (sf.order == "D") -cmp else cmp
+      }
+      i += 1
+    }
+    0
+  }
 
   // ── Load a .sortspec file ─────────────────────────────────────────────────
   def loadSpec(specPath: String): SortSpec = {
@@ -133,18 +158,18 @@ object SortEngine {
     sb.toString()
   }
 
-  // ── Extract key string once per row (exact concatenation matching post.scala) ──
+  // ── Extract key string once per row (field-by-field tuple extraction) ──
   def extractKey(row: String, spec: SortSpec): ExtractedKey = {
     val maxCol = spec.map(_.colIndex).max
     val cols   = row.split(",", maxCol + 2)
-    val sb = new StringBuilder
+    val fields = new Array[String](spec.length)
     var i = 0
     while (i < spec.length) {
       val idx = spec(i).colIndex
-      if (idx < cols.length) sb.append(cols(idx))
+      fields(i) = if (idx < cols.length) cols(idx) else ""
       i += 1
     }
-    new ExtractedKey(sb.toString(), row)
+    new ExtractedKey(fields, row)
   }
 
   // ── In-memory chunk sort ──────────────────────────────────────────────────
@@ -152,7 +177,7 @@ object SortEngine {
     val extracted = chunk.map(r => extractKey(r, spec)).toArray
     java.util.Arrays.sort(extracted, new java.util.Comparator[ExtractedKey] {
       override def compare(o1: ExtractedKey, o2: ExtractedKey): Int = {
-        o1.keyStr.compareTo(o2.keyStr)
+        compareKeys(o1, o2, spec)
       }
     })
     extracted.map(_.originalRow)
@@ -172,7 +197,7 @@ object SortEngine {
     private var closed = false
     private val pq = new mutable.PriorityQueue[(ExtractedKey, Int)]()(
       Ordering.fromLessThan[(ExtractedKey, Int)] { case ((ka, _), (kb, _)) =>
-        ka.keyStr.compareTo(kb.keyStr) > 0
+        compareKeys(ka, kb, spec) > 0
       }
     )
 

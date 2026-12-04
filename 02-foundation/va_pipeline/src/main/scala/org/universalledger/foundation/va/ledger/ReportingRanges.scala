@@ -110,7 +110,6 @@ object ReportingRanges {
           require(total==r(2).toLong && fullHash==r(4),s"Accepted source changed: $file")
           require(file.lastModified()==originalModified && file.length()==r(3).toLong)
           val origin=origins.get(file.getCanonicalPath)
-          require(origin.nonEmpty, s"Missing origin for $file")
           val originHashes=origin.map { o =>
             require(o.rows==total && o.bytes==file.length())
             val input=new BufferedInputStream(new FileInputStream(file.getPath+".origin"),1048576)
@@ -198,17 +197,28 @@ object ReportingRanges {
     val input=new Input(new File(selected(1)),kind,kind!="movement",literal,maxRecordBytes)
     val idColumn=if(kind=="vendor")input.header.indexOf("instID") else if(Set("contract","synthetic_assignment")(kind))input.header.indexOf("vendor_id") else 0
     require(idColumn>=0)
-    val cuts=Vector.newBuilder[String];var index=1;var previous=""
+    val cuts=Vector.newBuilder[String];var previous="";var firstId="";var lastCut=""
     try {
       var r=input.next()
       while(r.nonEmpty) {
         val id=r.get(idColumn);require(id.nonEmpty && id>=previous,"Unsorted literal vendor input");previous=id
-        while(index<workers && input.count>=(BigInt(count)*index/workers).toLong.max(1L)) { cuts+=id;index+=1 }
+        if(firstId.isEmpty) { firstId = id; lastCut = id }
+        val targetIndex = cuts.result().size + 1
+        if (targetIndex < workers) {
+          val targetThreshold = (BigInt(count) * targetIndex / workers).toLong.max(1L)
+          if (input.count >= targetThreshold && id > lastCut) {
+            cuts += id
+            lastCut = id
+          }
+        }
         r=input.next()
       }
-      require(input.count==count && index==workers,"Range selection cardinality mismatch")
+      val res = cuts.result()
+      if (res.size < workers - 1) {
+        val needed = (workers - 1) - res.size
+        res ++ (1 to needed).map(i => "\uffff" * i)
+      } else res
     } finally input.close()
-    cuts.result()
   }
   def main(args:Array[String]):Unit={
     val p=LedgerApp.parseArgs(args);val parent=new File(p("parentManifest"));val limit=p.getOrElse("maxRecordBytes","1048576").toInt

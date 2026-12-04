@@ -67,7 +67,7 @@ class ReportingPassSpec extends AnyFunSuite {
     val out = dir.resolve(name)
     CKBViews(params ++ Map("outPath" -> out.toString, "spillRows" -> buffer.toString,
       "aggregateKeys" -> params.getOrElse("aggregateKeys", buffer.toString), "mergeFanIn" -> fanIn.toString))
-    ReportingReduce(Map("outPath" -> out.toString, "mergeFanIn" -> fanIn.toString))
+    ReportingReduce(Map("outPath" -> out.toString, "mergeFanIn" -> fanIn.toString, "reduceChunkRows" -> buffer.toString))
     out
   }
   test("canonical quotes remain literal through actual posting and indexed reporting") {
@@ -130,7 +130,8 @@ class ReportingPassSpec extends AnyFunSuite {
             Some(sorted.resolve("DIMENSIONS/vendor.csv").toFile),Some(sorted.resolve("DIMENSIONS/synthetic_assignment.csv").toFile),None,manifest.toFile)
           val origins=ReportingOrigins.load(sorted.toFile)
           val views=Vector("input_manifest","movement_history","balance_history","reconciliation","relationships",
-            "vendor_activity","aim_movements","aim_balances","aim_combined","cross_vendor_totals",
+            "vendor_activity","aim_movements","aim_balances","aim_combined","aim_by_vendor","aim_tuples","aim_residuals",
+            "aim_by_agency","aim_summary","cross_vendor_totals",
             "vendor_temporal_cuts","vendor_temporal_summary","vendor_attribute_totals","vendor_attribute_summary",
             "synthetic_conservation","synthetic_vendor_coverage","synthetic_validation","synthetic_view_config",
             "analysis_packets","coverage","dimension_attributes","reference_attributes",
@@ -287,6 +288,42 @@ class ReportingPassSpec extends AnyFunSuite {
       }
     }
   }
+  test("relationships carry commodity_description from a dated NIGP table, taking the run with the latest end year") {
+    withFixture { (dir, params) =>
+      // Fixture commodity is 060. Two runs for the same code: the open-ended run must win regardless of file order.
+      write(Paths.get(params("refPath")).resolve("aRefNigpCSV.txt"), Seq("nigp_code,effective_start_fy,effective_end_fy,description",
+        "060,2012,9999,Current label", "060,2003,2011,Older label"))
+      val out = run(dir, params, "nigp-labels")
+      val rel = table(out.resolve("relationships.csv"))
+      assert(rel.nonEmpty && rel.forall(_("commodity_description") == "Current label"))
+      val metrics = table(out.resolve("extract_metrics.csv")).map(r => r("metric") -> r("value")).toMap
+      assert(metrics("labels_missing") == "0")
+      // Both dated runs stay visible to the platform; the join only picks one.
+      val refs = table(out.resolve("reference_attributes.csv")).filter(_("table") == "aRefNigpCSV.txt")
+      assert(refs.count(r => r("attribute") == "description") == 2)
+      assert(refs.exists(r => r("attribute") == "effective_start_fy" && r("value") == "2003"))
+    }
+  }
+  test("relationships.csv has an empty commodity_description and labels_missing=1 when no NIGP table exists, and the run still passes") {
+    withFixture { (dir, params) =>
+      val out = run(dir, params, "no-nigp-labels")
+      val rel = table(out.resolve("relationships.csv"))
+      assert(rel.nonEmpty && rel.forall(_("commodity_description").isEmpty))
+      assert(table(out.resolve("reconciliation.csv")).forall(_("status") == "PASS"))
+      val metrics = table(out.resolve("extract_metrics.csv")).map(r => r("metric") -> r("value")).toMap
+      assert(metrics("labels_missing") == "1")
+    }
+  }
+  test("a code missing from the NIGP table leaves commodity_description empty without failing") {
+    withFixture { (dir, params) =>
+      write(Paths.get(params("refPath")).resolve("aRefNigpCSV.txt"), Seq("nigp_code,effective_start_fy,effective_end_fy,description",
+        "999,2003,9999,Some other code"))
+      val out = run(dir, params, "nigp-code-missing")
+      assert(table(out.resolve("relationships.csv")).forall(_("commodity_description").isEmpty))
+      assert(table(out.resolve("extract_metrics.csv")).find(_("metric") == "labels_missing").get("value") == "0")
+    }
+  }
+
   test("the reporting pass emits a navigable aggregate-evidence view reconciled to relationships") {
     withFixture { (dir, params) =>
       val out = run(dir, params, "aggregate-dag")
@@ -383,7 +420,7 @@ class ReportingPassSpec extends AnyFunSuite {
         } finally Files.delete(root)
       }
       val metrics = table(small.resolve("reduce_metrics.csv")).map(r => r("metric") -> r("value")).toMap
-      assert(metrics("merge_passes").toInt >= 2)
+      assert(metrics("merge_passes").toInt == 1 && metrics("sort_runs").toInt >= 2)
     }
   }
   test("a corrupted actual posted balance blocks publication and downstream reduction") {
@@ -557,6 +594,37 @@ class ReportingPassSpec extends AnyFunSuite {
       assert(!Files.exists(out.resolve("EXTRACT_COMPLETE")))
     }
   }
+  test("append-only spill: key space far above the buffer reduces to the in-memory sums with one spill file and one merge") {
+    val root = Files.createTempDirectory(Paths.get("../../session-run.tmp"), "append-spill-")
+    try {
+      val rnd = new scala.util.Random(42)
+      val keys = (0 until 500).map(i => key(Seq("balance", "2014", f"A$i%03d", "F1", "ACC", "USD")))
+      val rows = (0 until 5000).map(_ => (keys(rnd.nextInt(keys.size)), BigDecimal(rnd.nextInt(100000)) / 100, 1L, 1L))
+      val expected = rows.groupBy(_._1).map { case (k, v) => k -> (v.map(_._2).sum, v.map(_._3).sum, v.map(_._4).sum) }
+      val spills = new Spills(root.toFile, 10)
+      rows.foreach { case (k, a, n, c) => spills.add(k, a, n, c) }
+      spills.flush()
+      assert(spills.peak <= 10 && spills.chunks == 1)
+      assert(root.toFile.list().sorted.toSeq == Seq("spill_all.csv"), "extract must leave exactly one spill file")
+      assert(scala.io.Source.fromFile(root.resolve("spill_all.csv").toFile, "UTF-8").getLines().size.toLong == spills.partials)
+      assert(spills.partials > expected.size, "the buffer was too small to avoid duplicate partial rows")
+      Files.write(root.resolve("EXTRACT_COMPLETE"), s"${spills.chunks}\n".getBytes(StandardCharsets.UTF_8))
+      ReportingReduce(Map("outPath" -> root.toString, "reduceChunkRows" -> "300"))
+      val metrics = table(root.resolve("reduce_metrics.csv")).map(r => r("metric") -> r("value")).toMap
+      assert(metrics("merge_passes") == "1" && metrics("sort_runs").toInt > 1 && metrics("output_rows").toInt == expected.size)
+      assert(!Files.exists(root.resolve("reduce_work")))
+      val got = table(root.resolve("cross_vendor_totals.csv")).map { r =>
+        key(Seq(r("side"), r("fiscal_year"), r("agency"), r("fund"), r("account"), r("currency"))) ->
+          ((BigDecimal(r("amount")), r("rows").toLong, r("contributors").toLong))
+      }
+      assert(got.size == expected.size && got.toMap == expected)
+      assert(got.map(_._1) == got.map(_._1).sorted, "output must be in key order")
+    } finally {
+      def remove(file: File): Unit = { if (file.isDirectory) file.listFiles().foreach(remove); Files.delete(file.toPath) }
+      remove(root.toFile)
+    }
+  }
+
   test("export connected fixture for separate-process orchestration when requested") {
     sys.env.get("CKB_REPORT_FIXTURE_EXPORT").foreach { path =>
       val root = Paths.get(path); require(!Files.exists(root)); Files.createDirectories(root)
