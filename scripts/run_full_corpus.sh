@@ -15,9 +15,9 @@
 #    1. chain is a pool (default width 2) instead of one serial loop;
 #    2. 5v starts when all prep_<yy>.ok exist instead of after the chain;
 #    3. caffeinate -i -s -w <this pid> inhibits idle sleep on macOS when available.
-#  Run-3 orchestration change (2026-12-02): report-sort per year is dispatched from the chain worker
-#    immediately after chain_$y.ok, overlapping with remaining chain years. expanded_views_pass
-#    waits for report_sort_$y.ok markers instead of running a separate xargs sort pool.
+#  2026-12-04: the origin-preserving report-sort/ranges path (--reportWorkers, report-sort worker,
+#    vendor_ranges) was deleted by owner decision; reporting is the single 5v pass below until the
+#    partitioned per-worker extract (plan S7/S8) replaces it.
 #  5v reads only SortedJE* files, opens all of them once at start, and those files are hard links
 #  with one inode in the prep and posting generations (checked for all 14 years), so the FY<yy>
 #  symlink swap at posting commit cannot change what an open 5v reads.
@@ -35,7 +35,6 @@
 #  USAGE:
 #    bash scripts/run_full_corpus.sh [--root DIR] [--logs DIR] [--years 03,04,...,16] [--lanes N]
 #                                    [--chainWidth N] [--periodGranularity monthly|annual]
-#                                    [--reportWorkers N] [--reportSortWidth N]
 #                                    [--ttlType E|R|B] [--vendorMaster FILE]
 #                                    [--outRoot DIR] (default: ROOT/output_full)
 #                                    [--noDashboard] (macOS opens a dashboard by default)
@@ -45,13 +44,9 @@
 #    (default 2048) and VA_ADMISSION_JOB_CPUS (1) size the per-job allowance.
 #    VA_ADMISSION_RESERVE_MIB and VA_ADMISSION_RESERVE_CPUS both default to 0:
 #    the full machine is used and the OS manages contention with other tasks.
-#    --reportWorkers and --reportSortWidth both default to VA_ADMISSION_SLOTS
-#    (computed at launch from available CPUs and memory). Override explicitly to fix.
 #    Memory is a planning allowance, not an RSS limit. The JVM CPU setting is
 #    injected via JAVA_TOOL_OPTIONS; conflicting explicit settings are rejected.
 #    An inherited VA_ADMISSION_DIR and VA_ADMISSION_SLOTS join an existing budget.
-#    --reportWorkers selects expanded reporting. A separate sort pool consumes
-#    committed posting output; vendor ranges wait for all year sorts to commit.
 #    The output root ($ROOT/output_full) must hold no FY* entries; move or delete the old output first.
 #
 #  Nothing here selects or computes financial data. Do not edit Scala while this runs (sbt would
@@ -110,41 +105,6 @@ if [[ "${1:-}" == "--worker" ]]; then
       say "=== FY20$y chain exit $rc ==="
       if [[ $rc -ne 0 ]]; then : > "$MARKERS/chain_$y.fail"; exit 255; fi
       : > "$MARKERS/chain_$y.ok"
-      # Dispatch report-sort for this year immediately (chain slot already released above).
-      # Runs in the background so the chain pool xargs slot is freed without waiting for the sort.
-      # The sort acquires its own admission slot independently; expanded_views_pass waits for
-      # report_sort_$y.ok instead of running a separate xargs sort pool.
-      if [[ -n "${REPORT_WORKERS:-}" ]]; then
-        bash "$SCRIPT_DIR/run_full_corpus.sh" --worker report-sort "$y" &
-      fi
-      exit 0
-      ;;
-    report-sort)
-      while [[ ! -f "$MARKERS/chain_$y.ok" ]]; do
-        if any_failure; then exit 255; fi
-        sleep 2
-      done
-      if any_failure; then exit 255; fi
-      mkdir -p "$OUT_ROOT/report_order"
-      input="$OUT_ROOT/FY$y"; output="$OUT_ROOT/report_order/FY$y"
-      if command -v cygpath >/dev/null 2>&1; then
-        input="$(cygpath -m "$input")"; output="$(cygpath -m "$output")"
-      fi
-      engine=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
-      [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" != 1 ]] ||
-        engine+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
-      engine+=(org.universalledger.foundation.va.corpus.ReportingSort
-        --inPaths "$input" --out "$output" --workerMode true)
-      stamp "report_sort_start_fy$y"
-      (cd 02-foundation/va_pipeline &&
-        bash "$SCRIPT_DIR/with_job_slot.sh" "report_sort_fy$y" "${engine[@]}") \
-        > "$LOGS/run2_report_sort_fy$y.log" 2>&1
-      rc=$?
-      stamp "report_sort_end_fy$y"
-      if [[ $rc -ne 0 || ! -s "$output/SORT_COMPLETE" ]]; then
-        : > "$MARKERS/report_sort_$y.fail"; exit 255
-      fi
-      : > "$MARKERS/report_sort_$y.ok"
       exit 0
       ;;
   esac
@@ -161,8 +121,6 @@ TTL_TYPE="E"
 VENDOR_MASTER=""
 OUT_ROOT=""
 OPEN_DASHBOARD=1
-REPORT_WORKERS=""
-REPORT_SORT_WIDTH=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --root)  ROOT="$2";  shift 2 ;;
@@ -170,8 +128,6 @@ while [[ $# -gt 0 ]]; do
     --years) YEARS="$2"; shift 2 ;;
     --lanes) LANES="$2"; shift 2 ;;
     --chainWidth) CHAIN_WIDTH="$2"; shift 2 ;;
-    --reportWorkers) REPORT_WORKERS="$2"; shift 2 ;;
-    --reportSortWidth) REPORT_SORT_WIDTH="$2"; shift 2 ;;
     --periodGranularity) GRANULARITY="$2"; shift 2 ;;
     --ttlType) TTL_TYPE="$2"; shift 2 ;;
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
@@ -198,27 +154,32 @@ if [[ -z "$CHAIN_WIDTH" ]]; then
 fi
 
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
-for limit in "$LANES" "$CHAIN_WIDTH" "${REPORT_SORT_WIDTH:-2}" "${REPORT_WORKERS:-1}"; do
+for limit in "$LANES" "$CHAIN_WIDTH"; do
   if [[ ! "$limit" =~ ^[1-9][0-9]{0,3}$ ]]; then
-    echo "Lane, chain and report widths must be integers in 1..9999" >&2; exit 1
+    echo "Lane and chain widths must be integers in 1..9999" >&2; exit 1
   fi
 done
-if [[ -n "$REPORT_WORKERS" && -z "${VA_PIPELINE_CLASSPATH:-}" ]]; then
-  echo "--reportWorkers requires VA_PIPELINE_CLASSPATH" >&2; exit 1
-fi
 if [[ -n "$VENDOR_MASTER" && ! -f "$VENDOR_MASTER" ]]; then
   echo "Vendor master not found: $VENDOR_MASTER" >&2; exit 1
+fi
+# S1 launch safety: the Scala steps run from 02-foundation/va_pipeline, so a relative path silently
+# resolved to nothing in run 20261204_072521 (0 entries). Pass an absolute path and require data rows.
+if [[ -n "$VENDOR_MASTER" ]]; then
+  VENDOR_MASTER="$(cd "$(dirname "$VENDOR_MASTER")" && pwd -P)/$(basename "$VENDOR_MASTER")" || exit 1
+  VENDOR_MASTER_ROWS=$(( $(grep -vc '^#' "$VENDOR_MASTER") - 1 ))
+  if [[ "$VENDOR_MASTER_ROWS" -lt 1 ]]; then
+    echo "Vendor master has no data rows: $VENDOR_MASTER" >&2; exit 1
+  fi
 fi
 
 STAMP="$(date '+%Y%m%d_%H%M%S')"
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
-export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER REPORT_WORKERS
+export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER
 say() { echo "[$(date '+%F %T')] $*"; }
 
 mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
 LOGS="$(cd "$LOGS" && pwd -P)" || exit 1
-if [[ -n "$REPORT_WORKERS" ]]; then OUT_ROOT="$(cd "$OUT_ROOT" && pwd -P)" || exit 1; fi
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
@@ -227,12 +188,6 @@ if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
 fi
 source "$SCRIPT_DIR/job_admission.sh"
 initialize_job_admission "$LOGS/admission_$STAMP" || exit 1
-# Auto-derive reporting parallelism from admission slots when not explicitly set.
-# --reportWorkers: use all admitted slots (each worker is one JVM, same budget as other jobs).
-# --reportSortWidth: also use all admitted slots (sort is I/O + CPU; OS manages contention).
-# Both can be overridden by passing --reportWorkers N or --reportSortWidth N explicitly.
-[[ -n "$REPORT_WORKERS"    ]] || REPORT_WORKERS="$VA_ADMISSION_SLOTS"
-[[ -n "$REPORT_SORT_WIDTH" ]] || REPORT_SORT_WIDTH="$VA_ADMISSION_SLOTS"
 if ! mkdir "$MARKERS"; then echo "marker directory already exists: $MARKERS" >&2; exit 1; fi
 if [[ -n "${VA_ADMISSION_FAILURE_DIR+x}" ]]; then
   if [[ -z "$VA_ADMISSION_FAILURE_DIR" || ! -d "$VA_ADMISSION_FAILURE_DIR" ]]; then
@@ -266,9 +221,8 @@ CAFFEINATE=off
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINATE=on; fi
 {
   echo "# years=$YEARS lanes=$LANES periodGranularity=$GRANULARITY"
-  echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery}"
+  echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery} vendor_master_rows=${VENDOR_MASTER_ROWS:-n/a}"
   echo "# chain_width=$CHAIN_WIDTH views_early=Y caffeinate=$CAFFEINATE"
-  [[ -z "$REPORT_WORKERS" ]] || echo "# expanded_report_workers=$REPORT_WORKERS report_sort_width=$REPORT_SORT_WIDTH"
   echo "# git=$(cd "$REPO" && git rev-parse --short HEAD 2>/dev/null) dirty_files=$(cd "$REPO" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
   echo "# host=$(uname -n) cpus=$VA_ADMISSION_CPU_COUNT total_kib=$VA_ADMISSION_TOTAL_KIB available_kib=$VA_ADMISSION_AVAILABLE_KIB available_source=$VA_ADMISSION_AVAILABLE_SOURCE usable_kib=$VA_ADMISSION_USABLE_KIB reserve_cpus=$VA_ADMISSION_RESERVE_CPUS job_cpus=$VA_ADMISSION_JOB_CPUS reserve_mib=$VA_ADMISSION_RESERVE_MIB job_allowance_mib=$VA_ADMISSION_JOB_MIB detected_slots=$VA_ADMISSION_DETECTED_SLOTS shared_slots=$VA_ADMISSION_SLOTS admission_dir=$VA_ADMISSION_DIR"
   echo "# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit"
@@ -283,35 +237,7 @@ chain_pool() {
 }
 
 # ── cross-year 5v: starts when every year's prep has committed (reads SortedJE* only, see header) ──
-expanded_views_pass() {
-  local y inputs="" prepared="" rc
-  mkdir -p "$OUT_ROOT/report_order" || return 1
-  # Report-sorts are dispatched per year by each chain worker immediately after chain_$y.ok.
-  # Wait here for all report_sort_$y.ok markers (sorts run concurrently using REPORT_SORT_WIDTH slots).
-  for y in "${YEAR_LIST[@]}"; do
-    while [[ ! -f "$MARKERS/report_sort_$y.ok" && ! -f "$MARKERS/report_sort_$y.fail" ]]; do
-      if any_failure; then return 255; fi
-      sleep 2
-    done
-    if [[ -f "$MARKERS/report_sort_$y.fail" ]]; then return 255; fi
-  done
-  if any_failure; then return 255; fi
-  for y in "${YEAR_LIST[@]}"; do
-    inputs+="${inputs:+,}$OUT_ROOT/FY$y"
-    prepared+="${prepared:+,}$OUT_ROOT/report_order/FY$y"
-  done
-  stamp views_start
-  bash "$SCRIPT_DIR/run_reporting.sh" --inPaths "$inputs" --outPath "$OUT_ROOT/REPORT" \
-    --workers "$REPORT_WORKERS" --preparedSortPaths "$prepared" \
-    --vendorMaster "${VENDOR_MASTER:-$REPO/data/VendorMaster.csv}" --refPath "$REPO/data" \
-    > "$LOGS/run2_views.log" 2>&1
-  rc=$?
-  stamp views_end
-  [[ $rc -eq 0 ]] || : > "$MARKERS/views.fail"
-  return "$rc"
-}
 views_pass() {
-  if [[ -n "$REPORT_WORKERS" ]]; then expanded_views_pass; return $?; fi
   local y
   for y in "${YEAR_LIST[@]}"; do
     while [[ ! -f "$MARKERS/prep_$y.ok" ]]; do

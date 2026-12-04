@@ -16,9 +16,8 @@
 # Layout (two phases — same file, CSS controls which section is visible):
 #
 #   PHASE 1 — while years are still running (NC < NT):
-#     One table: Year | ttl | 2p | 2m | Post | GL | Perm | Sort | State | Progress
+#     One table: Year | ttl | 2p | 2m | Post | GL | Perm | State | Progress
 #     All seven step columns use the same cell anatomy (Ns ok / RUN M:SS / —).
-#     Sort column shows timing from report_sort_start/end wallclock stamps.
 #
 #   PHASE 2 — once all chains complete (NC == NT):
 #     Year grid collapses to a 3-line summary card (totals only).
@@ -109,18 +108,17 @@ check_td() {  # path label
 }
 
 # ── section: per-year table (Phase 1) ────────────────────────────────────────
-# Columns: Year | ttl | 2p | 2m | Post(3) | GL(20) | Perm(21) | Sort | State | Exp months
+# Columns: Year | ttl | 2p | 2m | Post(3) | GL(20) | Perm(21) | State | Exp months
 # Rows sub-row: row counts (same 7 step columns)
 section_years() {
   local YEARS="$1" M="$2" W="$3"
-  local NPREP=0 NCHAIN=0 NSORTED=0 NTOT=0 rows=""
+  local NPREP=0 NCHAIN=0 NTOT=0 rows=""
   local now; now=$(date +%s)
 
   for y in ${YEARS//,/ }; do
     NTOT=$(( NTOT + 1 ))
     local plog="$L/run2_prep_fy$y.log"
     local clog="$L/run2_chain_fy$y.log"
-    local rlog="$L/run2_report_sort_fy$y.log"
 
     # ── state ──
     local state="queued"
@@ -155,27 +153,6 @@ section_years() {
       rr+="$(rows_td "$ST" "$RI" "$RO")"
     done
 
-    # ── sort cell — same anatomy as step cells ──
-    local sort_st="none" sort_sv=0
-    local sort_dir="$O/report_order/FY${y}"
-    if [[ -f "$sort_dir/SORT_COMPLETE" ]]; then
-      NSORTED=$(( NSORTED+1 ))
-      [[ "$state" == posted ]] && state="sorted"
-      local rs re
-      rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
-      re=$(awk -F, -v k="report_sort_end_fy$y"   '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
-      if [[ -n "$rs" && -n "$re" ]]; then sort_st="ok"; sort_sv=$(( re - rs )); fi
-    elif [[ -n "$M" && -f "$M/report_sort_$y.fail" ]]; then
-      sort_st="fail"; sort_sv=1
-      state="FAILED"
-    elif [[ -f "$rlog" ]]; then
-      sort_st="run"
-      local rs; rs=$(awk -F, -v k="report_sort_start_fy$y" '$1==k{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
-      sort_sv=$(( now - ${rs:-$now} ))
-      state="sorting"
-    fi
-    cr+="$(cell_td "$sort_st" "$sort_sv")"
-    rr+='<td class="rows dash">—</td>'   # sort has no row-count output
 
     rows+="<tr>
   <td class=\"yr\">FY20${y}</td>${cr}
@@ -185,7 +162,7 @@ section_years() {
 <tr class=\"rr\"><td class=\"yrsub\">rows</td>${rr}<td colspan=\"2\"></td></tr>"
   done
 
-  _NPREP=$NPREP; _NCHAIN=$NCHAIN; _NSORTED=$NSORTED; _NTOT=$NTOT
+  _NPREP=$NPREP; _NCHAIN=$NCHAIN; _NTOT=$NTOT
   printf '%s' "$rows"
 }
 
@@ -208,42 +185,6 @@ section_reporting_detail() {
   [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && { rstate="extract done"; rsc="st-prep"; }
   [[ -f "$report_dir/REPORT_COMPLETE"  ]] && { rstate="DONE";         rsc="st-done"; }
 
-  # number of workers from wallclock header
-  local nworkers; nworkers=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "${W:-/dev/null}" 2>/dev/null || true)
-  nworkers="${nworkers:-0}"
-
-  # pre-worker stage cell (sort → manifest → ranges)
-  stage_cell() {
-    local log="$attempt/$1.log" label="$2"
-    if [[ ! -f "$log" ]]; then printf '<td class="dash">—</td>'; return; fi
-    local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-    if [[ -z "$secs" ]]; then
-      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
-      printf '<td class="run">%s</td>' "$(fmt_ms $(( now - mt )))"
-    else
-      printf '<td class="ok">%ds</td>' "$secs"
-    fi
-  }
-
-  # worker row cell  <wi> <phase>
-  worker_cell() {
-    local wi="$1" phase="$2"
-    local wdir="$attempt/workers/$wi"
-    local log="$attempt/${phase}_${wi}.log"
-    local done_marker; [[ "$phase" == extract ]] && done_marker="$wdir/EXTRACT_COMPLETE" || done_marker="$wdir/REPORT_COMPLETE"
-    if [[ -f "${done_marker:-/dev/null}" ]]; then
-      local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-      printf '<td class="ok">%s</td>' "${secs:+${secs}s}${secs:-✓}"
-    elif [[ -f "$log" ]]; then
-      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || echo "$now")
-      local spills; spills=$(grep -c 'spill' "$log" 2>/dev/null || true)
-      local detail=""; (( spills > 0 )) && detail=" +${spills}sp"
-      printf '<td class="run">%s%s</td>' "$(fmt_ms $(( now - mt )))" "$detail"
-    else
-      printf '<td class="dash">—</td>'
-    fi
-  }
-
   # MILM output file checklist
   milm_check() {
     local f="$1" label="$2"
@@ -255,7 +196,7 @@ section_reporting_detail() {
   local html=""
 
   # Header row
-  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING — global (all years sorted → extract workers → combine → REPORT_COMPLETE)</td></tr>'
+  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING — global (single 5v pass over all years)</td></tr>'
 
   # State + elapsed
   html+="<tr>
@@ -264,31 +205,6 @@ section_reporting_detail() {
   <td colspan=\"2\">elapsed: ${elapsed_str}</td>
   <td colspan=\"2\"></td>
 </tr>"
-
-  # Pre-worker stages
-  html+="<tr>
-  <td class=\"yrsub\" colspan=\"2\">sort → manifest → ranges</td>
-  $(stage_cell sort sort)$(stage_cell manifest manifest)$(stage_cell ranges ranges)
-  <td colspan=\"5\"></td>
-</tr>"
-
-  # Per-worker rows — one <tr> per worker: worker-N | extract | reduce | combine-status
-  # combine is global; only the last worker row shows its cell, others get a dash.
-  if (( nworkers > 0 )); then
-    for (( wi=0; wi<nworkers; wi++ )); do
-      local comb_cell
-      if (( wi == nworkers - 1 )); then
-        comb_cell="$(stage_cell combine combine)"
-      else
-        comb_cell='<td class="dash">—</td>'
-      fi
-      html+="<tr>
-  <td class=\"yrsub\" colspan=\"2\">worker-${wi}</td>
-  $(worker_cell "$wi" extract)$(worker_cell "$wi" reduce)${comb_cell}
-  <td colspan=\"6\"></td>
-</tr>"
-    done
-  fi
 
   # MILM output checklist — 5 files, 2 per row
   html+='<tr class="phase-hdr"><td colspan="10">▶ MILM OUTPUTS — new files produced this run (aim_*.csv)</td></tr>'
@@ -306,14 +222,13 @@ section_reporting_detail() {
 
 # ── main render ───────────────────────────────────────────────────────────────
 render() {
-  local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC CW RW
+  local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC CW
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
   M=$(ls -dt "$L"/markers_* 2>/dev/null | head -n 1 || true)
   STAMP=$(basename "${W:-x}" .csv | sed 's/corpus_wallclock_//' || echo "unknown")
   YEARS=$(sed -nE 's/^# years=([0-9,]+).*/\1/p'           "${W:-/dev/null}" 2>/dev/null || true); YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p'   "${W:-/dev/null}" 2>/dev/null || true); LANES="${LANES:-4}"
   CW=$(sed -nE 's/^# chain_width=([0-9]+).*/\1/p'         "${W:-/dev/null}" 2>/dev/null || true); CW="${CW:-2}"
-  RW=$(sed -nE 's/^# expanded_report_workers=([0-9]+).*/\1/p' "${W:-/dev/null}" 2>/dev/null || true); RW="${RW:-?}"
   GIT=$(sed -nE 's/^# git=([0-9a-f]+).*/\1/p'             "${W:-/dev/null}" 2>/dev/null || true); GIT="${GIT:-?}"
   VM=$(sed -nE 's|^# vendor_master=(.+)|\1|p'             "${W:-/dev/null}" 2>/dev/null | xargs basename 2>/dev/null || true); VM="${VM:-?}"
   T0=$(awk -F, '$1=="corpus_start"{print $2}'              "${W:-/dev/null}" 2>/dev/null || true)
@@ -324,9 +239,9 @@ render() {
   ALIVE=$( [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && echo "RUNNING" || echo "STOPPED" )
   AC=$([[ "$ALIVE" == RUNNING ]] && echo "run" || echo "stopped")
 
-  # Build year rows (also sets _NPREP _NCHAIN _NSORTED _NTOT)
+  # Build year rows (also sets _NPREP _NCHAIN _NTOT)
   local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
-  local NP=${_NPREP:-0} NC=${_NCHAIN:-0} NS=${_NSORTED:-0} NT=${_NTOT:-0}
+  local NP=${_NPREP:-0} NC=${_NCHAIN:-0} NT=${_NTOT:-0}
 
   # Phase flip: collapse year grid once all chains are done
   local phase2=0; (( NC >= NT && NT > 0 )) && phase2=1
@@ -334,7 +249,7 @@ render() {
   # Year summary card for phase 2
   local year_summary=""
   if (( phase2 )); then
-    year_summary="All ${NT} years: JE gen ✓  Posting ✓  Rpt sort ${NS}/${NT}"
+    year_summary="All ${NT} years: JE gen ✓  Posting ✓"
   fi
 
   # Reporting detail
@@ -487,14 +402,13 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
   <span>Process <b class="${AC}">${ALIVE}</b></span>
   <span>Build <code>${GIT}</code></span>
   <span>VendorMaster <code>${VM}</code></span>
-  <span>Lanes <b>${LANES}</b> · Chain <b>${CW}</b> · RptWorkers <b>${RW}</b></span>
+  <span>Lanes <b>${LANES}</b> · Chain <b>${CW}</b></span>
   <span style="color:#9ca3af;font-size:9px">auto-refresh 30s</span>
 </div>
 
 <div class="cards">
   <div class="card"><div class="v">${NP}/${NT}</div><div class="l">JE gen</div></div>
   <div class="card"><div class="v">${NC}/${NT}</div><div class="l">Chain</div></div>
-  <div class="card"><div class="v">${NS}/${NT}</div><div class="l">Rpt sort</div></div>
   <div class="card"><div class="v">${OUT_SIZE}</div><div class="l">Output</div></div>
   <div class="card"><div class="v">${DISK_FREE}</div><div class="l">Disk free</div></div>
   <div class="card"><div class="v">${LOAD}</div><div class="l">Load</div></div>
@@ -518,14 +432,12 @@ cat <<'HDR'
   <th>Year</th>
   <th colspan="3">— JE GENERATION —</th>
   <th colspan="3">— POSTING —</th>
-  <th>— SORT —</th>
   <th>State</th><th>Exp months</th>
 </tr>
 <tr>
   <th></th>
   <th>Pay JEs (ttl)</th><th>PO JEs (2p)</th><th>Merge (2m)</th>
   <th>Post (3)</th><th>GL Bal (20)</th><th>Perm (21)</th>
-  <th>Rpt sort</th>
   <th></th><th></th>
 </tr>
 HDR

@@ -166,6 +166,10 @@ fi
 if [[ -n "$VENDOR_MASTER" && ! -f "$VENDOR_MASTER" ]]; then
   echo "Vendor master not found: $VENDOR_MASTER" >&2; exit 1
 fi
+# S1: Scala steps run from a different directory; hand them an absolute path.
+if [[ -n "$VENDOR_MASTER" ]]; then
+  VENDOR_MASTER="$(cd "$(dirname "$VENDOR_MASTER")" && pwd -P)/$(basename "$VENDOR_MASTER")" || exit 1
+fi
 
 read_windows_resource() {
   local output="$1" lines line

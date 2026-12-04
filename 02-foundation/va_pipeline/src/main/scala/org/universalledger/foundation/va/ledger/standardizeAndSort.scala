@@ -286,8 +286,7 @@ object standardizeAndSort {
     println(s"  DryRun       : $dryRun")
 
     // Load VendorMaster
-    val resolvedVmPath = resolveVmPath(vmPath)
-    val vendorMap      = loadVendorMaster(resolvedVmPath)
+    val (resolvedVmPath, vendorMap) = loadRequestedVendorMaster(vmPath)
     println(s"  VendorMaster : $resolvedVmPath  (${vendorMap.size} entries)")
 
     // ── Chunk → spill loop ──────────────────────────────────────────────────
@@ -840,6 +839,21 @@ object standardizeAndSort {
     case literal        => literal
   }
 
+  // S1 launch safety: an explicitly requested master must exist and load entries. A silent fallback to a
+  // default path, or an empty master, would send every vendor to the zero-ID bucket (run 20261204_072521).
+  private def loadRequestedVendorMaster(requested: String): (String, Map[String, String]) = {
+    val resolved = resolveVmPath(requested)
+    if (requested.nonEmpty) {
+      require(Seq(requested, s"../$requested").contains(resolved),
+        s"Explicit --vendormaster '$requested' not found (resolved to fallback '$resolved'); refusing to continue")
+    }
+    val vendorMap = loadVendorMaster(resolved)
+    if (requested.nonEmpty) {
+      require(vendorMap.nonEmpty, s"Explicit --vendormaster '$resolved' loaded 0 entries; refusing to continue")
+    }
+    (resolved, vendorMap)
+  }
+
   private def resolveVmPath(requested: String): String = {
     val candidates = if (requested.nonEmpty)
       Seq(requested, s"../$requested", DEFAULT_VM_1, s"../$DEFAULT_VM_1", DEFAULT_VM_2, s"../$DEFAULT_VM_2", DEFAULT_VM_3, s"../$DEFAULT_VM_3")
@@ -1241,8 +1255,7 @@ object standardizeAndSort {
     val sortSpec  = SortEngine.loadSpec(specPath)
 
     val vmPath       = params.getOrElse("vendormaster", "")
-    val resolvedVmPath = resolveVmPath(vmPath)
-    val vendorMap    = loadVendorMaster(resolvedVmPath)
+    val (resolvedVmPath, vendorMap) = loadRequestedVendorMaster(vmPath)
 
     println(s"  inPath      : $inPath")
     println(s"  refPath     : $refPath")

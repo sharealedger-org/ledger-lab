@@ -68,13 +68,6 @@ object ReportingPass {
     val inputOrder = params.getOrElse("inputOrder","indexed")
     require(Set("indexed","presorted")(inputOrder),"Unknown reporting input order")
     val presorted = inputOrder == "presorted"
-    val rangeFile=params.get("vendorRangeIndex").map(new File(_))
-    val rangeHash=rangeFile.map(ReportingRanges.fileHash)
-    val rangeIndex=rangeFile.map(ReportingRanges.load)
-    require(rangeFile.forall(f=>ReportingRanges.fileHash(f)==rangeHash.get),"Range index changed during loading")
-    val worker=params.getOrElse("vendorRangeWorker","0").toInt
-    require(rangeIndex.isEmpty || (presorted && worker>=0 && rangeIndex.get.exists(_.worker == worker)))
-    if(params.getOrElse("compressWorkerViews","false")=="true") { require(rangeIndex.nonEmpty);Files.write(new File(out,"COMPRESSED_WORKER_VIEWS").toPath,Array.emptyByteArray) }
     val reportFlow = params.getOrElse("reportFlow", "legacy")
     require(Set("legacy", "ckb")(reportFlow), "Unknown reporting flow")
     require(reportFlow != "ckb" || presorted, "CKB reporting requires full-key presorted input")
@@ -354,11 +347,7 @@ object ReportingPass {
       }
       selected.foreach { case (f, kind) =>
         val orderStart = System.nanoTime()
-        val in = if(rangeIndex.nonEmpty) {
-          val ranges=rangeIndex.get.filter(r=>r.path==f.getCanonicalPath && r.kind==kind && r.worker==worker)
-          require(ranges.size==1,s"Missing/duplicate range $f worker=$worker")
-          new ReportingRanges.RangedInput(f,kind,ranges.head,params.getOrElse("maxRecordBytes","1048576").toInt)
-        } else if(presorted) new Input(f,kind,kind != "movement",Set("movement","balance","opening")(kind)) else new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
+        val in = if(presorted) new Input(f,kind,kind != "movement",Set("movement","balance","opening")(kind)) else new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
           params.getOrElse("maxIndexedBlocks", "100000").toInt,
           params.getOrElse("maxRecordBytes", "1048576").toInt); inputs += in
         orderPreparationNanos += System.nanoTime() - orderStart
@@ -465,11 +454,6 @@ object ReportingPass {
         "elapsed_seconds" -> ((System.nanoTime() - start) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
       writers.foreach(_.flush()); require(!writers.exists(_.checkError()), "Reporting output write failed")
       require(failed == 0, s"Reporting reconciliation failed at $failed posting keys")
-      rangeFile.foreach { f =>
-        require(ReportingRanges.fileHash(f)==rangeHash.get,"Range index changed during extraction")
-        val identity=writer(out,"worker_identity.csv",Seq("worker","range_index_sha256"))
-        try row(identity,worker,rangeHash.get) finally { identity.flush();val bad=identity.checkError();identity.close();require(!bad) }
-      }
       Files.write(new File(out, "EXTRACT_COMPLETE").toPath, s"${spills.chunks}\n".getBytes(StandardCharsets.UTF_8))
       println(s"RESULT step=5v profile=expanded rc=0 records_read=$readRows vendors=$vendorCount spills=${spills.chunks}")
     } finally { inputs.foreach(_.close()); synthetic.foreach(_.abort()); writers.foreach(_.close()) }

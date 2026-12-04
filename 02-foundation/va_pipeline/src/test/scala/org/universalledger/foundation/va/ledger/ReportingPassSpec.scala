@@ -91,108 +91,13 @@ class ReportingPassSpec extends AnyFunSuite {
     assert(packets.exists(r=>r("kind")=="balance" && field(r,2)==commitment))
     assert(table(out.resolve("input_manifest.csv")).filter(r=>Set("movement","balance")(r("kind"))).map(_("rows").toLong).sum==4)
   }
-  test("origin-preserving reporting partitions match serial records for arbitrary worker counts") {
+  test("presorted reporting equals indexed reporting; wrong order is rejected") {
     withFixture { (dir,params) =>
       val source=Files.createDirectories(dir.resolve("quote-prefix-source"))
       val rows=(pair("c1246","0014/07","17.25","EXP1","EXPENSE_PAYMENT") ++
         pair("c12464","0014/08","29.50","EXP1","EXPENSE_PAYMENT") ++
         pair("0000000000","0014/07","100","REV1","REVENUE_RECEIPT")).map { line=>
         val r=line.split(",",-1);r(8)="\"LITERAL\" description";r.mkString(",")
-      }
-      locally {
-        withFixture { (dir,params) =>
-          val source=Files.createDirectories(dir.resolve("partition-source"))
-          val rows=(pair("c1246","0014/07","17.25","EXP1","EXPENSE_PAYMENT") ++
-            pair("c12464","0014/08","29.50","EXP1","EXPENSE_PAYMENT") ++
-            pair("0000000000","0014/07","100","REV1","REVENUE_RECEIPT"))
-          write(source.resolve("SortedJEFY14merged.csv"),SortEngine.sortChunk(rows,spec))
-          post(source.toString+"/",source.toString+"/","14")
-          write(Files.createDirectories(source.resolve("metrics")).resolve("run_manifest.csv"),
-            Seq("run_id,experiment_id,status","fixture,actual_post_fixture,complete"))
-          val assignments=dir.resolve("partition-assignments.csv")
-          write(assignments,Seq("vendor_id,template_instrument_id","c12464,SIM_I000002","c1246,SIM_I000001"))
-          val vendors=dir.resolve("partition-vendors.csv")
-          write(vendors,Seq("instHolderName,instID","Second,c12464","First,c1246"))
-          val histories=new File("../../data/synthetic/reclass_history_v1").getCanonicalFile
-          val options=Map("reportProfile"->"expanded","inPaths"->source.toString,"refPath"->params("refPath"),"vendorMaster"->vendors.toString,
-            "syntheticHistories"->histories.getPath,"syntheticAssignments"->assignments.toString,
-            "syntheticAsOf"->"2012-06-30","syntheticRunDate"->"2016-07-01","packetVendors"->"c1246")
-          val serial=run(dir,options,"serial-origin",2,2)
-          val sorted=dir.resolve("origin-sorted")
-          val prepared=dir.resolve("year-report-order")
-          org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-            Vector.empty,prepared.toFile,1,2)
-          org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-            Vector("synthetic_assignment"->assignments.toFile,"vendor"->vendors.toFile),sorted.toFile,1,2,
-            prepared=Vector(prepared.toFile))
-          val manifest=dir.resolve("parent.csv")
-          ReportingParentManifest.prepare(sorted.toFile,Some(histories),Some(new File(params("refPath"))),
-            Some(sorted.resolve("DIMENSIONS/vendor.csv").toFile),Some(sorted.resolve("DIMENSIONS/synthetic_assignment.csv").toFile),None,manifest.toFile)
-          val origins=ReportingOrigins.load(sorted.toFile)
-          val views=Vector("input_manifest","movement_history","balance_history","reconciliation","relationships",
-            "vendor_activity","aim_movements","aim_balances","aim_combined","aim_by_vendor","aim_tuples","aim_residuals",
-            "aim_by_agency","aim_summary","cross_vendor_totals",
-            "vendor_temporal_cuts","vendor_temporal_summary","vendor_attribute_totals","vendor_attribute_summary",
-            "synthetic_conservation","synthetic_vendor_coverage","synthetic_validation","synthetic_view_config",
-            "analysis_packets","coverage","dimension_attributes","reference_attributes",
-            "aggregate_nodes","aggregate_links")
-          def records(path:Path):Vector[Vector[String]] = {
-            val parser=CSVParser.parse(path.toFile,StandardCharsets.UTF_8,CSVFormat.DEFAULT)
-            try parser.iterator().asScala.map(_.iterator().asScala.toVector).toVector
-            finally parser.close()
-          }
-          for(n<-Vector(1,2,4)) {
-            val range=dir.resolve(s"ranges-$n.csv")
-            ReportingRanges.prepare(manifest.toFile,range.toFile,ReportingRanges.chooseCuts(manifest.toFile,n),origins)
-            val workers=(0 until n).map { i =>
-              run(dir,options ++ Map("inPaths"->sorted.resolve("INPUT00000").toString,"inputOrder"->"presorted",
-                "syntheticAssignments"->sorted.resolve("DIMENSIONS/synthetic_assignment.csv").toString,
-                "vendorMaster"->sorted.resolve("DIMENSIONS/vendor.csv").toString,
-                "reportFlow"->"ckb","vendorRangeIndex"->range.toString,"vendorRangeWorker"->i.toString),
-                s"worker-$n-$i",2,2)
-            }.toVector
-            val result=dir.resolve(s"combined-$n")
-            ReportingPartitionCombine.combine(workers.map(_.toFile),range.toFile,manifest.toFile,result.toFile,2)
-            views.foreach { name =>
-              val a=records(serial.resolve(name+".csv"));val b=records(result.resolve(name+".csv"))
-              assert(a.head==b.head,name)
-              assert(a.tail.groupBy(identity).mapValues(_.size)==b.tail.groupBy(identity).mapValues(_.size),s"$n: $name")
-            }
-            intercept[IllegalArgumentException] {
-              ReportingPartitionCombine.combine(workers.dropRight(1).map(_.toFile),range.toFile,manifest.toFile,dir.resolve(s"missing-$n").toFile,2)
-            }
-            if(n>1) intercept[IllegalArgumentException] {
-              ReportingPartitionCombine.combine(Vector.fill(n)(workers.head.toFile),range.toFile,manifest.toFile,dir.resolve(s"duplicate-$n").toFile,2)
-            }
-            if(n>1) {
-              val identity=workers(1).resolve("worker_identity.csv")
-              val saved=Files.readAllBytes(identity)
-              Files.copy(workers.head.resolve("worker_identity.csv"),identity,java.nio.file.StandardCopyOption.REPLACE_EXISTING)
-              try intercept[IllegalArgumentException] {
-                ReportingPartitionCombine.combine(workers.map(_.toFile),range.toFile,manifest.toFile,dir.resolve(s"copied-$n").toFile,2)
-              } finally Files.write(identity,saved)
-              val original=Files.readAllBytes(range)
-              val lines=Files.readAllLines(range,StandardCharsets.UTF_8).asScala.toVector
-              val identities=workers.map(w=>Files.readAllBytes(w.resolve("worker_identity.csv")))
-              write(range,lines :+ lines(1))
-              val changedHash=ReportingRanges.fileHash(range.toFile)
-              workers.zipWithIndex.foreach { case(w,i)=>write(w.resolve("worker_identity.csv"),Seq("worker,range_index_sha256",s"$i,$changedHash")) }
-              try intercept[IllegalArgumentException] {
-                ReportingPartitionCombine.combine(workers.map(_.toFile),range.toFile,manifest.toFile,dir.resolve(s"overlap-$n").toFile,2)
-              } finally {
-                Files.write(range,original)
-                workers.zip(identities).foreach {case(w,bytes)=>Files.write(w.resolve("worker_identity.csv"),bytes)}
-              }
-            }
-          }
-          val sidecar=sorted.resolve("INPUT00000/SortedJEFY14merged.csv.origin")
-          val original=Files.readAllBytes(sidecar);val corrupt=original.clone();corrupt(7)=(corrupt(7)^1).toByte
-          Files.write(sidecar,corrupt)
-          try intercept[IllegalArgumentException] {
-            ReportingRanges.prepare(manifest.toFile,dir.resolve("corrupt-origin.csv").toFile,
-              ReportingRanges.chooseCuts(manifest.toFile,2),origins)
-          } finally Files.write(sidecar,original)
-        }
       }
       write(source.resolve("SortedJEFY14merged.csv"),SortEngine.sortChunk(rows,spec))
       post(source.toString+"/",source.toString+"/","14")
@@ -229,7 +134,7 @@ class ReportingPassSpec extends AnyFunSuite {
       intercept[IllegalArgumentException](run(dir,options + ("inputOrder"->"presorted") + ("inPaths"->wrong.toString),"wrong-order"))
     }
   }
-  test("reporting workers enforce physical UTF-8 byte bounds at sort and range consumers") {
+  test("reporting enforces physical UTF-8 byte bounds") {
     withFixture { (dir,_) =>
       val source=Files.createDirectories(dir.resolve("byte-bound-source"))
       val rows=(pair("v1","0014/07","17.25","EXP1","EXPENSE_PAYMENT") ++
@@ -248,50 +153,7 @@ class ReportingPassSpec extends AnyFunSuite {
       intercept[IllegalArgumentException] {
         run(dir,options + ("maxRecordBytes"->tighter.toString),"serial-byte-fail")
       }
-      intercept[IllegalArgumentException] {
-        org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-          Vector.empty,dir.resolve("sort-byte-fail").toFile,1,2,tighter)
-      }
       run(dir,options + ("maxRecordBytes"->exact.toString),"serial-byte-exact")
-      val sorted=dir.resolve("byte-sorted")
-      org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-        Vector.empty,sorted.toFile,1,2,exact)
-      val parent=dir.resolve("byte-parent.csv")
-      ReportingParentManifest.prepare(sorted.toFile,None,None,None,None,None,parent.toFile,exact)
-      val origins=ReportingOrigins.load(sorted.toFile)
-      val ranges=dir.resolve("byte-ranges.csv")
-      ReportingRanges.prepare(parent.toFile,ranges.toFile,Vector.empty,origins,exact)
-      intercept[IllegalArgumentException] { ReportingRanges.chooseCuts(parent.toFile,2,tighter) }
-      intercept[IllegalArgumentException] {
-        ReportingRanges.prepare(parent.toFile,dir.resolve("range-byte-fail.csv").toFile,Vector.empty,origins,tighter)
-      }
-      val movement=ReportingRanges.load(ranges.toFile).find(_.kind=="movement").get
-      intercept[IllegalArgumentException] {
-        val input=new ReportingRanges.RangedInput(new File(movement.path),"movement",movement,tighter)
-        try while(input.next().nonEmpty)() finally input.close()
-      }
-      val vendor=dir.resolve("large-vendor.csv")
-      val vendorRow=("x"*1048700)+",v1"
-      write(vendor,Seq("instHolderName,instID",vendorRow))
-      val largeLimit=vendorRow.getBytes(StandardCharsets.UTF_8).length
-      val largeOptions=options ++ Map("vendorMaster"->vendor.toString,"maxRecordBytes"->largeLimit.toString)
-      val serial=run(dir,largeOptions,"large-serial")
-      val largeSorted=dir.resolve("large-sorted")
-      org.universalledger.foundation.va.corpus.ReportingSort.prepareWorkers(Vector(source.toFile),Vector.empty,
-        Vector("vendor"->vendor.toFile),largeSorted.toFile,1,2,largeLimit)
-      val largeParent=dir.resolve("large-parent.csv")
-      val sortedVendor=largeSorted.resolve("DIMENSIONS/vendor.csv")
-      ReportingParentManifest.prepare(largeSorted.toFile,None,None,Some(sortedVendor.toFile),None,None,largeParent.toFile,largeLimit)
-      val largeRange=dir.resolve("large-range.csv")
-      ReportingRanges.prepare(largeParent.toFile,largeRange.toFile,Vector.empty,ReportingOrigins.load(largeSorted.toFile),largeLimit)
-      val worker=run(dir,largeOptions ++ Map("inPaths"->largeSorted.resolve("INPUT00000").toString,
-        "vendorMaster"->sortedVendor.toString,"inputOrder"->"presorted","reportFlow"->"ckb",
-        "vendorRangeIndex"->largeRange.toString,"vendorRangeWorker"->"0"),"large-worker")
-      val combined=dir.resolve("large-combined")
-      ReportingPartitionCombine.combine(Vector(worker.toFile),largeRange.toFile,largeParent.toFile,combined.toFile,2,largeLimit)
-      Seq("aim_combined.csv","dimension_attributes.csv","analysis_packets.csv").foreach { name=>
-        assert(table(serial.resolve(name))==table(combined.resolve(name)),name)
-      }
     }
   }
   test("relationships carry commodity_description from a dated NIGP table, taking the run with the latest end year") {
