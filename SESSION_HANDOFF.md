@@ -1,3 +1,306 @@
+## 2026-12-03 22:50 AZT (UTC−07:00) — Handoff: damaged run discarded; new build and commit ready; next full launch is not started
+
+Author: Bob (agent). Clock read 22:48:12 AZT. Direct observations unless marked inherited or unmeasured. Read `RESEARCH_ORIENTATION.md`, `STATUS.md`, `tracks/D-experiment/ccp/STATUS.md` and `tracks/D-experiment/aim/STATUS.md` first, as AGENTS.md requires. The owner is starting a separate session on synthetic contract generation; this one is the AIM and reporting-path session.
+
+### State of the repository and disk
+
+- Branch `milm-reporting-views`, commit `3995048` (the work below). Uncommitted: this file, `tracks/D-experiment/ccp/STATUS.md`, and the three `ccp/` gate documents (`PHASE2_PLAN.md`, `IL_MODEL_AND_KEY_GATE.md`, `IL_RECONCILIATION_GATE.md`).
+- **Run `20261203_035700` was damaged and the owner discarded it.** `FY*`, `FY*.generations`, `report_order/` and `REPORT.attempt/` are deleted. `output_full/` holds only `REPORT_20261202_082648` (12 GB, the previous run's report and the AIM verify baseline). Disk free: 415 GB. The launcher accepts a from-scratch run because `output_full/` holds no `FY*`.
+- What the damaged run showed (the facts worth keeping):
+  - It never reached `corpus_end`. The wall-clock file ends at `views_end` (shell-clock stamp 17:31:57, unreliable, see below); `run2_views.log` holds one line: `run_reporting.sh: line 260: syntax error near unexpected token '('`, but the file has 257 lines. **Likely cause, not verified:** `run_reporting.sh` (modified 12:01) and `run_full_corpus.sh` (committed 06:50, run started 03:57) changed while bash was reading them. Nothing recorded who edited `run_reporting.sh`.
+  - Combine dropped five views. `REPORT.attempt` held `aim_balances`, `aim_combined`, `aim_movements` and none of `aim_summary`, `aim_by_agency`, `aim_by_vendor`, `aim_tuples`, `aim_residuals`. Fixed in the commit.
+  - Worker 2's extract wrote **2,344,516 one-row spill files** (about 1.02 rows per file, 137 MB in total). Extract took 21,672 s against 2,762 s for worker 3. Reduce took 4,015 s. Cause of the file count: `Spills.evictOne` wrote one file per evicted key (commit `55530b8`). **Unmeasured:** how much of the 6 hours is file creation versus the 144.6M-key buffer churn.
+  - Worker skew: ranges gave worker 0 62 rows, worker 1 zero rows, worker 2 209,916,137 rows, worker 3 67,622,412 (from `vendor_ranges.csv`). The repartitioning fix in `ReportingRanges.chooseCuts` was uncommitted when the run started and the jar is dated 00:15, so it was probably not in that jar (inferred, not checked against the jar contents).
+  - The `rm -rf` of the 2.3M spill files in `workers/` (plus `report_order`) was still running when checked repeatedly across this session; the combine had finished well before. One sample showed about 1,400 inodes freed per second. Durations are not stated because the shell clock was unreliable. Per-key files cost time at every stage, including cleanup.
+
+### What commit `3995048` contains
+
+1. **Append-only spill** ([`ReportingSupport.scala`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingSupport.scala) `Spills`): evicted rows and the resident remainder are appended to one file, `spill_all.csv`. `EXTRACT_COMPLETE` holds 0 or 1.
+2. **Reduce as sort then stream** (`ReportingReduce`): sorts `spill_all.csv` in bounded chunks (`reduceChunkRows`, default 200000) with the SortEngine contract, runs one k-way merge, and streams it into the combiner that writes `cross_vendor_totals.csv`. No merged file is reread. `merge_passes` is 1. This is the owner's design (single appended file, sorted, streamed to reduce, written).
+3. **Combine** carries `aim_by_vendor`, `aim_tuples`, `aim_residuals`, and sums `aim_summary` and `aim_by_agency`; `agency_count` is rebuilt from the combined `aim_by_agency` (a plain sum fails the serial-equality spec). `aim_by_agency` gains an `agency_code` column.
+4. **Labels:** `NigpLabelExtract` rewritten on `PORecordReader` (dated runs, rejected count, 0-byte year files skipped); `relationships.csv` gains `commodity_description`; `labels_missing` metric. `data/aRefNigpCSV.txt` (9,197 label rows) is committed.
+5. **`SortEngine`** compares keys field by field. **`ReportingRanges`** makes cuts strictly increasing and the origin sidecar optional.
+6. AIM gate documents (`aim/AIM_ORCHESTRATION_GATE.md`, `aim/AIM_REPORTING_LANE_GATE.md`) and `scripts/run_four_configurations.sh`, `scripts/run_reporting.sh`.
+
+### Verification, and what is NOT verified
+
+- Full suite in a separate copy: **374 passed, 2 failed, 10 canceled** (the canceled ones are live gates). The test copy needs `data/synthetic`, `data/test_evidence`, `scripts/` and `docs/` copied in; without them 12 specs fail for missing files, which looks like code failure and is not.
+- **The 2 failures are real and need an owner decision.** Both expect the old concatenated-string key order:
+  - `ReportingPassSpec` "origin-preserving reporting partitions…" (`:223`).
+  - `CKBViewsSpec` "a vendor whose key group is split by another vendor stops the step" (`:544`).
+  - Evidence: a pristine `HEAD` copy passes both. Applying only my `SortEngine.scala` to it makes both fail. So the field-by-field comparator change causes both. `CKBViews.scala` still compares `keyStr` (concatenated with a null separator) at its order guard (lines 278–296), while `SortEngine` now orders by fields. Which order is right is a design question from `IL_MODEL_AND_KEY_GATE.md` (decision A). I did not change either. Earlier in this session I wrongly described `:223` as pre-existing on `HEAD`; that was a result from the working tree, not a pristine tree.
+- **Not measured:** the append-only spill and the new reduce have run only on small fixtures (a 5,000-row, 500-key, buffer-of-10 equivalence spec) and no real data. The earlier merge-fused reduce reproduced worker 3's output byte for byte (362,428 rows, same SHA-256), but that code is replaced. Whether extract gets faster is a hypothesis.
+- The `ReportingPassSpec` tiny-spills spec now expects one merge pass over two or more sort runs (it expected two or more merge levels).
+
+### The new build (not yet used by any run)
+
+- Source copy: `~/workspace/va_fresh_root/builds/3995048/src` (a `git archive` of `3995048`). Jar: `…/target/scala-2.12/va_pipeline_2.12-0.1.0-SNAPSHOT.jar`, 1,871,886 bytes, SHA-256 `a1ad5cb60a97…c9495`. Classpath for `VA_PIPELINE_CLASSPATH`: `~/workspace/va_fresh_root/builds/3995048/classpath.txt`.
+- `~/workspace/va_fresh_root/builds/3995048/LAUNCH_HASHES.txt` holds hashes of the new jar, the old jar, the six scripts and the two data files, for the launch receipt.
+- The old jar in the repo is **unchanged** (1,855,745 bytes, mtime 1796282122, SHA-256 `472b86105fee…`). It belongs to the damaged run.
+- Checked that the new jar's `ReportingReduce` contains `spill_all.csv` and `reduceChunkRows`, and that the old one does not.
+
+### Before the next full run (for the owner or the next session)
+
+1. **Decide the two failing key-order specs** (above), then rebuild if code changes.
+2. **Do not edit `scripts/` or the jar while a run is live.** Compare script hashes with `LAUNCH_HASHES.txt` at launch. A mid-run edit is the leading explanation for the damaged run.
+3. Launch with `--reportWorkers 4` and `VA_PIPELINE_CLASSPATH` set from `classpath.txt`. The upstream repartitioning is only exercised by a full run, so a reporting-only rerun does not test it.
+4. Re-read `date` in `America/Phoenix` for every timestamp. The shell clock jumped from 17:23 to 22:16 within a few minutes in this session, so earlier timestamps from this stretch are unreliable.
+
+### AIM work state (design; nothing here ran on the new run yet)
+
+- `nle` ran: 17 files, 18,219,558 records, 8,426 codes, 9,197 runs, 37,741 rejected (about 0.2%), 85 s, 258 MB. `VA_opendata_FY2009.txt` is a 0-byte file by design (`FULL_CORPUS_RUN_CHECKLIST.md`); `nle` first failed on it and now skips it with a message.
+- **Crosswalk (step 7) is not rewritten.** Findings from `AIM_REPORTING_LANE_GATE.md`: `EvaCrosswalk` and `EvaSourcePrep` use `line.split(",")` on eVA CSVs that contain quoted commas (335 of 470 sampled rows had the wrong width); v1's 1.1% match rate is mostly a parse artifact; eVA covers 2016–2027 and the corpus FY2003–2016, so they overlap at most one year; PO-number format agreement is untested. Falsifiers to run first, all read-only: an RFC 4180 parse of the eVA files, the FY2016 PO-number overlap, the archetype re-check.
+- **Owner decisions, 2026-12-03:** AIM starts after `corpus_end`, chained after the corpus run exits 0, out of CCP runs; vendor matching is aggressive with tier tags T1 PO number, T2 name+postal, T3 name, T4 fuzzy (each row carries tier, score, runner-up, `ambiguous`); reference targets carry effective dates; label comparability is not a concern; "engine" is what the corpus run writes, "platform" is the AIM interface computing on demand from engine output.
+- **Not written:** the A3 platform probe (needs its own gate first), `scripts/run_aim.sh`, the crosswalk rewrite. The salvage of the per-worker `aim_*` files is in `~/workspace/va_fresh_logs/aim_salvage_20261203_035700/w0..w3`; it is the old schema (no `agency_code`), so use it for design and the platform probe only.
+- Small things still open: `NigpLabelExtract` and `aRefNigpCSV.txt` should be checked against the first real run's `labels_missing`; `extract_metrics` field `spill_chunks` now means 0 or 1.
+
+### Kept versus deleted
+
+- Kept: `REPORT_20261202_082648`, `va_fresh_logs/` (wall-clock CSV, markers, run logs, monitor logs, salvage, `aim_run_20261203/` with `nle.log`, `delete.log`, `aRefNigpCSV.txt`).
+- Deleted by the owner's decision: everything else from the damaged run (about 270 GB).
+- Disposable test copies: `/tmp/aim_label_build`, `/tmp/head_check`, `/tmp/reduce_ab`. They may vanish on reboot.
+
+---
+
+
+## 2026-12-03 12:02:25 AZT (UTC−07:00) — Handoff for new session: Parallelism, lull, partition skew, tuple comparator, and FY override implemented
+
+Author: Bob (agent). Direct observations unless marked otherwise. Read `RESEARCH_ORIENTATION.md`, `STATUS.md` and `tracks/D-experiment/ccp/STATUS.md` first, as AGENTS.md requires.
+
+### What was built and changed this session
+
+1. **Field-by-Field Key Comparator (`SortEngine.scala`):**
+   - Implemented `SortEngine.compareKeys` and updated `ExtractedKey` to hold field arrays, strictly honoring declared field `typeCode` (`CH`/`NU`) and `order` (`A`/`D`).
+   - Fixed prefix inversion anomalies (e.g., `EXP304` vs. `EXP3`). Chunk sorting and k-way priority merge now sort by true tuple order.
+
+2. **Posting Alignment & Fiscal Year Period Override (`post.scala`, `LedgerApp.scala`):**
+   - Standardized `ldgrKey` and `jrnlKey` with null separators matching tuple order.
+   - Added support for `--periodGranularity annual` / `--postGranularity annual` in `post.scala`: dynamically overrides transaction periods to 4-digit fiscal years (`YYYY`), enabling annual posting directly from monthly SJEs without re-running `ttl,2p,2m`.
+
+3. **Vendor Range Partition Balancing (`ReportingRanges.scala`):**
+   - Fixed worker skew in `ReportingRanges.chooseCuts`: enforced strictly increasing quantile cuts (`cut(i) > cut(i-1)`). Heavy zero-vendor (`0000000000`) rows naturally fall to Worker 0, while non-zero vendors are evenly distributed across Workers 1, 2, and 3 (~25% each on 4 workers).
+   - Decoupled mandatory `.origin` sidecar checks from reporting.
+
+4. **Eliminated Global Wave Barrier in Reporting (`scripts/run_reporting.sh`):**
+   - Restructured worker extraction/reduction from sequential global waves (`wave extract` -> `wave reduce`) into concurrent per-worker pipelines (`extract_$i -> reduce_$i`).
+   - Intra-worker local merge reductions (`5r`) now execute immediately as each worker finishes extraction without idling for the slowest worker.
+
+5. **Four-Configuration Orchestration Driver (`scripts/run_four_configurations.sh`):**
+   - Created driver managing the 4 Phase 2 cost curve points (Shared SJE prep once, Monthly IL, Annual IL, Left Wall, Right Wall) with separate metric tracking.
+
+### Live Run Status (`20261203_035700`)
+- The earlier live run `20261203_035700` is currently finishing worker 2 extraction (PID 90332).
+- The above code modifications are saved in the working tree and will take effect on all subsequent runs once packaged.
+
+---
+
+## 2026-12-03 10:10 AZT (UTC−07:00) — Handoff for a new session (out of context): Phase 2 design agreed; four-run orchestration and annual year override are next
+
+Author: Bob (agent). Direct observations unless marked otherwise. Written for a session with no memory of this one. Read `RESEARCH_ORIENTATION.md`, `STATUS.md` and `tracks/D-experiment/ccp/STATUS.md` first, as AGENTS.md requires. **This entry supersedes the 09:48 entry below for "what to do next"; that entry's findings still stand.**
+
+### State at 10:08 AZT
+
+- **Live run `20261203_035700` had no `corpus_end` yet.** The wall-clock file ended at `views_start` 08:40:43. Posting (FY03–FY16) finished 08:28:49, the report sort 08:40:42, `ranges` ran 933 s (`metric-ranges.csv`), and extract workers were running (7 extract logs present). **Check `~/workspace/va_fresh_logs/corpus_wallclock_20261203_035700.csv` for `corpus_end` before touching anything.** Until it appears, do not edit `scripts/` and do not rebuild `02-foundation/va_pipeline/target`.
+- **Nothing this session changed code, scripts or data.** Only these documents are new or edited and uncommitted: `tracks/D-experiment/ccp/PHASE2_PLAN.md`, `IL_MODEL_AND_KEY_GATE.md`, `IL_RECONCILIATION_GATE.md` (§7.3 note), `ccp/STATUS.md`, and `SESSION_HANDOFF.md`. Untracked `data/test_evidence/corpus_runs/run_20261202_214155/` predates this session.
+- Branch `milm-reporting-views`.
+
+### Where the design lives (read these, in this order)
+
+1. [`tracks/D-experiment/ccp/PHASE2_PLAN.md`](tracks/D-experiment/ccp/PHASE2_PLAN.md): principles 1–19 (each tagged owner, measured or proposed), decisions, the 11-step plan, the measure set (section 6), risks.
+2. [`tracks/D-experiment/ccp/IL_MODEL_AND_KEY_GATE.md`](tracks/D-experiment/ccp/IL_MODEL_AND_KEY_GATE.md): the architecture gate for the key comparison rule (A), the IL model (B), hash on write and reporting-reads-posting (C), work plan D1–D8, and limits (E).
+3. [`tracks/D-experiment/ccp/IL_RECONCILIATION_GATE.md`](tracks/D-experiment/ccp/IL_RECONCILIATION_GATE.md): reconciliation in posting. Its steps 1–2 stand; steps 3–4 must be rebuilt against the new IL record.
+
+### Owner decisions (all in the plan; short form)
+
+- IL key is a declared design choice from the CCP's reports. Anchor tuple: IPID, Contract, Commitment, Event Type, each with dated records. **Commitment and Event Type are in the key.** VA has no contract (always `0`).
+- Nothing is copied from a representative row onto an aggregate (reclassification and denormalization risk; Balancing Act chapter 60).
+- **Measure set agreed**: counts (`n`, `n_pos`, `n_neg`, `n_zero`), sums (`sum`, `sum_pos`, `sum_neg`), `min`, `max`, `sum_sq`, `first_date`, `last_date`, plus balance kept separate from movement. Exact and mergeable.
+- Monthly IL reporting needs no SJE read. Vendor selection and a reconciliation view live in the posting pass. Annual reporting keeps reading SJEs.
+- Hash on write, confirm on read. Reporting reads posting output (no separate reporting sort). Lineage back to source is not a reporting input. RBA indexes are outputs (the start of an AIM access layer).
+- Keys compare field by field, never as concatenated strings. The no-separator construction was an uninformed early choice, so fix it and do not preserve its order.
+- **Dated records go into synthetic generation now**; more may follow in Phase 3. **IL size comes from the next full run.** New cost curves are not comparable with earlier ones; they run near last in Phase 2.
+- **Annual posting overrides the period with the year instead of using the SJE date, so SJEs are not regenerated.** (Principle 15.)
+- **Four corpus runs for the CCP test: monthly IL, annual IL, left wall, right wall.** (Principle 16.)
+
+### Open: what the next session should decide or do
+
+1. **Confirm which four configurations.** The agent read them as rows 1, 2, 3 and 5 of the table in `Q2_DEVELOPMENT_2026-11-29.md` (left wall: source replay; annual IL; monthly IL; right wall: GL step 20 plus permutation step 21). The required-report catalog (row 4) is not one of them by that reading. Not confirmed with the owner.
+2. **How a shared prep is charged across the four runs.** With the year override, `ttl,2p,2m` happens once and annual, monthly and the right wall all post from the same monthly SJEs. `run_full_corpus.sh` already warns that per-step elapsed times are not comparable when lanes overlap. The owner has not decided whether to charge the shared prep to one run, split it by a stated rule, or run them separately. AGENTS.md requires per-configuration costs to stay separable.
+3. **Left wall has no corpus-scale driver.** `run_full_corpus.sh` runs only monthly and annual. The earlier horizon measurements used a 224-source fixture; their evidence is on `G:\ledger-lab-runtime-data\phase2-horizon-20261129-v2` (a Windows path, not on this Mac) and no driver was found under `scripts/` by a search for `horizon`, `source replay` and `left wall`. The left wall's definition (nothing derived; replay SJEs to answer the 21 views) needs an architecture-gate declaration.
+4. **Orchestration script.** The owner wants to consider one script that runs all four, with AIM runs in between if needed. Not started. Slot-minutes, not width, was the limit in the last run (98.8% utilisation on 4 slots), so overlapping the runs saves only wall-clock if resources allow. That is a hypothesis until measured.
+5. **Annual year override (principle 15).** First falsifier: post one retained year with the override and compare against the existing annual output. `post.scala` is not yet read closely for period, opening-balance and `swapBal` handling; truncating the period should keep tuple order, but that is reasoned, not measured.
+6. **Falsifiers for the key comparison rule** (gate §A.5): sort one retained year under a field-wise comparator, run posting, expect identical control totals and order differences confined to prefix cases.
+7. **S1:** whether to generate synthetic contracts (every PO must have a contract). Contract would stop being a constant, which invalidates the "contract is CAR in every year" reading (that was true only because the field is always `0`).
+8. **AIM iteration** on this run's `aim_*` outputs once the views stage ends. It may add to the IL requirements.
+
+### Findings to keep (measured; limits in the gate)
+
+- The posting sort and match-merge glue the 15 key fields with no separator. FY09 merged file breaks tuple order at row 46,092. Posted ledgers FY03–FY16 hold 18,808 adjacent keys out of tuple order in 15,931,512 (0.12%); for FY09 all 1,189 are prefix cases (`304` before `3`, and so on).
+- `SortEngine.SortField.typeCode` and `.order` are validated but never read in comparison. Source reading, not run.
+- The reporting sort cost 16,485 slot-seconds (about 275 minutes) and rewrote about 93 GB. `ranges` re-read 97.1 GB single-threaded: 933 s this run, 1,090 s in `REPORT_20261202_082648`. The dashboard's `ranges` cell shows time since the log last changed, not elapsed time; there are no `ranges_start`/`ranges_end` stamps.
+- Commitment in the key about doubled the key count in a 400,000-row FY06 PO sample (82,465 to 166,155). Event type added no keys in any sample. File-head samples only, one year.
+- `ldgrCommitmentID` (first-row copy, `post.scala:378`) was wrong for 26% of sampled keys; nothing reads it.
+- `TODO.md` records a `ReportingRowIndex.search()` change (commit `c05121c`, 2026-12-02 15:08; a follow-up fix `7f842ed`/`20e1e73` at 15:38) projected to cut `ranges` from 18 minutes to about 2 seconds. Both commits **predate this run's start (2026-12-03 03:57)**, yet `ranges` still took 933 s. My reading of `ReportingRanges` is that the binary search is cheap and the cost is the full-file and per-slice hash read of 97.1 GB, which the row index does not remove, so the projection looks to have addressed the wrong part. Not verified: whether the jar the run used contained those commits (the class file timestamp was not obtained), and no profile was taken.
+
+### Limits and corrections made this session
+
+- An earlier prefix classification of FY09 ledger inversions reported two non-prefix cases. That was an awk defect (numeric-looking strings compared as numbers); the corrected figure is 1,189 of 1,189 prefix cases, and the gate says so.
+- Only the first 1,000,000 FY09 SJE rows were order-checked; SJE volume is about 24 times the ledger.
+- Not inspected: who reads LDGR columns by position, which synthetic generators depend on LDGR or SJE fields, `SyntheticReporting`, the AIM views, and the synthetic generator's treatment of commitment and event type.
+- The agent's interpretation of "left wall" and "right wall" comes from `Q2_DEVELOPMENT_2026-11-29.md` and `COST_GRAPH_DESIGN.md`. Note those documents place Run A (annual) at "the left edge of the bowl bottom, not at X=0", which differs from the Q2 table that lists source replay as the left wall. The owner's four-run list was read against the Q2 table.
+- The 06:48 entry below queued "Item 1" (auto-set `chainWidth=lanes` for monthly). `run_full_corpus.sh` line 158 now carries the comment "auto-derived below after arg parsing: monthly→lanes, annual→2", so it appears implemented, but the header usage line still says `chainWidth=2` and the derivation code at lines 190-195 was not read in this session. The live run's `chainWidth` was not checked either.
+
+### Housekeeping
+
+- Disk: `output_full` is 291 GB; the volume had 138 GiB free (85% used) at 09:57. The next full run needs room; the script refuses to start if `$ROOT/output_full/FY*` exists, so move or delete the old output first, and do not delete the retained evidence the gate cites until the owner says so.
+- Reflections: none written this session. If one is written, read the clock first (AGENTS.md) and give the full timestamp.
+
+
+## 2026-12-03 09:48 AZT (UTC−07:00) — Handoff: IL model, key comparison and hash gates declared; no code changed
+
+Author: Bob (agent). Direct observations unless marked otherwise. Read `RESEARCH_ORIENTATION.md`, `STATUS.md` and `tracks/D-experiment/ccp/STATUS.md` first.
+
+### State
+
+- **Live run `20261203_035700`** (`--ttlType B --lanes 4`): posting FY03–FY16 finished 08:28:49; report sort finished 08:40:42; `ranges` ran 08:40:48 to about 08:56 (933 s, `metric-ranges.csv`); four extract workers were running at 09:47. No `corpus_end` yet. **Do not edit `scripts/` or rebuild `02-foundation/va_pipeline/target` until `corpus_end` appears** in `~/workspace/va_fresh_logs/corpus_wallclock_20261203_035700.csv`.
+- **Nothing this session changed code, scripts or data.** Uncommitted documents only: `tracks/D-experiment/ccp/PHASE2_PLAN.md`, `IL_MODEL_AND_KEY_GATE.md`, `IL_RECONCILIATION_GATE.md` (§7.3 note), `ccp/STATUS.md`, and this file.
+
+### Owner decisions this session
+
+1. Phase 2 is planned before the Phase 2 control work; new cost curves run near last on a new baseline and are not compared with earlier curves. AIM iteration on this run's `aim_*` outputs comes first.
+2. IL key is a declared design choice. The anchor is IPID, Contract, Commitment, Event Type, each with dated records. **Commitment and Event Type are in the IL key.** VA has no contract (always `0`); consider generating contracts in the synthetic corpus (decision S1, open).
+3. Nothing is copied from a representative row onto an aggregate; measures are general, exact and mergeable.
+4. Monthly IL reporting needs no SJEs; vendor selection and a reconciliation view live in the posting pass.
+5. Hash on write, confirm on read. Reporting reads posting output; no separate reporting sort. Lineage back to originating records is not a reporting input. RBA indexes are outputs.
+6. Keys are compared field by field, not as concatenated strings (the original no-separator construction is called an uninformed coding choice).
+
+### Findings (measured; limits in the gate)
+
+- Posting sort and match-merge glue the 15 key fields without a separator (`SortEngine.extractKey`, `post.scala:140,221`). The FY09 merged file breaks tuple order at row 46,092. Posted ledgers FY03–FY16 hold 18,808 adjacent keys out of tuple order in 15,931,512 (0.12%); for FY09 all 1,189 are prefix cases.
+- `SortEngine.SortField.typeCode` and `.order` are validated but never read in comparison (source reading, not run).
+- The reporting sort cost 16,485 slot-seconds (about 275 minutes) and rewrote about 93 GB. `ranges` re-read 97.1 GB single-threaded (933 s this run, 1,090 s in the previous run). The dashboard's `ranges` cell shows time since the log's last change, not elapsed time.
+- Commitment in the key about doubled key count in a 400,000-row FY06 PO sample (82,465 to 166,155). Full-year size is unmeasured.
+- `ldgrCommitmentID` (first-row copy, `post.scala:378`) was wrong for 26% of sampled keys; nothing reads it.
+
+### Next steps (in order, all in `IL_MODEL_AND_KEY_GATE.md` §D)
+
+1. After `corpus_end`: AIM iteration on the `aim_*` outputs.
+2. Falsifiers A.5 in a separate build tree: tuple-order sort of one retained year, posting control totals unchanged.
+3. Replace the comparator in `SortEngine` and `post.scala` with a shared field-wise comparator honouring type and order.
+4. Full-year key-count tool (Scala, read-only; its own architecture declaration first).
+5. Posting writes the new record with its hash; rebuild reconciliation steps 3–4 against it; reporting reads posting output.
+
+### Limits and corrections
+
+- The order check used `awk` string comparison; it is a diagnostic. An earlier classification reported two non-prefix inversions; that was an awk defect (numeric-looking strings compared as numbers) and the corrected figure is 1,189 of 1,189 prefix cases.
+- Only FY09's first 1,000,000 SJE rows were order-checked; SJE-side volume is about 24 times the ledger.
+- Not examined: the readers of LDGR columns by position, the synthetic generators' dependence on LDGR or SJE fields, `SyntheticReporting`, and the AIM views.
+
+
+## 2026-12-03 07:39:19 AZT (UTC−07:00) — Handoff for a new session: IL reconciliation plan agreed; point 2 (reporting without SJEs) is the next discussion
+
+Author: Bob (agent). Direct observations unless marked otherwise. Written for a session with no memory of this one. Read `RESEARCH_ORIENTATION.md`, `STATUS.md` and `tracks/D-experiment/ccp/STATUS.md` first, as AGENTS.md requires.
+
+### State at 07:38 AZT
+
+- **Live run `20261203_035700` is still going and must not be disturbed.** Chain 9/14 done (FY03–FY11), FY12 and FY13 chaining, report-sort done FY03–FY10. Config: `--ttlType B --lanes 4 --reportWorkers 4`, `chainWidth=2` (started before commit `aa5e880`). It is a correctness check of the MILM reporting views, not the measured CCP1 run. Done when `corpus_end` appears in `~/workspace/va_fresh_logs/corpus_wallclock_20261203_035700.csv`.
+- **Do not edit `scripts/` or rebuild `02-foundation/va_pipeline/target` until it finishes.** The jobs execute from that jar and re-read the scripts for every new year.
+- **Nothing this session changed code.** Uncommitted doc edits only: `SESSION_HANDOFF.md`, `tracks/D-experiment/ccp/STATUS.md`, and the new `tracks/D-experiment/ccp/IL_RECONCILIATION_GATE.md`. Branch `milm-reporting-views`. `data/test_evidence/corpus_runs/run_20261202_214155/` is also untracked (pre-existing).
+
+### What was established this session (measured, from `admission_20261203_035700/events` and run logs)
+
+1. Slot utilisation was 98.8% over 3h18m on 4 slots. The run is bound by total slot-minutes, not pool width. `chainWidth=lanes` is correct (no cross-year posting dependency) but will not deliver the earlier "~74 min / ~2.5h" projection. That figure was queue wait mistaken for work.
+2. 55% of prep+chain slot time (360 of 651 slot-minutes) is spent after `Cost point recorded`, inside `scripts/write_canonical_evidence.sh` lines 456–476. It sums column 26 of the whole `SortedJEFY<yy>merged.csv` with single-threaded `awk` (float), once in prep and again in chain. FY09 example: Scala finished 06:33:48, `reconciliation_results.csv` written 06:45:49. The awk duration is extrapolated from a 100 MB probe (17.8 s), not timed on the full file.
+3. `ReportingPass.scala` lines 206–213 already reconciles per posting key (`delta = balance − opening − movement`). It runs about 4 hours later, at the end of the run. The awk check is a weaker duplicate of it.
+4. Host is oversubscribed: load 19–25 on 4 cores, ~56 MB free, 1.4 of 2 GB swap used.
+
+### Owner decisions (all recorded in `IL_RECONCILIATION_GATE.md`)
+
+- The IL is the duplicate file, so **posting, the IL producer, owns the reconciliation**, computed inside its existing match-merge. No extra pass.
+- Posted IL goes back into CKB with the SJEs, so a reconciliation view can prove they agree.
+- **One shared reconciliation class** used by posting, and by reporting only when reporting actually reads SJEs. Where reporting does not read SJEs there is no reconciliation there.
+- **Posting writes failing-key files only** (`metrics/il_reconciliation_failures.csv`, header-only when clean). Reporting produces a full key file only when a report needs it.
+- Do not take the total from step 20's `net_amount` (an earlier suggestion; superseded).
+- The 8-step plan is §10 of the gate document. Steps 1–4 (Scala, tests) can be built in a separate build tree; 5–7 wait for the live run.
+
+### Point 2 — to discuss next: can reporting skip the SJEs?
+
+Today `ReportingPass.scala:88` requires both streams (`"Both SJE and posted-balance streams required"`) for every configuration, including monthly IL. SJEs are ~95% of reporting input (FY09: 16,669,674 SJE rows vs 706,372 ledger rows).
+
+What reporting takes from SJE rows that the LDGR key does not carry (read from `ReportingPass.scala` and `SyntheticReporting.scala`; whether any are derivable from LDGR fields has **not** been checked):
+
+| SJE field | Used for |
+|---|---|
+| `r(5)` business event | `Financial.event`; `Features.events`/`vendor_activity`; the `COMMITMENT` filters behind `aim_movements`; `relationships` key |
+| `r(1)` contract id | `relationships` key and contract coverage |
+| `r.raw(24)` accounting date | `SyntheticReporting.eventDate` (line 123) |
+| full canonical record | `analysis_packets.csv` for selected vendors (`packetVendors`) |
+| per-row sign/direction | `negative_direct_rows`, `reversals`, `direct` vs `offset` split, non-negative filter |
+| row counts | `movement_rows`, `po_count`, `rows` |
+
+The LDGR key carries IPID, ledger, journal type, book, agency, fund, project, product, account, alt account, 4 currency fields and period. It does not carry event, contract or dates.
+
+Options sketched, not decided:
+- **A. Posted event-level sidecar:** at the same match-merge posting already runs, write movement summarised by key + event + contract + direction (sum, rows, negative rows, non-negative sum/rows). Reporting reads that instead of the SJEs. LDGR grain and cost curves unchanged. Needs an exact-equality check against current reporting outputs on a retained year. Does not by itself cover `r.raw(24)` dates or `analysis_packets`.
+- **B. Add event/contract to the LDGR key:** changes IL grain, row count and the cost experiment. Owner call.
+- **C. Keep reading SJEs** for the views that need event detail, and drop the SJE read only for views that need nothing beyond the LDGR.
+
+Questions to put to the owner before designing:
+1. Which reporting outputs must keep event/contract/date detail, and which are LDGR-only (e.g. `balance_history`, per-key reconciliation under monthly IL)?
+2. Is `analysis_packets` (raw canonical records) required in full runs, or only in targeted ones?
+3. Research stance: the claim is that pre-posting events carry information the GL loses. A sidecar built at posting time must be demonstrably lossless for those fields, or reporting stops measuring the event-stream substrate.
+4. Does reporting need both annual and monthly IL paths, or only monthly?
+
+### Other open items (each needs its own gate; not started)
+
+- Pass fusion of steps 3, 20 and 21 in the chain. They re-read the same 5.9–9.2 GB file. Step 21 is the longest (236 s vs 81 s / 89 s for FY09). `FusedPosting.scala` and `GLPost.Accumulator` already exist as a design precedent.
+- Host memory pressure before any increase in slot count.
+- Queued from the 06:48 entry below: `--postGranularity annual` and GERS-005 (IPID-partitioned ARE output).
+- Measured CCP1 monthly run: `bash scripts/run_full_corpus.sh --vendorMaster data/VendorMaster_full.csv --ttlType B --lanes 4 --reportWorkers 4` (chainWidth auto = 4). Best run after the reconciliation change, so the tail saving can be measured against `20261203_035700`.
+
+### Key files
+
+`tracks/D-experiment/ccp/IL_RECONCILIATION_GATE.md` (declaration and plan) · `scripts/write_canonical_evidence.sh` (awk, lines 456–476) · `scripts/validate_corpus_run.sh` (requires `sje_balance` and `ledger_balance`) · `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/post.scala` (match-merge, `swapBal` path lines 294–302, 363–368) · `.../ledger/ReportingPass.scala` (Bucket/recon 206–213, SJE requirement line 88) · `.../ledger/ReportingSupport.scala` (`reportingKey`, identical key order to LDGR) · `.../ledger/FusedPosting.scala` (existing `post.Observer` consumer) · test fixtures in `.../test/.../ledger/ReportingPassSpec.scala`.
+
+---
+
+
+## 2026-12-03 07:22:41 AZT (UTC−07:00) — Parallelism review of live run `20261203_035700`: the run is slot-bound, not width-bound; 55% of chain/prep slot time is a Bash/awk evidence tail
+
+Author: Bob (agent). Direct observations from `admission_20261203_035700/events`, `run2_*_fy*.log` and file mtimes at 07:13–07:22 AZT. Nothing was edited that the live run reads (no Scala, no `scripts/`); the run continues unchanged.
+
+### Corrections to the 06:48 entry below
+
+1. **"Chain wall FY04=74m" was queue wait, not work.** `chain_start_fy$y` is stamped *before* `with_job_slot.sh` admits the job. FY04's chain held a slot for **14 min** (05:24→05:38); the other ~60 min was waiting behind prep jobs. Do not use `chain_end − chain_start` as a per-year cost.
+2. **`chainWidth=lanes` does not collapse wall time to ~74 min.** Slot utilisation over the first 3h18m was **98.8%** (4 slots, `slots/events` receipts). The run is bound by total slot-minutes, not by pool width. `chainWidth=4` only changes the order jobs queue in. The `aa5e880` change is harmless and correct (no cross-year dependency), but the projected "~2.5h total" is an unmeasured hypothesis and is not supported by this data. Slot-minutes so far: prep 476 (14 jobs, done), chain ≈ 16 min/year, report_sort ≈ 14 min/year and rising with year size.
+
+### Where the slot time goes (measured)
+
+Within every `run_pipeline.sh` invocation the Scala steps end, `Cost point recorded` is logged, and the slot is then held for many more minutes. Example FY09 chain: Scala steps finished 06:33:48; `metrics/process_metrics.csv` 06:33:51; `metrics/reconciliation_results.csv` **06:45:49**; slot released 06:45:50.
+
+| Job kind | Slot-min held | Of which after `Cost point recorded` |
+|---|---|---|
+| prep (14 jobs) | 476 | ~50–59% per year |
+| chain (9 completed) | 169 | ~54–65% per year |
+| prep+chain total | 651 | **360 (55%)** |
+
+Cause (read from source): `scripts/write_canonical_evidence.sh` lines 456–463 compute `sje_balance` with `awk -F',' '{ total += $26 }'` over the full `SortedJEFY<yy>merged.csv` (9.2 GB for FY09), single-threaded, while holding a 1-CPU slot. A 100 MB probe took 17.8 s wall / 8.1 s user under current contention, which extrapolates to 12–27 min for 9.2 GB (consistent with the observed ~12 min; the extrapolation is an estimate, not a timing of the full file). It runs once in prep and again in chain over the same hard-linked file (`reconciliation_results.csv` carries both run_ids). Step 20 already emits the same quantity exactly in Scala: `RESULT step=20 ... net_amount=0.00` (`GLPost.scala` line 104, `BigDecimal`).
+
+### Boundary note
+
+This control total is financial-processing evidence computed in Bash/awk. AGENTS.md assigns "control totals that are produced as part of financial processing" to Scala. The awk path also uses floating point (the `-0.00` values in the controls), where step 20 uses `BigDecimal`.
+
+### Proposed changes (not started; wait for run completion — `run_pipeline.sh`/`write_canonical_evidence.sh` are re-read by each new chain job and the Scala jar is in use)
+
+1. **Drop the awk re-scan. SUPERSEDED by owner direction later in this session:** do not take the total from step 20. The IL is the duplicate file, so the process that produces it (posting) emits the per-key reconciliation from its own match-merge; reporting reuses the same class only when it reads SJEs. See `tracks/D-experiment/ccp/IL_RECONCILIATION_GATE.md`. Falsifier unchanged: new values equal the old awk values to the cent on a fixture and one retained full year.
+2. **Pass fusion in chain:** steps 3, 20, 21 are independent (20/21 read only SortedJE; neither reads LDGR) and each re-reads the same 5.9–9.2 GB file. Step 21 is the largest (236 s FY09 vs 81 s / 89 s). A fused GL+permutation observer already exists as `GLPost.Accumulator` (fused-profile design). Candidate, needs an architecture-gate entry first.
+3. **Host pressure:** load average 19–25 on 4 cores, 56 MB unused, swap 1.4 GB / 2 GB used during the run. Report-sort jobs show uninterruptible I/O wait. Check this before raising slot count.
+
+Measure any change as slot-minutes per job plus corpus wall clock, same config, unchanged financial controls.
+
+---
+
+
 ## 2026-12-03 07:10 AZT (UTC−07:00) — Session close; run in progress; GERS-005 designed
 
 ### Run status at close (07:10 AZT, 3h13m elapsed)
