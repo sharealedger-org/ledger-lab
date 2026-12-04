@@ -60,6 +60,13 @@ the IL key.
 
 
 
+**2026-12-04 07:51 AZT Key-order specs resolved; full corpus run `20261204_072521` running (build `345cae8`):**
+`CKBViews` now compares keys with `SortEngine.compareKeys`, so SortEngine, post and CKBViews share one
+tuple order; suite 379 pass, 0 fail, 10 canceled. The run uses `--lanes 4 --reportWorkers 4`, `chainWidth` 4,
+ttl type B. It is in progress and unmeasured at this point; the reporting path (append-only spill,
+sort-then-stream reduce, repartitioning) has not yet run on real data. See `SESSION_HANDOFF.md`.
+
+
 ## Next work and decisions
 
 Follow the primary experiment's versioned synthetic-design and admission sequence.
