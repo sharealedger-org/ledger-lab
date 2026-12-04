@@ -86,3 +86,70 @@ The `matched` counter becomes three states: `vendorMatch`, `typedInstrument`, `u
 employees/payers need this schema to resolve their IDs correctly through the TTL step).
 
 **Implementation order:** Typed instrument schema → Synthetic source populations → Full corpus run.
+
+
+---
+
+# Amendment 1 (2026-12-04): Opaque IDs in TTL, retained crosswalk, origin fields
+
+**Declared:** 2026-12-04 · **Author:** Bob (agent) · **Status:** declared, **pending owner review; no code may rely on it yet** (plan step S0a)
+**Plan:** `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md` §3.1, §3.2, §6, §6b
+**Supersedes in §2 above:** the `PB/IT/CA/IS/RS` ID prefixes. The kinds stay; they move out of the ID.
+
+## A1.1 Research question and owner
+
+Can the corpus carry one stable, meaning-free vendor ID shape, assigned in TTL (logical owner 01), so that (a) partition
+balance does not depend on literal ID text and (b) the way back to the original data is retained? Measured limits
+that motivate it: 66% of Apr 2005 expenditure events remain `0000000000` with the master loaded (258,525 of 391,904);
+`typedFallbackInstId` classifies on `take(2)` of the surrogate `OBJ_OBJECT_KEY`, not the true 2-digit class
+(8 of 470 keys match). One month, expenditures only.
+
+## A1.2 Schema change
+
+1. **ID shape:** `StablePartyIdentity.opaque(namespace, privateKey)`, constant vendor prefix, 36 decimal digits, per
+   `docs/PHASE_ONE_IDENTITY_UPGRADE_CONTRACT.md`. No kind, year or origin in the ID. Domain is carried by the
+   partition, not the ID.
+2. **Resolution order in TTL, first match wins; the rule name is recorded:** (1) VendorMaster hit; (2) payroll-class row
+   (payroll TTL, plan §6b, separate gate when built); (3) internal/transfer/allocation description → per-function,
+   per-agency internal party using the **true** 2-digit object class; (4) name present, not in master → name-derived
+   vendor, key = normalized name, stable across years; (5) no identity → one agency-unattributed ID per agency.
+3. **Missing from the Phase 1 map:** `opaque(<source namespace>, original source ID)`, with the original in `origin_id`.
+4. **Names are kept** in `instHolderName` and the crosswalk (owner, 12:08 AZT). The ID carries no name.
+5. **Vendor record gains columns:** `origin_id`, `origin_kind` (`master_vendor`, `payroll_batch`, `internal_transfer`,
+   `agency_unattributed`, `synthetic_employee`, `name_derived`, `typed_fallback_<PB|IT|CA|IS|RS>`, …), plus the existing
+   effective dates.
+6. **Meaning declaration:** the engine treats `origin_id` and `origin_kind` as opaque unless a declaration for the field
+   is part of the consuming gate. The first declared use is reporting (A1.5).
+
+## A1.3 Crosswalk (retained, not read by the engine)
+
+Per run, sorted: `opaque_id, origin_id, origin_kind, origin_source, namespace, identity_contract, rule`. Retained with
+the run evidence. It is the inverse mapping. Earlier results keyed on literal IDs are translated with the Phase 1 map
+(65,716 mapped rows). **Copied 2026-12-04 (owner approved) to
+`data/test_evidence/phase1_identity_upgrade_20261116/identity_map.csv` (not git-ignored; sha256 matches the
+`session-run.tmp` original); not yet committed.**
+
+## A1.4 Controls (all must pass before S3 is accepted)
+
+1. One old ID ↔ one new ID, no collisions; the crosswalk is the exact inverse.
+2. Amounts, accounts, periods, row counts unchanged; only `transIPID` changes.
+3. Every journal group still balances.
+4. On a bounded case, GL byte-equal after inverse mapping (as in Phase 1); ledger line ordinals compared without the
+   physical ordinal, as the Phase 1 contract does.
+5. `count(0000000000)` falls; the remainder is explained by rule 5 (agency unattributed), not left as zero.
+6. Totals tie to the VA data with an explicit `unattributed`/`other` category (`VA_DATA_MODEL_CONTRACT.md`, principle 1).
+
+## A1.5 Reporting consumer (needs its own review)
+
+`ReportingSupport.attributed` rejects only zero, `UNMATCHED_` and `999999999999`. Agency-unattributed IDs would count
+as vendors unless reporting reads `origin_kind`. **Owner direction (2026-12-04):** "some noise in the data is useful for realism."
+My reading, **not confirmed by the owner**: do not exclude agency-unattributed IDs from vendor features; they stay
+in as realistic noise, and `origin_kind` remains available for anyone who wants to separate them. So no reporting
+change is declared now, and `ReportingSupport.attributed` is left as is. Control A1.4 item 6 still requires totals to tie
+with an explicit `unattributed`/`other` category in the VA-data tie-out.
+
+## A1.6 Not done / not claimed
+
+No code changed. Volume per opaque ID, unattributed share per agency, and the Phase 2 `e/r/b/p` prefixed artifacts
+(whether any run consumes them was not checked) are unmeasured or unchanged. Category shares in plan §3.2 are keyword
+rules on one month, not validated. Other consumers of nominal accounts are deferred by the owner.

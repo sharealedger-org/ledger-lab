@@ -188,6 +188,30 @@ allocation/reclass interactions; repeated processing requires explicit terminati
 and reconciliation contracts. These are future design requirements, not existing
 runtime capabilities.
 
+### Phase 3 needs identified while reworking Phase 2 identity (2026-12-04)
+
+Owner direction, 2026-12-04 10:58 AZT (UTC−07:00); recorded by Bob (agent). These are requirements on the
+synthetic data, not existing capabilities, and nothing here is implemented.
+
+- The origin ID or marker carried on each vendor record and each contract record (see
+  [corpus identity plan](implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md)) is the
+  basis for later **source, process and bookcode fields**. Reports then include the aspects they ask for by
+  selecting on those fields, not on anything inside the opaque ID.
+- Those fields will be **tied to allocations and step-ups**. The synthetic data must therefore be enhanced
+  for Phase 3 so that each record's origin marker states its source system or population, the business process
+  that produced it and the book it belongs to, each with a declared meaning. An engine reads a field only when
+  its meaning is declared.
+- The common **aggregated-offset function** (corpus reporting principles in
+  [`VA_DATA_MODEL_CONTRACT.md`](VA_DATA_MODEL_CONTRACT.md)) carries into Phase 3. Allocation and step-up output
+  added on top of detailed rows must also be offset and marked, so that reports at detail level do not
+  duplicate values.
+- The `unattributed`/`other` category remains in Phase 3 reports so that allocated and stepped-up totals
+  still tie to the VA financial data.
+- Open for Phase 3 design: the exact list of source, process and bookcode values, and how allocation weights
+  select on them. Not decided.
+
+
+
 ## Longer-term AI vision
 
 Use a repeatable loop: expose evidence; propose relationships, allocation rules or

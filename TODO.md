@@ -25,6 +25,27 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
 
 ## Cost graphs (Track D / CCP)
 
+- [ ] **2026-12-04 (owner): GERS-005 is also the reporting partition. Stop using `ranges`; do not start another full run on the old path.**
+  The ARE partition is permanent; extract worker *k* reads partition *k*; no `ReportingRanges`, no `vendor_ranges.csv`,
+  no per-year reporting sort of SJE files; sort only extracted summaries, reduce is the sort exit. Open before code:
+  (a) partition function (hash vs range table; `toLong % N` below is invalid, IDs have letter prefixes);
+  (b) zero-vendor skew: 67% of FY05 rows are `0000000000`. Two causes measured 2026-12-04: the run never loaded
+  the VendorMaster (relative path, 0 entries; make the path absolute and fail the run when an explicit master is
+  missing), and ~66% of events in Apr 2005 stay unresolved with the master loaded (payroll/internal descriptions
+  and trade names not in the master; typed fallback covers only object classes 11/13/14/15). Fix in synthetic
+  generation / own IDs per function;
+  (c) DECIDED 2026-12-04: no reporting sort of posted files. `reportingKey` = posting key (checked on full FY05 SJE),
+  so extract reads posting output directly; cross-vendor reports sort the per-partition extracts, reduce is the exit.
+  Needs an `AGENTIC_ARCHITECTURE_GATES.md` entry first.
+  Details: GERS-005 "Revision 2026-12-04" in the gap register.
+  **Plan (2026-12-04 10:50 AZT, not implemented):** [`docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`](docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md)
+  — opaque IDs in TTL with a retained crosswalk and origin fields on vendor/contract records, `spp` payroll,
+  per-agency unattributed, contracts keyed vendor × voucher, equal-width partition over opaque IDs, no-sort reporting.
+  Also found: `typedFallbackInstId` classifies on the surrogate object key, not the true 2-digit class.
+  **Principles recorded 2026-12-04** in `docs/VA_DATA_MODEL_CONTRACT.md` ("Corpus reporting principles"): (1) reports tie
+  to VA data via an explicit `unattributed`/`other` category; (2) one common aggregated-offset function, offsets marked with
+  how generated. Plan step S4a adds the function. **Phase 3:** origin markers become source/process/bookcode fields tied to
+  allocations and step-ups — captured in `docs/SYNTHETIC_CONNECTED_PROCESS_STRATEGY.md` ("Phase 3 needs identified…").
 - [ ] **GERS-005: ARE IPID-partitioned output for parallel posting — implement before next CCP1 measured run.**
   Design recorded in [`docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`](docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md) (GERS-005).
   Three changes required (all Scala/Bash, no financial logic changes):
