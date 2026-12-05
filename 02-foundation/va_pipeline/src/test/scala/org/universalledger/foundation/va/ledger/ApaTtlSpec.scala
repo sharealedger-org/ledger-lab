@@ -339,9 +339,13 @@ class ApaTtlSpec extends AnyFunSuite {
       writeExpFile(expDir, "Jul", expRowJul)
       Files.write(revDir.resolve("Revenues Jul 2002.csv"),
         (revHeader + "\n" + revRowJul.replace("HIGHER EDUCATION LOCAL FUNDS UNRESTRICTED", "HIGHER EDUCATION OPERATING") + "\n").getBytes("UTF-8"))
-      standardizeAndSort.applyAPA(Map("inPath" -> inDir.toString,
+      val master = tempDir.resolve("vendorMaster.csv")
+      Files.write(master, ("instID,instHolderName,instEffectDate,instEffectEndDate\n" +
+        "0000000001,SERVITEX INC,2001-01-01,9999-99-99\n").getBytes("UTF-8"))
+      val params = Map("inPath" -> inDir.toString, "vendormaster" -> master.toString,
         "refPath" -> refs.toString, "outPath" -> out.toString,
-        "year" -> "03", "type" -> "B", "periodGranularity" -> "monthly"))
+        "year" -> "03", "type" -> "B", "periodGranularity" -> "monthly")
+      standardizeAndSort.applyAPA(params)
       def rows(file: File): Vector[Array[String]] = {
         val source = Source.fromFile(file, "UTF-8")
         try source.getLines().filter(_.nonEmpty).map(_.split(",", -1)).toVector
@@ -361,6 +365,83 @@ class ApaTtlSpec extends AnyFunSuite {
       assert(ledger.map(r => BigDecimal(r(19))).sum == 0)
       assert(ledger.filter(_(12).startsWith("REV")).map(r => BigDecimal(r(19))).sum == BigDecimal(240))
       assert(ledger.filter(_(12).startsWith("EXP")).map(r => BigDecimal(r(19))).sum == BigDecimal("45.32"))
+
+      val opaque = Files.createDirectory(tempDir.resolve("opaque"))
+      standardizeAndSort.applyAPA(params ++ Map("outPath" -> opaque.toString, "identityMode" -> "opaque"))
+      val crosswalk = rows(opaque.resolve("IdentityCrosswalkFY2003.csv").toFile).tail
+      assert(crosswalk.length == 2)
+      assert(crosswalk.forall(_(0).matches("v[0-9]{36}")))
+      assert(crosswalk.map(_(0)) == crosswalk.map(_(0)).distinct.sorted)
+      assert(crosswalk.map(_(2)).toSet == Set("master_vendor", "revenue_source"))
+      assert(crosswalk.exists(r => r(1) == "0000000001" &&
+        r(0) == StablePartyIdentity.observedVendor(r(1))))
+      val inverse = crosswalk.map(r => r(0) -> r(1)).toMap
+      val opaqueSjes = partitions.toVector.flatMap(file => rows(opaque.resolve(file.getName).toFile))
+      val restored = opaqueSjes.map(r => (inverse.getOrElse(r(0), r(0)) +: r.drop(1)).mkString(","))
+      assert(restored.sorted == sjes.map(_.mkString(",")).sorted)
+      post(opaque.toString + "/", opaque.toString + "/", "03")
+      val opaqueLedger = rows(opaque.resolve("LDGR2003.csv").toFile).tail
+      def ledgerWithoutOrdinal(records: Vector[Array[String]], mapping: Map[String, String] = inverse): Vector[String] =
+        records.map(r => (mapping.getOrElse(r(0), r(0)) +: (r.slice(1, 3) ++ r.drop(4))).mkString(",")).sorted
+      assert(ledgerWithoutOrdinal(opaqueLedger) == ledgerWithoutOrdinal(ledger))
+      Seq(out, opaque).foreach { dir =>
+        GLPost(Map("inPath" -> dir.toString, "outPath" -> dir.toString, "year" -> "03"))
+      }
+      assert(Files.readAllBytes(out.resolve("GL2003.csv"))
+        .sameElements(Files.readAllBytes(opaque.resolve("GL2003.csv"))))
+
+      val poDir = Files.createDirectory(tempDir.resolve("VAPOData"))
+      val poHeader = "PONUMBER\tAGENCY\tORDEREDDATE\tVENDORCOMMODITYDESC\tQUANTITYORDERED\tPRICE\tVENDORID\tVENDORNAME\tVENDORADDRESS\tVENDORCITY\tVENDORSTATE\tVENDORPOSTALCODE\tVENDORLOC_EMAILADDRESS\tNIGPCODE\tNIGPDESCRIPTION\tUOMCode\tUOMDesc\tVENDORPARTNUMBER\tMANPARTNUMBER"
+      val poRow = "PO1\t237\t07/08/2002\tLAUNDRY\t1\t20.00\t0000000001\tSERVITEX INC\tADDR\tCITY\tVA\t00000\temail\t08015\tBadges\tEA\teach\t\t"
+      val nonMasterRow = poRow.replace("PO1\t", "PO2\t").replace(
+        "\t0000000001\tSERVITEX INC\t", "\tB42\tOTHER SUPPLIER\t")
+      Files.write(poDir.resolve("VA_opendata_FY2003.txt"), s"$poHeader\n$poRow\n$nonMasterRow\n".getBytes("UTF-8"))
+      val identityMap = tempDir.resolve("identity_map.csv")
+      val masterOpaqueId = crosswalk.find(_(1) == "0000000001").get.apply(0)
+      Files.write(identityMap,
+        ("original_id,artificial_id,status,identity_contract\n" +
+          s"0000000001,$masterOpaqueId,existing_group_encoding_only,${StablePartyIdentity.Version}\n").getBytes("UTF-8"))
+      val poParams = Map("inPath" -> poDir.toString, "year" -> "03", "vendormaster" -> master.toString,
+        "periodGranularity" -> "monthly")
+      standardizeAndSort.applyPO(poParams + ("outPath" -> out.toString))
+      standardizeAndSort.applyPO(poParams ++ Map("outPath" -> opaque.toString, "identityMode" -> "opaque",
+        "identityMap" -> identityMap.toString))
+      LedgerApp.dispatch("2m", out.toString, out.toString, "", "", "03")
+      def mergeOpaque(): Unit =
+        LedgerApp.dispatch("2m", opaque.toString, opaque.toString, "", "", "03",
+          Map("identityMode" -> "opaque", "vendormaster" -> master.toString, "agencyUnattributed" -> "true"))
+      val poCrosswalkPath = opaque.resolve("IdentityCrosswalkFY2003q1PO.csv")
+      val poCrosswalk = Files.readAllBytes(poCrosswalkPath)
+      val header = new String(poCrosswalk, "UTF-8").takeWhile(_ != '\n')
+      val conflictingId = StablePartyIdentity.opaque("va-po-vendor", "0000000001")
+      Files.write(poCrosswalkPath,
+        s"$header\n$conflictingId,0000000001,po_vendor,PO,va-po-vendor,${StablePartyIdentity.Version},po_source_id,\n".getBytes("UTF-8"))
+      val conflict = intercept[IllegalArgumentException](mergeOpaque())
+      assert(conflict.getMessage.contains("Conflicting opaque keys"))
+      assert(!Files.exists(opaque.resolve("SortedJEFY03merged.csv")))
+      Files.write(poCrosswalkPath, poCrosswalk)
+      mergeOpaque()
+      val merged = rows(opaque.resolve("SortedJEFY03merged.csv").toFile)
+      assert(merged.count(_(0) == masterOpaqueId) == 4)
+      val datedMaster = rows(opaque.resolve("VendorMasterFY2003.csv").toFile)
+      assert(datedMaster.head.takeRight(2).toVector == Vector("origin_id", "origin_kind"))
+      assert(datedMaster.tail.exists(_.toVector == Vector(masterOpaqueId, "SERVITEX INC",
+        "2001-01-01", "9999-99-99", "0000000001", "master_vendor")))
+      val nonMasterId = StablePartyIdentity.opaque("va-po-vendor", "B42")
+      assert(datedMaster.tail.exists(_.toVector == Vector(nonMasterId, "OTHER SUPPLIER",
+        "2002-07-01", "2003-06-30", "B42", "po_vendor")))
+      val mergedInverse = inverse + (nonMasterId -> "B42")
+      val restoredMerged = merged.map(r => (mergedInverse(r(0)) +: r.drop(1)).mkString(",")).sorted
+      assert(restoredMerged == rows(out.resolve("SortedJEFY03merged.csv").toFile).map(_.mkString(",")).sorted)
+      val mergedLedgers = Seq(out, opaque).map { dir =>
+        Files.delete(dir.resolve("LDGR2003.csv"))
+        post(dir.toString + "/", dir.toString + "/", "03")
+        GLPost(Map("inPath" -> dir.toString, "outPath" -> dir.toString, "year" -> "03"))
+        rows(dir.resolve("LDGR2003.csv").toFile).tail
+      }
+      assert(ledgerWithoutOrdinal(mergedLedgers.head) == ledgerWithoutOrdinal(mergedLedgers.last, mergedInverse))
+      assert(Files.readAllBytes(out.resolve("GL2003.csv"))
+        .sameElements(Files.readAllBytes(opaque.resolve("GL2003.csv"))))
     }
   }
 

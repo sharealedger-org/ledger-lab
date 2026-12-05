@@ -107,9 +107,9 @@ and trade names with a small unattributed remainder. **Not sized.**
 
 | Step | Work | Language | Depends on | Acceptance check |
 |---|---|---|---|---|
-| S0 | **ACCEPTED by owner 2026-12-04 13:51 AZT** (drafted 12:44; review edits made: contract gate §3, partition gate §4/§6.3, Amendment 1 A1.1). Gate entries: (a) `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1 (opaque IDs, crosswalk, record fields, meaning declarations); (b) `tracks/D-experiment/ccp/ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md`; (c) `tracks/D-experiment/aim/CONTRACT_DIMENSION_GATE.md`. The plan's reference to `docs/AGENTIC_ARCHITECTURE_GATES.md` is the rule; the gate entries live in the track gate files, as earlier gates do | docs | none | review gate |
+| S0 | **DRAFTED 2026-12-04 12:44 AZT; owner review pending (gates are not accepted until reviewed).** Gate entries: (a) `tracks/D-experiment/aim/TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1 (opaque IDs, crosswalk, record fields, meaning declarations); (b) `tracks/D-experiment/ccp/ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md`; (c) `tracks/D-experiment/aim/CONTRACT_DIMENSION_GATE.md`. The plan's reference to `docs/AGENTIC_ARCHITECTURE_GATES.md` is the rule; the gate entries live in the track gate files, as earlier gates do | docs | none | review gate |
 | S1 | **DONE 2026-12-04 12:42 AZT (uncommitted).** Launch safety: absolute master path; fail the run if an explicit master is missing or has 0 entries; record entry count in the launch receipt | Bash orchestration plus one Scala check | none | a bad path stops the run (verified: missing file, header-only file, 0-entry master all stop; real master loads 77,153) |
-| S2 | **DONE 2026-12-04 13:46 AZT (uncommitted).** Fix the class bug: classify by true 2-digit class from the reference table | Scala | S0a | tests; amounts and row counts unchanged (verified: Apr 2005, all columns except `transIPID` identical to the old code's output; new test in `ApaTtlSpec`) |
+| S2 | Fix the class bug: classify by true 2-digit class from the reference table | Scala | S0a | tests; amounts and row counts unchanged |
 | S3 | Opaque IDs in TTL plus crosswalk output; vendor record fields | Scala | S0a, S2 | 1:1 and no collisions; GL byte-equal after inverse mapping on a bounded case (as in Phase 1) |
 | S4a | Common aggregated-offset function (principle 2): one Scala function, marked offsets (generator, version, rule, offset aggregate) | Scala | S0, S3 | detail rows plus offsets reproduce the aggregate exactly; offsets trace through the crosswalk |
 | S4 | Identity rules (§3.2): name-derived vendors, agency unattributed; use S4a for any detail added under an existing aggregate | Scala | S3, S4a | journals balance; totals tie to VA data with the `unattributed`/`other` category |
@@ -118,7 +118,77 @@ and trade names with a small unattributed remainder. **Not sized.**
 | S6 | Contracts (§3.5) | Scala | S3, S0c | totals unchanged; contract dimension joins; sort order unchanged |
 | S7 | ARE partitioning: `--partitions N`; per-partition posting | Scala plus Bash dispatch | S5, S0b | per-partition control totals equal unpartitioned run |
 | S8 | Reporting: per-partition extract on posting output; cross-vendor sort of extracts; reduce as exit. (The `ranges` path was already deleted 2026-12-04, owner instruction; reporting is serial until this lands) | Scala plus Bash | S7 | FY05 outputs equal the serial single-pass output; no `ranges` events |
-| S9 | One-year full chain, then all 14 years | orchestration | S1–S8 | financial controls unchanged; wall-clock and stage overlap recorded |
+| S9 | One-year full chain, then all 14 years. Test streaming posting-to-reporting checksums on the next full corpus run | orchestration and Scala reconciliation | S1–S8; checksum producer and consumer wired before the test run | financial controls unchanged; all consumed posting partitions match their writer digests; reconciliation timing and stage overlap recorded |
+
+The monthly `--ilLayout expanded` launcher profile runs a checksum-aware
+IL control view once each yearly posting generation commits. Both stages
+use shared job admission. This control needs only its own year. The four
+cross-year SJE views still wait for all prep commits and use the expanded
+journal comparator. Per-year control files and timings are archived
+separately. This is the checksum handoff for the yearly posting layout.
+S7/S8 still need production range scheduling and report extraction.
+| S10 | Post-AIM evidence and cleanup | Bash post-processing | Full corpus and AIM complete on the same run | Retain AIM and corpus receipts. Archive evidence for superseded generations before removing them. Keep published generations and the two newest runs. |
+
+**Next full-corpus test (owner direction, 2026-12-05).** Include the streaming
+checksum check from [IL model and key gate §C](../../tracks/D-experiment/ccp/IL_MODEL_AND_KEY_GATE.md#c-hash-on-write-reporting-reads-posting-output).
+Posting publishes a digest with each committed ledger partition. Reporting
+hashes that partition during its normal read and records expected value,
+observed value and status in reconciliation. Exercise a same-length changed
+record in the bounded chain first and require a mismatch before report
+publication. In the full run, every consumed ledger partition must have a
+passing comparison. Record checksum time under reconciliation and avoid a
+separate file scan. Synthetic source generation can commit before this
+implementation and test. This check belongs to the corpus run.
+
+**Retention through AIM (owner direction, 2026-12-05).** Full corpus
+pipeline commits retain their completed generations through AIM. Scratch
+and failed-attempt cleanup still belongs to the process that owns it.
+After AIM has produced its completion receipt for this corpus and all its
+consumers have stopped, use `scripts/cleanup_corpus_generations.sh` to list
+eligible superseded yearly and views generations. The explicit `--apply`
+path archives those generations' evidence in the selected evidence
+directory before removing them. The post-process runs outside corpus and
+AIM measurements.
+
+### Pre-launch scope review (2026-12-05)
+
+Scope for the next 14-year synthetic run. The owner confirmed the
+source-environment work, including synthetic contracts independent of
+reporting or AIM, and approved embedding the expanded measures in the IL
+before the new run. Streaming checksums and removal of the old reporting
+ranges path remain part of the run.
+
+| Work | Recommended timing | Acceptance evidence |
+|---|---|---|
+| Synthetic parties, roles, and offsets (S3/S4/S4a/S4p) | Before source freeze | One assigned ID across deliberately shared corporate/vendor roles. Verified employee and remitter details, marked adjustments, exact parent tie-outs and visible unattributed residuals. |
+| Synthetic contracts (S6) | Before source freeze | Prepare dated contract assignments independently of AIM. Every synthetic PO has a contract, voucher contracts use vendor × voucher, and published assignments retain the originating reference. Verify complete lineage and unchanged GL after TTL consumes them. |
+| Parent-balance controls | Before the bounded corpus run | Keep the annual nominal envelope. Add controls where generation introduces detail below a parent, at its actual grain, such as agency × fund × revenue source × month. |
+| Permanent range routing (S5/S7) | Before the full run | Profile one representative year from frozen inputs. Choose boundaries with per-domain row, byte and hot-ID evidence. Compare partitioned and unpartitioned posting on identical inputs. |
+| Direct reporting and streaming checksums (S8 and IL gate §C) | Before the full run | Prove writer/reader digest comparison, reject a corrupted partition, tie reporting to the serial reference, and exercise the AIM input handoff. |
+| Expanded ledger key and measures (IL gate D3–D5) | Implement before the full run | Post by the agreed commitment and event-type key with ID leading. Verify exact direction/sign measures embedded in the IL, ledger consumers and reporting on the bounded run. Declare contract dependence and exact comparator field positions before freezing the layout. Record row and byte effects on the full run. |
+| Reproducible launch and evidence | Before the full run | Pin the build, source and assignment hashes, profiles, stage receipts, and retained AIM inputs. Eliminate stale flags from the selected launch path. Check CPU, memory and spill capacity on the bounded run. |
+
+The corpus wrapper starts its four SJE views after prepared journals commit
+and can run them alongside posting. The expanded layout adds a separate
+checksum-aware control view after each yearly posting commit. General
+reporting consumed the expanded ledger and verified the writer digests on
+the two-year fixture. The generated contract dimension now arrives in IPID
+and contract ID order and joins the reporting merge directly. The bounded
+replay passed the cap that refused the earlier delivery. AIM model testing
+is deferred until after this corpus run.
+
+After source-shape decisions, generation can run independently of checksum
+and reporting implementation. In the measured chain, posting starts when
+its own partition's inputs commit and its extract can start when posting
+commits. Cross-year reduce waits for the required summary streams. Admission
+covers producer, posting, reporting, and spill together. Record elapsed time,
+overlap and reconciliation cost. Qualify the first full run on the changed
+configuration as a new baseline candidate.
+
+Keep model training, eVA linkage, new AIM models and wider financial engines
+off the launch critical path unless the selected AIM tasks require their
+inputs. Exercise an AIM handoff using the bounded corpus and retain the
+event, ledger and GL evidence needed for matched comparisons.
 
 **Critical path:** S0 → S2 → S3 → S4 → S4p → S5 → S7 → S8 → S9, each needing the one before. S1 can run at once. S6
 starts after S3 and runs beside S5/S7/S8. After S7, extract for each year can start when that year's partition

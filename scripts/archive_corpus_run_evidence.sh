@@ -111,6 +111,16 @@ if [[ -f "$ROOT/VIEWS/cost_surface.csv" ]]; then
   echo "  Copied 5v cost surface"
 fi
 
+for control_dir in "$ROOT"/IL_CONTROLS/FY*; do
+  [[ -d "$control_dir" ]] || continue
+  control_name="$(basename "$control_dir")"
+  for control in "$control_dir"/ledger_*_controls.csv; do
+    [[ -f "$control" ]] || continue
+    mkdir -p "$OUT/il_controls/$control_name"
+    cp "$control" "$OUT/il_controls/$control_name/"
+  done
+done
+
 # 3. Quarantine summary
 QUARANTINE_SUMMARY="$OUT/quarantine_summary.csv"
 echo "fiscal_year,quarantine_file,rows" > "$QUARANTINE_SUMMARY"

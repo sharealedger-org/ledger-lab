@@ -34,29 +34,31 @@ object SyntheticRevenuePrep {
 
   // ── High-signal source instruments ──────────────────────────────────────
 
-  // These SOURCE values carry temporal structure that benefits archetype encoding.
-  // Matching is case-insensitive exact match.
-  private val HighSignalSources: Set[String] = Set(
-    "EMPLOYER WITHHOLDING TAXES",
-    "ESTIMATED INCOME TAX",
-    "MOTOR VEHICLE RENTAL TAX",
-    "DEEDS OF CONVEYANCE",
-    "RECORDING DEEDS & CONTRACTS",
-    "DEEDS OF TRUST"
+  private val RemitterClasses = Map(
+    "EMPLOYER WITHHOLDING TAXES" -> "employer_withholding",
+    "INDIVIDUAL INCOME TAX WITHHELD-STATE EMPLOYEES" -> "employer_withholding",
+    "ESTIMATED INCOME TAX" -> "individual_estimated_income",
+    "INDIVIDUAL INCOME TAX" -> "individual_income",
+    "ESTIMATED CORPORATE INCOME TAX PAYMENTS" -> "corporate_income",
+    "GENERAL STATE SALES AND USE TAX" -> "sales_and_use",
+    "MOTOR VEHICLE RENTAL TAX" -> "vehicle_rental",
+    "DEEDS OF CONVEYANCE" -> "property_recording",
+    "RECORDING DEEDS & CONTRACTS" -> "property_recording",
+    "DEEDS OF TRUST" -> "property_recording"
   )
+
+  private val EstimatedIncomeByTaxYear = """ESTIMATED INCOME TAX - [0-9]{4}""".r
+
+  def remitterClass(source: String): Option[String] = source.trim.toUpperCase(java.util.Locale.ROOT) match {
+    case EstimatedIncomeByTaxYear() => RemitterClasses.get("ESTIMATED INCOME TAX")
+    case label => RemitterClasses.get(label)
+  }
 
   def isHighSignalSource(source: String): Boolean =
-    HighSignalSources.contains(source.trim.toUpperCase)
-
-  // Deed sources (Population C): seasonal summer peak
-  private val DeedSources: Set[String] = Set(
-    "DEEDS OF CONVEYANCE",
-    "RECORDING DEEDS & CONTRACTS",
-    "DEEDS OF TRUST"
-  )
+    remitterClass(source).nonEmpty
 
   def isDeedSource(source: String): Boolean =
-    DeedSources.contains(source.trim.toUpperCase)
+    remitterClass(source).contains("property_recording")
 
   // ── Data model ───────────────────────────────────────────────────────────
 

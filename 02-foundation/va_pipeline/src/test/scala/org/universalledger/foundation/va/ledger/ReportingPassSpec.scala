@@ -70,6 +70,44 @@ class ReportingPassSpec extends AnyFunSuite {
     ReportingReduce(Map("outPath" -> out.toString, "mergeFanIn" -> fanIn.toString, "reduceChunkRows" -> buffer.toString))
     out
   }
+  test("expanded IL reporting reconciles signed measures and rejects changed ledger bytes") {
+    withFixture { (root, params) =>
+      val input = Files.createDirectory(root.resolve("expanded-input"))
+      val journal = input.resolve("SortedJEFY14merged.csv")
+      val base = params + ("ilLayout" -> "expanded")
+      val rows = (pair("0000000001", "0014/07", "100", "EXP1", "PAYMENT", "C1") ++
+        pair("0000000001", "0014/07", "-30", "EXP1", "PAYMENT", "C1"))
+        .map(_.replace("2013/07/31", "2013-07-31"))
+      write(journal, SortEngine.sortChunk(rows, ExpandedInstrumentLedger.sortSpec(spec, base)))
+      ExpandedInstrumentLedger.postFreshMonthly(Seq(journal.toFile), input.toFile, input.toFile, base, None)
+      val contracts = root.resolve("ipid-contracts.csv")
+      val header = "ipid,contract_id,effective_from,effective_to"
+      val contractRows = Seq("0000000001,C1,2013-07-01,2014-06-30", "0000000002,C2,2013-07-01,2014-06-30")
+      write(contracts, header +: contractRows)
+      val options = base - "vendorMaster" ++ Map("inPaths" -> input.toString, "inputOrder" -> "expanded-il",
+        "contractDimensions" -> contracts.toString, "maxIndexedBlocks" -> "1")
+      val reported = run(root, options, "expanded-report")
+      val balance = table(reported.resolve("aim_balances.csv")).head
+      assert(balance("feature_version") == "expanded_il_direction_sums_v1")
+      assert(BigDecimal(balance("debit_amount")) == 70 && BigDecimal(balance("offset_amount")) == -70)
+      assert(balance("ledger_rows") == "2")
+      assert(table(reported.resolve("reconciliation.csv")).forall(_("status") == "PASS"))
+      assert(table(reported.resolve("extract_metrics.csv")).find(_("metric") == "order_index_blocks").get("value") == "0")
+      write(contracts, header +: contractRows.reverse)
+      val disorder = intercept[IllegalArgumentException] {
+        CKBViews(options + ("outPath" -> root.resolve("unsorted-contracts").toString))
+      }
+      assert(disorder.getMessage.contains("Unsorted vendor stream"))
+      write(contracts, header +: contractRows)
+      val ledger = input.resolve("LDGR2014.csv")
+      val contents = new String(Files.readAllBytes(ledger), StandardCharsets.UTF_8)
+      Files.write(ledger, contents.replace("C1", "C2").getBytes(StandardCharsets.UTF_8))
+      val failed = root.resolve("expanded-corrupt")
+      val error = intercept[IllegalArgumentException] { CKBViews(options + ("outPath" -> failed.toString)) }
+      assert(error.getMessage.contains("Expanded ledger checksum mismatch"))
+      assert(!Files.exists(failed.resolve("EXTRACT_COMPLETE")))
+    }
+  }
   test("canonical quotes remain literal through actual posting and indexed reporting") {
     val root=Files.createTempDirectory(Paths.get("../../session-run.tmp"),"literal-quotes-")
     val input=Files.createDirectories(root.resolve("input"))

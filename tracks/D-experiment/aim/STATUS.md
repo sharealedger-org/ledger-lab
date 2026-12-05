@@ -1,5 +1,118 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-05 — Pre-launch AIM cohort check found no valid holdout.**
+The committed two-year report matched all 42 party-year feature rows
+across the movement, balance and combined tables. Eight commitment
+parties were eligible in each year. All eight FY2031 parties returned
+in FY2032. FY2032 has no observed successor. The fixture therefore has
+one observable prediction year, no negative survival outcomes, and no
+separate temporal train and holdout years. The existing comparison runner
+uses historical Gold data and earlier ledger fields. No model was fit
+and no full run was launched.
+
+**2026-12-05 — Expanded IL reporting handoff passed on the remitter fixture.**
+The analytical extract reads committed 39-field SJEs and 45-field monthly
+IL partitions in opaque IPID order, alongside dated references. It uses
+the IL closing amount for the same posting-coordinate reconciliation and
+the stored directional sums for balance features. The balance feature
+profile identifies the expanded layout and counts physical IL rows. The
+existing per-IPID accumulators and spill reducer remain the materialization
+bound. The writer digest is checked against the digest of the analytical
+read before the extract completion receipt. The ordinary extract and
+reduce passed 1,184 posting-coordinate checks and 672 synthetic
+conservation checks. Both streaming ledger digests matched and AIM
+directional totals matched the journal to the cent for each IPID.
+Thirteen remitter-only parties retained their roles with no vendor
+template. This is a reporting handoff fixture. Model runs and full-scale
+acceptance remain open.
+
+**2026-12-05 — Prepared remitters reached the expanded ledger.**
+The FY2031–FY2032 full-launcher fixture matched all 360 source revenue
+events to their prepared remitters and remitter-owned contracts. Both
+GL files matched the agency-grain baseline byte for byte, and both
+ledger checksum controls passed. The full AIM report extract rejected
+the expanded ledger header on the same committed fixture. Its balance
+reader still requires the earlier directional ledger schema.
+
+**2026-12-05 — Synthetic remitter identities verified at generation.**
+The generation-only launcher emits a dated remitter dimension, a source
+locator crosswalk and per-file ordinal streams. The 15-component,
+two-year fixture assigned 360 revenue events across seven classes, with
+two corporate roles sharing fictional supplier IDs. Annual revenue
+controls and all 240 manifest hash checks passed. The previous fixture's
+source and contract files were byte-identical after regeneration. Revenue
+TTL and contracts still use agency-grain ownership until the prepared
+remitter input, contract owner and financial controls switch together.
+
+**2026-12-05 — S3 standalone source names retained with opaque assignments.**
+The standalone APA and PO crosswalk retains an observed source label for
+master matches and named PO vendors. The bounded merge publishes an
+effective-dated named record for a PO vendor absent from the master. Its
+inverse-mapped journal and ledger match the legacy replay, and GL is
+byte-identical. All 35 focused tests passed. Full-scale acceptance remains
+pending.
+
+**2026-12-05 — S3 opaque agency assignment moved into the synthetic corpus path.**
+The launcher verifies the source and assignment manifests, preserves
+prepared vendor IDs, and assigns agency-grain records before the Scala sort.
+In the FY2031–FY2032 generated fixture, 224 pairs reconciled to source lineage,
+all 448 journal rows were routable, and both GL files matched legacy output
+byte for byte. The dated agency origin record matched as of FY2031 in
+expanded reporting. The full-scale synthetic replay and populated payer
+and corporate/vendor assignments remain open.
+
+**2026-12-05 — Downloaded APA remitter classes mapped.**
+Scala revenue prep now admits the observed corporate estimated-income,
+individual income, state employee withholding, and general sales/use
+labels alongside existing remitter classes. Year-suffixed estimated-income
+labels share a class and retain their distinct source labels in controls.
+All 14 focused fixture tests passed. Corporate/vendor overlap, common
+opaque remitter assignments, and financial replay remain open.
+
+**2026-12-05 — S3 lookup table reused by fused APA and PO.**
+The Phase 1 table is loaded as literal source ID to assigned opaque ID.
+The opt-in fused entry point uses it at the historical journal exit and
+records the registry hash and validated crosswalks for keys encountered.
+The fixture preserved prepared wholly generated keys, the historical GL,
+and the combined GL. All 35 focused tests passed. Corpus-scale replay,
+non-master dated origin records, and unresolved attribution remain open.
+
+**2026-12-05 — S3 combined APA/PO replay and dated master-vendor output verified.**
+The Bash chain `ttl,2p,2m,3,20` runs in opaque mode with a shared Phase 1
+registry. Scala validates both producer crosswalks at merge and publishes a
+dated vendor master for the observed master vendors. Independent legacy and
+opaque fixture runs committed balanced journals and ledgers. Inverse mapping
+recovered all six journal rows and six ledger rows (excluding ordinals), and
+the GL files were byte-identical. The expanded Scala report consumed the
+dated vendor master, exposed both origin attributes, and matched the vendor
+as of the fiscal year. Evidence is under
+`session-run.tmp/s3-chain-fy2003-20261205/`.
+
+S3 remains partial against the full gate. Non-master dated origin records,
+unresolved attribution and corpus tie-out, and fused preparation remain open.
+The fixture does not advance partition sizing or establish a cost point.
+
+**2026-12-04 — S3 standalone PO identity increment verified.**
+Step `2p` now supports opaque IDs before its existing Scala sort. It verifies
+the Phase 1 registry, shares the observed encoding with APA for literal master
+or registered keys, and uses a PO namespace for other source IDs. It writes
+an inverse crosswalk for each PO output. The focused fixtures compare legacy
+and inverse-mapped PO journals and reject duplicate registry entries before
+emitting output. The bounded Scala merge fixture groups the shared APA/PO
+vendor under one opaque key and reproduces the legacy journal after inverse
+mapping. A combined Bash launch, fused preparation, dated vendor
+origin records, and the corpus acceptance controls remain open.
+
+**2026-12-04 — S3 standalone APA TTL increment verified on a bounded fixture.**
+The opt-in `--identityMode opaque --steps ttl` path rekeys resolved master and
+typed fallback IDs before the existing Scala sort and writes a sorted,
+collision-checked inverse crosswalk per fiscal year. Existing unresolved keys
+are preserved in this increment. The Scala fixture exercises APA expenditure
+and revenue, inverse SJE and ledger equality (excluding the ledger ordinal),
+and byte-identical GL output. S3 remains partial. PO integration, dated vendor
+origin fields, and corpus controls remain open. See the verification audit
+register for the test scope and execution path.
+
 **2026-12-03 22:52 AZT (UTC−07:00) — Run 20261203_035700 discarded; AIM reporting path rebuilt and committed (`3995048`); crosswalk and platform probe still not written.**
 
 The corpus run never reached `corpus_end` and the owner deleted its outputs. Nothing AIM-related ran on a finished report. See [`SESSION_HANDOFF.md`](../../../SESSION_HANDOFF.md) (entry 2026-12-03 22:50) for the full state, the build locations and the launch hashes.

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# corpus_dashboard_html.sh — write an HTML snapshot of the current full-corpus run.
+# corpus_dashboard_html.sh — write an HTML snapshot of the selected workflow stages.
 #
 # This is the PERMANENT repo dashboard. Do not create a new one — improve this one.
-# See docs/CORPUS_DASHBOARD.md for the design contract and extension guide.
+# See docs/CORPUS_DASHBOARD.md for run directory selection and receipt sources.
 #
 # Usage:
 #   bash scripts/corpus_dashboard_html.sh           # writes corpus_dashboard.html
@@ -13,21 +13,8 @@
 # Terminal live dashboard (separate window):
 #   bash scripts/dashboard_full_corpus.sh
 #
-# Layout (two phases — same file, CSS controls which section is visible):
-#
-#   PHASE 1 — while years are still running (NC < NT):
-#     One table: Year | ttl | 2p | 2m | Post | GL | Perm | State | Progress
-#     All seven step columns use the same cell anatomy (Ns ok / RUN M:SS / —).
-#
-#   PHASE 2 — once all chains complete (NC == NT):
-#     Year grid collapses to a 3-line summary card (totals only).
-#     Full real estate: Reporting detail (per-worker extract + reduce + combine)
-#     + MILM output file checklist (the five new aim_*.csv files).
-#
-# To add a new phase (e.g. synthetic prep, download, eVA crosswalk):
-#   1. Add a section function below following the pattern of section_chain().
-#   2. Call it from render() in the right position.
-#   3. Document the new log file / marker paths in docs/CORPUS_DASHBOARD.md.
+# The workflow overview uses the same receipt reader as the terminal.
+# Corpus detail shows fiscal-year steps until every chain commits.
 #
 # corpus_dashboard.html is .gitignored (generated output).
 
@@ -38,6 +25,7 @@ O="${VA_OUT:-$HOME/workspace/va_fresh_root/output_full}"
 OUT="$REPO/corpus_dashboard.html"
 WATCH=0
 [[ "${1:-}" != "--watch" ]] || WATCH=1
+source "$REPO/scripts/dashboard_full_corpus.sh"
 
 # ── numeric helpers ───────────────────────────────────────────────────────────
 fmt_n() {
@@ -112,20 +100,20 @@ check_td() {  # path label
 # Rows sub-row: row counts (same 7 step columns)
 section_years() {
   local YEARS="$1" M="$2" W="$3"
-  local NPREP=0 NCHAIN=0 NTOT=0 rows=""
+  local rows=""
   local now; now=$(date +%s)
 
   for y in ${YEARS//,/ }; do
-    NTOT=$(( NTOT + 1 ))
     local plog="$L/run2_prep_fy$y.log"
     local clog="$L/run2_chain_fy$y.log"
 
     # ── state ──
     local state="queued"
     [[ -f "$plog" ]] && state="JE gen"
-    [[ -n "$M" && -f "$M/prep_$y.ok"  ]] && { state="JEs done"; NPREP=$(( NPREP+1 )); }
+    [[ -n "$M" && -f "$M/prep_$y.ok"  ]] && state="JEs done"
     [[ -f "$clog" ]] && state="Posting"
-    [[ -n "$M" && -f "$M/chain_$y.ok" ]] && { state="posted";   NCHAIN=$(( NCHAIN+1 )); }
+    [[ -n "$M" && -f "$M/chain_$y.ok" ]] && state="posted"
+    [[ -n "$M" && -f "$M/il_controls_$y.fail" ]] && state="FAILED"
     [[ -n "$M" ]] && { [[ ! -f "$M/prep_$y.fail"  ]] || state="FAILED"; }
     [[ -n "$M" ]] && { [[ ! -f "$M/chain_$y.fail" ]] || state="FAILED"; }
 
@@ -162,7 +150,6 @@ section_years() {
 <tr class=\"rr\"><td class=\"yrsub\">rows</td>${rr}<td colspan=\"2\"></td></tr>"
   done
 
-  _NPREP=$NPREP; _NCHAIN=$NCHAIN; _NTOT=$NTOT
   printf '%s' "$rows"
 }
 
@@ -172,6 +159,7 @@ section_reporting_detail() {
   local now; now=$(date +%s)
   local report_dir="$O/REPORT"
   local attempt="$O/REPORT.attempt"
+  [[ -d "$report_dir" || -d "$attempt" ]] || return 0
   local vlog="$L/run2_views.log"
 
   # elapsed from views_start
@@ -207,7 +195,7 @@ section_reporting_detail() {
 </tr>"
 
   # MILM output checklist — 5 files, 2 per row
-  html+='<tr class="phase-hdr"><td colspan="10">▶ MILM OUTPUTS — new files produced this run (aim_*.csv)</td></tr>'
+  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING ARTIFACTS (aim_*.csv)</td></tr>'
   html+="<tr>
   $(milm_check aim_summary.csv   'aim_summary.csv — corpus totals')
   $(milm_check aim_by_agency.csv 'aim_by_agency.csv — per-agency')
@@ -220,11 +208,25 @@ section_reporting_detail() {
   printf '%s' "$html"
 }
 
+section_lifecycle() {
+  local label state detail class
+  while IFS=$'\t' read -r label state detail; do
+    case "$state" in
+      Done) class=st-done ;;
+      Running) class=st-active ;;
+      Failed) class=st-fail ;;
+      *) class=st-queued ;;
+    esac
+    printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>%s</td></tr>\n' "$label" "$class" "$state" "$detail"
+  done < <(dashboard_lifecycle "$@")
+}
+
 # ── main render ───────────────────────────────────────────────────────────────
 render() {
   local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC CW
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
-  M=$(ls -dt "$L"/markers_* 2>/dev/null | head -n 1 || true)
+  M=''
+  if [[ -n "$W" ]]; then M="$L/markers_${W##*corpus_wallclock_}"; M="${M%.csv}"; fi
   STAMP=$(basename "${W:-x}" .csv | sed 's/corpus_wallclock_//' || echo "unknown")
   YEARS=$(sed -nE 's/^# years=([0-9,]+).*/\1/p'           "${W:-/dev/null}" 2>/dev/null || true); YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p'   "${W:-/dev/null}" 2>/dev/null || true); LANES="${LANES:-4}"
@@ -238,10 +240,16 @@ render() {
   local pid; pid=$(pgrep -f run_full_corpus.sh 2>/dev/null | head -1 || true)
   ALIVE=$( [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && echo "RUNNING" || echo "STOPPED" )
   AC=$([[ "$ALIVE" == RUNNING ]] && echo "run" || echo "stopped")
+  local corpus_hidden=''
+  if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then corpus_hidden=' hidden'; fi
 
-  # Build year rows (also sets _NPREP _NCHAIN _NTOT)
   local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
-  local NP=${_NPREP:-0} NC=${_NCHAIN:-0} NT=${_NTOT:-0}
+  local NP=0 NC=0 NT=0 y
+  for y in ${YEARS//,/ }; do
+    NT=$((NT + 1))
+    if [[ -n "$M" && -f "$M/prep_$y.ok" ]]; then NP=$((NP + 1)); fi
+    if [[ -n "$M" && -f "$M/chain_$y.ok" ]]; then NC=$((NC + 1)); fi
+  done
 
   # Phase flip: collapse year grid once all chains are done
   local phase2=0; (( NC >= NT && NT > 0 )) && phase2=1
@@ -395,7 +403,16 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
 </style>
 </head>
 <body>
-<h1>VA Full Corpus Run &mdash; <code>${STAMP}</code></h1>
+<h1>VA Corpus Workflow</h1>
+<table>
+<thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Progress</th></tr></thead>
+<tbody>
+$(section_lifecycle "$W" "$M" "$YEARS" "$O")
+</tbody>
+</table>
+
+<div${corpus_hidden}>
+<h2>Corpus detail &mdash; <code>${STAMP}</code></h2>
 <div class="meta">
   <span>Snapped <b>$(date '+%H:%M:%S %Z')</b></span>
   <span>Elapsed <b>${EF}</b></span>
@@ -451,7 +468,7 @@ fi)
 
 ${RPT_DETAIL}
 
-<tr class="phase-hdr"><td colspan="10">▶ VIEWS 5v — cross-year CKB pass (non-expanded runs; starts when all prep.ok)</td></tr>
+<tr class="phase-hdr"><td colspan="10">▶ CROSS-YEAR SJE VIEWS — starts after all years finish preparation</td></tr>
 <tr>
   <td class="yr">Views (5v)</td>
   ${vc}<td class="dash" colspan="5">—</td>
@@ -460,6 +477,7 @@ ${RPT_DETAIL}
 </tr>
 </tbody>
 </table>
+</div>
 
 <h2>Refresh / Monitor</h2>
 <div class="cmd"># Re-generate this file (or use --watch for auto-loop)

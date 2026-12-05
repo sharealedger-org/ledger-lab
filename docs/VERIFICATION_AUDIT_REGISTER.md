@@ -1,5 +1,408 @@
 # Verification Audit Register
 
+## 2026-12-05 Full synthetic snapshot pre-launch verification
+
+The generation-only launcher reused the retained annual calibration with
+the 10,000-component variable profile for FY2031–FY2044. This matches
+the wholly generated configuration used by the retained November 30
+engineering run. The snapshot published 2,394,936 financial records,
+336 monthly APA files, 14 yearly PO files and 168 remitter delivery streams.
+Both cutoff inspections passed 42 annual envelopes and 987 package hash
+checks. The separate corpus verifier checked 882 financial input files.
+The contract dimension has 2,324,185 rows, in strict IPID and contract order.
+
+The largest IPID owns 69,178 contract rows. The launch reporting build
+now restricts each contract lookup to versions of the requested contract
+within its current IPID. The change preserved the fixture output byte for
+byte and the 22 reporting tests passed. Launch code, inputs and binary
+receipts are under `session-run.tmp/full-synthetic-expanded-20261205/`.
+The host had about 282 GiB free after generation. This verifies source
+preparation and the bounded reporting handoff. Full-scale financial
+processing and reporting have not been timed on the new snapshot.
+
+## 2026-12-05 IPID-ordered contract reference delivery
+
+The generation-only launcher published 840 contract rows as
+`ipid,contract_id,origin_marker,origin_kind,effective_from,effective_to`
+in strict ascending order by the first two fields. The earlier and current
+references contain the same records. Raw sources and the ordered contract
+and remitter assignment streams were byte-identical, so the reporting
+replay used the already-committed fixture journals and ledgers. The
+synthetic verifier checked all 138 declared financial inputs.
+
+The reporting wrapper completed with the same 800-block cap that stopped
+the earlier contract delivery. Its k-way merge used no contract block
+index. Total index blocks fell from 840 to 31. Relationships, posting
+reconciliation, balance and combined feature files, and synthetic
+conservation were byte-identical. The journal and posting order are
+unchanged. A separate negative fixture rejected a disordered canonical
+contract reference. Bounded evidence is under
+`session-run.tmp/ipid-contract-reference-20261205/`.
+
+## 2026-12-05 Pre-launch contract dimension order check
+
+The named two-year remitter fixture retained the generation and assignment
+hashes, financial acceptance and reporting completion. Reporting builds a
+bounded block index for dimension inputs. The existing contract dimension
+is in contract ID order, so its 840 records required 809 IPID blocks.
+Running the ordinary reporting command with an 800-block cap reproduced
+the expected contract dimension index allowance failure and left the
+report unpublished. The normal cap is 100,000 blocks per file. This shows
+a scale exposure for the 10,000-component configuration. Actual block
+count on that configuration remains unmeasured. The fixture is under
+`session-run.tmp/remitter-posting-handoff-20261205/`.
+
+## 2026-12-05 AIM pre-launch cohort check
+
+The completed reporting run used verified FY2031–FY2032 synthetic inputs
+and both posted ledger digests matched its report manifest. All 42 feature
+keys matched across movement, balance and combined outputs, including exact
+agreement of the shared feature columns. Eight rows per year met the
+commitment cohort gate. The only observable transition had eight retained
+parties and zero absences. A temporal training/holdout comparison is
+unavailable on this snapshot. The existing three-model preparation and
+schema suites passed 40 tests on their established fixtures. Those tests
+do not provide a model result for the expanded monthly IL. The comparison
+runner still needs the new report tables and a fixture with completed
+future outcomes in both splits. See
+`session-run.tmp/remitter-posting-handoff-20261205/prelaunch-aim-cohort.txt`.
+
+## 2026-12-05 AIM reporting over expanded monthly IL
+
+The ordinary Scala extract and reducer consumed the committed two-year
+remitter run using `--inputOrder expanded-il`. The extract streamed both
+financial operands in existing IPID order. Dated dimension files used
+the existing bounded block index. All 1,184 posting-coordinate controls
+and 672 synthetic conservation controls passed. Directional balance
+features reconciled to the journal to the cent for every IPID. The
+two posted SHA-256 values matched during the report read over 1,680
+ledger rows. Both input digests and their separate timing are recorded in
+`ledger_checksum_controls.csv`. The report recorded one financial input
+pass and published `REPORT_COMPLETE`.
+A same-length contract ID change in a copied IL file kept the producer
+receipt intact and caused the normal wrapper to withhold publication.
+The verification used inherited one-slot admission and portable process
+timing. Peak RSS was unavailable in that fixture environment.
+
+The balance feature version is `expanded_il_direction_sums_v1`. Counts
+in `aim_balances.csv` are physical IL rows. Event activity and synthetic
+cuts use the underlying leg counts. The 13 remitter-only parties receive
+no synthetic vendor template. Shared supplier identities retain their
+prepared vendor assignments. This evidence is for a bounded handoff,
+with no model inference or full-scale timing claim. See
+`session-run.tmp/remitter-posting-handoff-20261205/aim-expanded-final/`.
+
+## 2026-12-05 Prepared remitter identity through expanded posting
+
+The generation-only launcher prepared the 15-component FY2031–FY2032
+workload. The financial launcher verified its manifest before admission.
+All 360 revenue events reconciled to the designated remitters and
+contracts, including both shared supplier identities. The merged journals
+contained 720 remitter-assigned SJE legs. The expanded IL retained 180
+remitter/contract keys in each year. GL bytes matched the agency-grain
+replay on identical APA and PO inputs. The source financial and two IL
+checksum controls passed. A modified remitter sidecar failed the launch
+input verifier. Changing both legs of a copied revenue pair to a different
+ID preserved its amounts and still failed identity reconciliation.
+
+The AIM report extract run against the committed expanded IL stopped at
+its legacy ledger schema guard and produced no completion receipt.
+The fixture establishes the source-to-posting handoff. AIM compatibility
+and scale acceptance remain open. Evidence is under
+`session-run.tmp/remitter-posting-handoff-20261205/`.
+
+## 2026-12-05 Expanded full-corpus launcher on the two-year synthetic fixture
+
+The launch verified the existing generation and assignment receipts before
+admission. FY2031–FY2032 preparation committed the expanded sort and the
+posting lanes resumed from those generations. Four cross-year SJE views
+read 448 rows using the same comparator. The separate checksum control
+read each yearly IL after its own posting commit under shared admission.
+Both 152-row IL digests matched. Both GL files matched the legacy replay
+byte for byte and the source financial check completed. The archive
+retained the checksum and period controls. Fixture evidence is under
+`session-run.tmp/expanded-il-corpus-wrapper-fixture-20261205/`.
+
+The one-slot fixture used an inherited host admission record because
+fresh resource detection was denied in the sandbox. The wall-clock record
+shows dependency timing. It establishes neither overlap under a
+multi-slot budget nor throughput at full scale.
+
+The post-merge Scala range router was verified separately against the
+same two years. The unchanged posting engine produced the same ledger
+row multiset across domain/range outputs. That fixture does not establish
+pre-merge routing, scheduled range posting or range-based reporting.
+
+## 2026-12-05 Expanded IL streaming posting-to-control checksum
+
+In the expanded monthly fixture profile, posting computes SHA-256 on
+the actual output stream and publishes its sidecar in the same attempt.
+The canonical partition catalog uses that producer digest for expanded
+ledger files. The Scala expanded IL control view reads posted partitions
+once, builds monthly/currency rollups and compares the reader digest.
+Read and write digest time is recorded as reconciliation. Other legacy
+manifest hashes are outside this streaming contract.
+
+The verified generated-source fixture produced two committed ledger
+partitions and the control view verified all 304 ledger rows across them.
+Both GL outputs still match baseline. The bounded test substituted a
+same-length contract value in a copy, kept the producer receipt, and
+verified that the failed comparison prevented report publication. All
+35 focused Scala tests passed. Evidence is under
+`session-run.tmp/expanded-il-checksum-fixture-20261205/`.
+
+The control view is a posting-dependent consumer and the checksum test
+does not require an SJE. The production reporting/partitioned launcher
+handoff and all-year validation remain pending. No new cost point.
+
+## 2026-12-05 IL period density from retained outputs
+
+Read-only inspection of the retained expanded FY2031–FY2032 fixture and
+the earlier validated FY2031 and FY2044 synthetic journals and ledgers.
+The earlier journal and ledger SHA-256 values matched their validation
+receipts. No financial stage was replayed.
+
+Measured active months per key after removing only posting period. Each
+expanded fixture year had 152 distinct non-period keys, all active in
+exactly one month. The prior legacy IL had 20,003 non-period keys in
+each retained year, averaging 7.099 months in FY2031 and 7.057 in FY2044.
+On the retained journals, a structural projection of the current contract
+rules used the voucher document for payment, the PO commitment for purchase
+orders, and agency revenue's source-period grain. With the accounting
+coordinates, commitment, and event type retained, all 278,880 projected keys
+in FY2031 and 277,190 in FY2044 were one-month keys. This projection is
+not an expanded posting run and does not test recurring contracts that
+have movements in several months under the same commitment.
+
+Each expanded fixture year had 44,524 data bytes in its monthly ledger
+CSV. A structural CSV estimate with 12 fixed measure slots per annual key
+was 89,212 bytes even with blank cells in unused months. This estimates
+field layout only. It does not measure an encoded, compressed, or binary
+representation. The source checksums and counts are in
+`session-run.tmp/expanded-il-fixture-20261205/period-density.log`.
+
+## 2026-12-05 Expanded monthly IL key and embedded movements
+
+The monthly fixture pipeline used `--ilLayout expanded` through TTL, PO,
+merged sort, and posting. Posting validates the 18-field order and holds
+one current key. The expanded layout stores contract, commitment and event
+type as key fields. Direct and offset movement measures retain exact totals,
+sign counts and sums, extrema, squared sums, and first/last transaction dates.
+Opening and closing fields are separate. The fresh fixture uses zero opening.
+
+The generated contract input receipt and 110 financial input files passed
+preflight. FY2031 and FY2032 each reconciled 224 movement rows to embedded
+counts and produced 152 IL rows versus 88 at the prior grain. Both GL files
+were byte-identical to the same-source legacy controls. The financial gate
+passed 224 pairs and 448 SJEs across both years. Focused tests verified
+separate contract, commitment and event groupings, signed measures and
+rejection of decreasing key order. All 35 focused tests passed.
+
+Evidence is under `session-run.tmp/expanded-il-fixture-20261205/`. The
+expanded producer currently accepts a fresh monthly ledger over a merged
+journal. Existing opening inputs and annual carry-forward, partitioned
+posting, expanded-ledger reporting and streaming checksums remain open.
+No full-scale run or cost point was produced.
+
+## 2026-12-05 Synthetic source contracts and TTL delivery
+
+The non-measured generator builds dated contract assignments from public
+source lineage without using reporting outputs or private actor truth.
+The retained locator table and dimension bind 224 source events to 152
+contracts in the completed two-year fixture. Source delivery files are
+ordered by native source record ordinal and are part of the hashed
+generation bundle. TTL reads the raw record and its assignment together,
+applies the same contract to both legs before sort-key extraction, and
+checks that the matching assignment partition is exhausted. The corpus
+preflight verified 110 declared financial input files on the fixture.
+
+Both FY2031 and FY2032 GL files match the earlier same-source controls
+byte for byte. The financial check reconciled all 448 journal legs to
+their generated contracts and all six annual envelopes passed. All 11
+focused generation tests passed. This verifies contract sourcing and SJE
+delivery. Existing posting still uses the earlier IL grain, so the tests
+do not establish that each IL row preserves a single contract.
+
+## 2026-12-05 S3 production source assignment on two generated fixture years
+
+The non-measured generation-only fixture committed FY2031–FY2032 inputs.
+The corpus preflight matched the generation receipt and checked all 58
+declared financial inputs. APA and PO route the assigned instrument before
+sort-key extraction. The pathway preserves generated IDs from the master,
+assigns one agency ID to agency-grain revenue and unresolved rows, and
+validates the crosswalks before publishing the merged journal. The dated
+dimension preserves master dates and records the observed fiscal-year
+interval for non-master origins.
+
+The Scala financial gate reconciled 224 source pairs and 448 SJE rows to
+source lineage, rule, effective date, fiscal period and exact signed amount.
+Four-range profiles admitted every row. FY2031 and FY2032 GL files matched
+the same-input legacy controls byte for byte. The signed unattributed
+receipt controls were USD 48,000 debit and USD 48,000 offset per year.
+Expanded reporting consumed the FY2031 dimension and exposed
+`agency_unattributed` with an as-of match. All 35 focused Scala tests passed.
+Evidence is under `session-run.tmp/s3-corpus-fixture-20261205/`.
+
+The full corpus launcher then completed both configured fixture years,
+including the cross-year views and the same financial gate. The run used
+the supported inherited admission interface with one slot after the
+sandbox denied macOS host detection. The resource record and completion
+receipt are in `fixture-admission/` and `evidence-verified/`. Both GL files
+from this invocation also matched the legacy controls.
+
+This is a functional fixture and does not establish full-corpus scale or a
+cost point. Per-year prep is the dependency for posting and the cross-year
+views pass requires all prepared inputs. The exact source reconciliation
+consumes committed journals after the financial run.
+
+## 2026-12-05 FY2031 agency-unattributed identity replay
+
+The public generation lineage exposes the revenue population at agency grain,
+with zero entity IDs. The committed zero rows are revenue and payment records
+for agency 101. This replay uses the public SJE agency value and does not join
+private process truth. The FY2031 journal, baseline GL, generation manifest,
+and assignment CSV matched their earlier validation hashes before launch.
+
+The one-year Scala replay changed only the leading ID on zero-sentinel rows.
+It checked the original locator, shared destination ID, opposite directions
+and exact balance for each of the 36,713 affected pairs. Other SJEs pass through
+unchanged. It emits a separate agency-to-ID table and signed controls by source,
+agency, currency and direction. Exact nominal/offset totals were
+USD ±263,241,465.98 for revenue and USD ±14,069,339.66 for payment.
+
+The new order requires one SJE sort after rekeying. Posting and the independent
+GL baseline comparison consume the resulting journal. They were executed
+serially for this bounded diagnostic replay. No speed or cost claim is made.
+The reconciliation state is per unmatched affected pair for one year and has
+not been validated at corpus scale. Posting read 342,242 rows, GL was
+byte-identical, and the range profiler admitted all rows. The four-range
+result shows that a single agency ID concentrates all 63,386 revenue rows
+in one range. Signed controls, profiles and input hashes are retained at
+`session-run.tmp/s3-fy2031-agency-replay-20261205/`.
+
+## 2026-12-05 opaque range contract and FY2031 input preflight
+
+The Scala `OpaqueRangeProfile` reads the leading opaque ID and source system
+from an existing, instrument-ordered SJE stream. It holds one current ID
+group and per-source/range counters. Cut points are computed once from the
+common 36-digit space. Routing compares the fixed-width IDs and never
+decodes identity type. The diagnostic adds no sort or financial processing
+pass to the production chain. Two focused tests passed, including exact
+cut-point transitions, malformed IDs, order rejection and row conservation.
+
+The constructed FY2003 replay manifests were rechecked before using the
+retained journal. The four-range profile accounts for all six rows and is
+recorded in `session-run.tmp/s3-chain-fy2003-20261205/opaque/range_profile_n4.csv`.
+Four was a fixture parameter. No production N or load balance is inferred.
+
+The earlier validated synthetic FY2031 journal, generation manifest and
+assignment CSV hashes matched the prior validation receipt. A read-only
+ID-shape inspection found 268,816 common-format rows and 73,426 zero
+sentinel rows (63,386 revenue and 10,040 payment). The strict range contract
+cannot admit the entire retained journal. Its scan and hash evidence is in
+`session-run.tmp/s3-chain-fy2003-20261205/fy2031-id-shape-preflight.log`.
+No new financial run, partition dispatch, or cost measurement was performed.
+
+## 2026-12-05 S3 shared identity lookup in fused preparation (fixture verified)
+
+The Phase 1 registry supplies an exact literal-value-to-opaque-ID lookup
+for both standalone and opt-in fused source preparation. The Scala reader
+validates the stored assignments against the frozen version and checks both
+key directions for duplicates. Source-specific misses use the existing S3
+namespaces and are recorded in the emitted crosswalks.
+
+The fused process observes native historical controls before applying the
+lookup in its historical paired exit. The exit applies the ID before the
+shared sort and existing fused posting. Wholly generated rows bypass the
+historical exit and retain their prepared IDs. Both source crosswalks are
+validated before committing the fused output. This adds a distinct-key
+lookup and sidecar checks to the existing process, with no additional
+financial input scan or sort. The opt-in run records the registry hash and
+uses a separate profile from the frozen fused baseline.
+
+The focused fixture ran the original route and the opt-in route through
+actual fused posting and financial controls. It checked the historical
+APA/PO shared key, unchanged generated records, inverse-mapped combined
+journal equivalence, historical and combined GL equality, and the retained
+registry hash. All 35 focused tests passed using the cached Scala compiler
+and classpath. No corpus launch, new timing estimate, or full acceptance
+claim.
+
+## 2026-12-05 S3 combined opaque chain and dated vendor output (partially verified)
+
+Actual `run_pipeline.sh` executions through `ttl,2p,2m,3,20` on the same
+constructed FY2003 fixture committed successfully in legacy and opaque modes.
+Generation and assignment hashes passed before launch. The input fixture,
+manifests, launch log and controls are retained in
+`session-run.tmp/s3-chain-fy2003-20261205/`.
+
+The APA and PO Scala producers independently emit SortedJE and their inverse
+crosswalks. Step 2m validates both crosswalks for version, namespace, order and
+one-to-one mapping before opening the merged journal. It checks instrument
+membership during the existing merge and publishes only after that check.
+Posting and GL posting consume the merged journal. Crosswalk validation and
+dated master output use distinct-key and bounded master state. They add no
+scan of the financial source files. The launcher executes the producer steps
+in its existing year/step order. They are independent until merge, which
+requires both committed outputs. No overlap or corpus timing is claimed.
+
+All six journal rows and six ledger rows match after inverse mapping and
+excluding the physical ledger ordinal. Both run receipts pass journal and
+ledger balance checks. The GL files compare byte for byte. The fixture
+tests a cross-producer origin conflict and verifies rejection before merged
+output. All 34 focused Scala tests passed.
+
+`VendorMasterFY2003.csv` preserves the source master name and effective dates
+and adds the two origin attributes for the observed master vendor. Expanded
+Scala reporting consumed the dimension and produced `matched_asof`. Extract
+and reduce completed through direct Scala entry points after the reporting
+wrapper's macOS `time -l` probe was denied by the sandbox. The financial
+launcher used portable CPU timing and has no RSS measurement for these runs.
+Fused inputs, non-master dated records, and the unresolved and corpus
+tie-out controls remain open.
+
+## 2026-12-04 S3 standalone PO rekeying (partially verified)
+
+The standalone PO fixture runs the same three source records in legacy and
+opaque mode. Step 2p validates the supplied Phase 1 registry, preserves literal
+keys, and encodes the instrument ID before extracting the existing SortedJE
+sort key. Its separately published inverse crosswalk covers one registry hit,
+one master hit, and one source-specific ID. Inverse mapping recovers every
+legacy SJE field, and a duplicate registry entry prevents output. The APA and
+PO fixtures check the same master key against the shared observed encoding.
+The combined fixture invokes step 2m on the APA and PO outputs and verifies
+that all four journal rows for their shared vendor use one opaque key. The
+inverse-mapped merged journal matches the legacy merged journal. Both focused
+suites passed (34 tests).
+
+The registry is read before PO processing and held by distinct identity key.
+The crosswalk is written after the PO sort and source reconciliation. The
+financial path adds no PO scan or sort pass. Combined crosswalk validation,
+merged opaque posting, fused preparation, and corpus-scale memory and timing
+remain unverified.
+
+## 2026-12-04 S3 standalone APA TTL rekeying (partially verified)
+
+The standalone APA TTL fixture runs the legacy and opaque modes on the same
+constructed expenditure and revenue records with an explicit vendor master.
+Scala assigns IDs before the existing SortedJE spill/merge boundary.
+The crosswalk retains one entry per distinct resolved key and the inverse
+collision check retains one entry per opaque key. It is published after the
+year's batch outputs finish. Filing the complete crosswalk requires the full
+year's keys. No additional source-file scan or financial sort is introduced.
+
+`ApaTtlSpec` compares the ordered crosswalk, inverse-mapped SJE rows, inverse-mapped
+ledger rows excluding the physical ordinal, and GL output bytes from `GLPost`.
+The test uses the actual Scala posting consumers. The Bash launcher passed
+syntax validation and rejected opaque mode for a mixed TTL/PO step list. The
+focused Scala suite ran with the cached compiler and dependency classpath
+because the sbt boot lock is outside the writable workspace.
+
+Scope is functional fixture evidence. The crosswalk's distinct-key memory
+profile is unmeasured at corpus scale. PO, fused preparation, dated vendor
+origin records, unresolved identity rules, and the A1.4 corpus tie-out remain
+open. No corpus run or cost measurement was made.
+
 ## 2026-11-30 QILM Phase 2 pilot — quantity-signal present, mechanism thresholds not met
 
 **Observation (2026-11-30 Bob).** The same `frozen-language-encoder/learned-linked-quantity-branch-scorer-v1`

@@ -1,3 +1,17 @@
+## 2026-12-05 10:04:57 AZT (UTC−07:00) — S3 combined fixture verified
+
+Codex ran both identity modes through the Bash financial launcher on a hashed
+FY2003 fixture. The merged journals and ledgers agree after inverse mapping
+and ledger ordinal exclusion. GL bytes agree. The opaque run emitted a dated
+master-vendor dimension, which the expanded Scala report consumed. See the
+AIM status, audit register, and `session-run.tmp/s3-chain-fy2003-20261205/`.
+S3 acceptance remains open for fused preparation, non-master origin records,
+and the unresolved identity and corpus tie-out controls.
+
+---
+
+## 2026-12-04 13:28 AZT (UTC−07:00) — `ranges` path deleted (owner instruction); identity map retained; owner answers recorded
+
 ## 2026-12-04 13:51 AZT (UTC−07:00) — S0 gates reviewed and accepted by the owner
 
 Author: Bob (agent). Clock read 13:51:50 AZT. Docs only in this block; no run live. S2 code and these doc edits are uncommitted.

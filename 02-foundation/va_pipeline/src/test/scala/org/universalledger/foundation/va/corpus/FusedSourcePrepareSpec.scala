@@ -94,6 +94,33 @@ class FusedSourcePrepareSpec extends AnyFunSuite {
         assert(lines(new File(yearOut,"output/FY31/"+name))==lines(new File(reference,name)),name)
       }
       assert(lines(new File(yearOut,"native/FY03/GL2003.csv"))==lines(originalGL))
+
+      val registry=new File(root,"identity_map.csv")
+      val historicalId=StablePartyIdentity.observedVendor("c9545")
+      write(registry,"original_id,artificial_id,status,identity_contract\n"+
+        s"c9545,$historicalId,existing_group_encoding_only,${StablePartyIdentity.Version}\n")
+      val opaqueOut=new File(root,"financial_year_s3")
+      FusedFinancialYear.run(history,whole,retained,spec,opaqueOut,2003,
+        Map("identityMap"->registry.getPath,"sortChunk"->"1","sortBytes"->"4096",
+          "mergeFanIn"->"2","permBufferCapacity"->"2","permMergeFanIn"->"2"))
+      assert(new File(opaqueOut,"FINANCIAL_YEAR_COMPLETE").isFile)
+      val normalization=new File(opaqueOut,"source/normalizations/FY31")
+      val crosswalks=Vector("APA","PO").flatMap(source=>
+        lines(new File(normalization,s"IdentityCrosswalkFY2003$source.csv")).tail.map(_.split(",",-1)))
+      assert(crosswalks.filter(_(1)=="c9545").map(_(0))==Vector.fill(2)(historicalId))
+      assert(lines(new File(normalization,"identity_registry.csv")).last.contains(ComponentPilot.sha(registry)))
+      val opaqueRows=lines(new File(opaqueOut,"output/FY31/SortedJEFY31merged.csv"))
+      val generatedId=StablePartyIdentity.generatedVendor("fixture","wholly")
+      assert(opaqueRows.filter(_.startsWith(generatedId+","))==actual.filter(_.startsWith(generatedId+",")))
+      val toBaseline=crosswalks.map(r=>r(0)->StablePartyIdentity.observedVendor(r(1))).toMap
+      val restored=opaqueRows.map { line =>
+        val split=line.indexOf(',')
+        val id=line.substring(0,split)
+        toBaseline.getOrElse(id,id)+line.substring(split)
+      }
+      assert(restored.sorted==actual.sorted)
+      assert(lines(new File(opaqueOut,"native/FY03/GL2003.csv"))==lines(originalGL))
+      assert(lines(new File(opaqueOut,"output/FY31/GL2031.csv"))==lines(new File(reference,"GL2031.csv")))
     }finally remove(root)
   }
 }

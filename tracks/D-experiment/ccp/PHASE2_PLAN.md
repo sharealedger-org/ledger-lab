@@ -200,9 +200,12 @@ pass fusion of steps 3/20/21, host memory pressure, the `--postGranularity annua
 Each needs its own gate. Phase 3 triggers and backdating are out of scope for the CCP corpus; this
 document states that explicitly so silence is not read as a claim.
 
-## 6. Proposed measure set (D3, proposed, not accepted)
+## 6. Accepted measure set (D3)
 
 Per IL key, bucketed by sign and direction. All measures mergeable and exact.
+Owner confirmed 2026-12-05 that posting embeds these measures in the
+instrument ledger before the next full corpus run. Synthetic contracts
+are part of source preparation independently of reporting or AIM needs.
 
 | Group | Measures | Note |
 |---|---|---|

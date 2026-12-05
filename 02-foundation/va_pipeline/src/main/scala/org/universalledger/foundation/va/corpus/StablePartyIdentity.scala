@@ -6,6 +6,9 @@ import java.nio.charset.StandardCharsets
 /** Offline identity contract, independent of scenario and stochastic recipe seed. */
 object StablePartyIdentity {
   val Version="stable-party-identity-v1"
+  val AgencyUnattributedNamespace="agency-unattributed"
+  private val CommonOpaqueId="v[0-9]{36}".r
+  def hasCommonShape(id:String):Boolean=CommonOpaqueId.pattern.matcher(id).matches()
   private val Modulus=BigInt(10).pow(36)
   def opaque(namespace:String,privateKey:String,prefix:String="v"):String={
     require(namespace.nonEmpty && privateKey.nonEmpty && prefix.matches("[A-Za-z]{1,3}"))

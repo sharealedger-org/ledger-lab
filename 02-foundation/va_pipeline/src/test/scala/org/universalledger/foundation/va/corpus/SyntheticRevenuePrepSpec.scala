@@ -48,6 +48,25 @@ class SyntheticRevenuePrepSpec extends AnyFunSuite {
     assert(!SyntheticRevenuePrep.isHighSignalSource(""))
   }
 
+  test("downloaded tax labels map to classes while deposit batches retain the original labels") {
+    val expected = Vector(
+      "INDIVIDUAL INCOME TAX" -> "individual_income",
+      "ESTIMATED INCOME TAX - 2006" -> "individual_estimated_income",
+      "ESTIMATED INCOME TAX - 2007" -> "individual_estimated_income",
+      "ESTIMATED CORPORATE INCOME TAX PAYMENTS" -> "corporate_income",
+      "GENERAL STATE SALES AND USE TAX" -> "sales_and_use",
+      "INDIVIDUAL INCOME TAX WITHHELD-STATE EMPLOYEES" -> "employer_withholding")
+    val rows = expected.zipWithIndex.map { case ((label, kind), index) =>
+      assert(SyntheticRevenuePrep.remitterClass(label).contains(kind))
+      SyntheticRevenuePrep.RevenueRow("A", (index + 1).toString, "GF", "TAXES", label, "03-01-07")
+    }
+    val batches = SyntheticRevenuePrep.aggregateRevenueBatches(rows)
+    assert(batches.map(b => b.source -> b.total) ==
+      rows.map(r => r.source -> BigDecimal(r.amount)))
+    val remitters = batches.flatMap(SyntheticRevenuePrep.decomposeBatch(_, "class-fixture"))
+    assert(SyntheticRevenuePrep.checkControlTotals(batches, remitters).isEmpty)
+  }
+
   // ── Batch aggregation ─────────────────────────────────────────────────────
 
   test("aggregateRevenueBatches groups by agency × source × month") {

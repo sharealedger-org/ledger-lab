@@ -395,8 +395,8 @@ partition. Steps `3`, `20` and `21` stay per-period.
 
 A CKB process often needs to resolve an attribute from a reference table — for example, resolving
 a vendor name to a vendor ID, assigning a canonical agency key from an agency name string, or
-looking up an allocation rate by rule version. There are two correct patterns, and the choice
-depends on the size of the reference table relative to the available memory contract:
+looking up an allocation rate by rule version. Choose the pattern using the
+reference size, its relationship grain, and the memory available to the process.
 
 ### Pattern 1 — Hash-map side-input (small reference table)
 
@@ -417,15 +417,14 @@ sorted SJE stream ──► for each record: map.get(lookupField) → resolved a
 when the reference table is demonstrably bounded and fits within the declared process memory
 envelope.
 
-**Limit:** do not use this pattern when the reference table cardinality is unknown, unbounded,
-or potentially in the millions. A vendor name table across 14 years of expenditure data may
-contain hundreds of thousands of distinct strings — that is not a hash-map workload.
+**Limit:** reserve whole-table loading for references with a known, small size.
+Use an ordered join for a reference that can grow with the corpus.
 
 ### Pattern 2 — Sorted merge join (large or unbounded reference table)
 
 When the reference table is large, sort both the stream and the reference table on the same join
-key, then perform a CKB-style merge join in one pass. No hash map is loaded; both inputs advance
-in lockstep on the shared key.
+key, then perform a CKB-style merge join in one pass. Both inputs advance in lockstep on the
+shared key.
 
 ```text
 Stream sorted by VENDOR_NAME ──────────────────────────────┐
@@ -445,13 +444,38 @@ cost must be recorded as a measured pass boundary.
 corpus size, or is documented as large. Default to this pattern for any vendor, counterparty, or
 instrument reference that spans multiple fiscal years of source data.
 
+### Pattern 3 — Sorted merge with a lookup scoped to the CKB break
+
+When several records within a CKB group need to look up different members of
+a reference group, sort both inputs by the shared leading key and k-way
+merge them at that break. Load only the active group's reference records
+into a hash map keyed by the secondary lookup key. Retain all relevant
+versions for each key and apply the effective-date rule when resolving an
+attribute. Clear the map at the next break.
+
+For contracts, the expanded journal, Instrument Ledger, and contract
+reference lead with **IPID → contract ID**. At the IPID break, the hash map
+holds that party's contract IDs and dated versions. Reporting retrieves
+the requested contract's versions and reports a missing or ambiguous
+effective match explicitly. The contract reference is read sequentially
+in the same merge.
+
+**Memory contract:** size the map and other active state together for the
+largest expected group. Record peak group rows and bytes, including skew.
+If a group exceeds the budget, evaluate a finer ordered break, a
+streaming secondary-key join, or bounded spill. Account for any added
+sort or materialization in the run evidence. See the
+[lead-entity and CKB-break principle](../tracks/D-experiment/ccp/ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md#choosing-the-lead-entity-and-ckb-break-owner-principle-2026-12-05).
+
 ### The GenevaERS simulation rule
 
 In Scala prototype code, a `HashMap` side-input is a valid approximation for a small reference
-table. For a large reference table it is an architectural shortcut that does not simulate the
-GenevaERS sorted-merge join. Any `HashMap` lookup against a reference table of unknown or
-potentially large cardinality must be recorded in `GENEVAERS_CAPABILITY_GAP_REGISTER.md` as a
-deviation from the target architecture, not treated as a correct simulation.
+table. The break-scoped pattern keeps the sorted-merge boundary and has a
+separate per-group memory contract. Record any whole-table hash join over
+a reference of unknown or potentially large cardinality in
+`GENEVAERS_CAPABILITY_GAP_REGISTER.md` as a deviation from the target
+architecture. Verify the runtime's delivery and memory behavior before
+using the pattern as measured GenevaERS evidence.
 
 The current `VendorMaster` hash-map lookup in Step 2 (`standardizeAndSort`) is an example of
 this deviation — it works at fixture scale but must be replaced with a sorted-merge join pass

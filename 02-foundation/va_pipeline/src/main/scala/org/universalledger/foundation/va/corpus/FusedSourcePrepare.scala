@@ -12,12 +12,15 @@ object FusedSourcePrepare {
   case class Input(root:File,year:Int,historical:Boolean)
   def prepare(inputs:Vector[Input],sortSpec:File,out:File,
       original:(Input,Vector[Vector[String]])=>Unit,chunk:Int=100000,
-      byteCap:Long=32L*1024*1024,fanIn:Int=16):Unit={
+      byteCap:Long=32L*1024*1024,fanIn:Int=16,identityMap:Option[File]=None):Unit={
     require(inputs.size==2 && inputs.count(_.historical)==1)
     val historical=inputs.find(_.historical).get
     val wholly=inputs.find(!_.historical).get
     require(historical.year>=2003 && historical.year<=2016 && wholly.year==historical.year+28)
     require(inputs.map(_.root.getCanonicalPath).distinct.size==2)
+    val registryHash=identityMap.map(ComponentPilot.sha)
+    val historicalIdentities=identityMap.map(path=>standardizeAndSort.historicalIdentityCrosswalks(
+      new File(historical.root,"VendorMaster.csv").getPath,path.getPath))
     val attempt=new File(out.getPath+".attempt")
     require(!out.exists() && !attempt.exists() && attempt.mkdirs())
     val spec=SortEngine.loadSpec(sortSpec.getPath)
@@ -40,7 +43,10 @@ object FusedSourcePrepare {
           require(rows.map(_(35)).distinct.size==1 && rows.head(35).startsWith("SRC1:"))
           require(rows.map(r=>BigDecimal(r(25))).sum==0,"ARE output group does not balance")
           original(input,rows)
-          val changed=if(input.historical)exit(rows)else rows
+          val changed=if(input.historical)historicalIdentities match {
+            case Some(crosswalks) => exit(rows,crosswalks(adapter).encode)
+            case None => exit(rows)
+          } else rows
           require(changed.size==rows.size)
           changed.foreach(r=>sorter.add(r.mkString(",")));accepted+=changed.size
         }
@@ -50,11 +56,24 @@ object FusedSourcePrepare {
           "periodGranularity"->"monthly","vendormaster"->new File(input.root,"VendorMaster.csv").getPath,
           "refPath"->input.root.getPath,"sortspec"->sortSpec.getPath)
         var before=accepted
-        standardizeAndSort.applyAPA(common++Map("inPath"->new File(input.root,"VARawFiles").getPath,"type"->"B"),Some(consume("Pay")))
+        standardizeAndSort.applyAPA(common++Map("inPath"->new File(input.root,"VARawFiles").getPath,"type"->"B"),Some(consume("APA")))
         row(controls,kind,"Pay",(accepted-before)/2,accepted-before,"PASS")
         before=accepted
         standardizeAndSort.applyPO(common++Map("inPath"->new File(input.root,"VAPOData").getPath,"quarter"->"1"),Some(consume("PO")))
         row(controls,kind,"PO",(accepted-before)/2,accepted-before,"PASS")
+      }
+      historicalIdentities.foreach { crosswalks =>
+        val partitions=Seq("APA","PO").map { source =>
+          val path=new File(normalization,s"IdentityCrosswalkFY${historical.year}$source.csv").toPath
+          crosswalks(source).write(path)
+          path -> source
+        }
+        standardizeAndSort.validateIdentityCrosswalks(partitions)
+      }
+      identityMap.zip(registryHash).foreach { case (file, hash) =>
+        require(ComponentPilot.sha(file)==hash,"Identity map changed during fused preparation")
+        val receipt=writer(normalization,"identity_registry.csv",Seq("path","sha256","identity_contract"))
+        try row(receipt,file.getCanonicalPath,hash,StablePartyIdentity.Version) finally IdentityAudit.close(receipt)
       }
       require(sorter.finish(metrics)==accepted)
       exit.writeControls()

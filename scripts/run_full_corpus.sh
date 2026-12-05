@@ -10,6 +10,8 @@
 #    VIEWS     (one pass)                5v over every year's merged file, k-way merged by engine key
 #                                        -> $OUT_ROOT/VIEWS   (cross-year view; see CKBViews.scala)
 #                                        starts when EVERY year's prep has committed, overlapping posting
+#    IL CONTROLS (expanded layout)     per year: 5v over the committed expanded IL
+#                                        -> $OUT_ROOT/IL_CONTROLS/FY<yy> via shared admission
 #
 #  Run-2 orchestration changes against the 2026-11-10 21:07 baseline (serial chain, 5v after chain):
 #    1. chain is a pool (default width 2) instead of one serial loop;
@@ -36,6 +38,8 @@
 #    bash scripts/run_full_corpus.sh [--root DIR] [--logs DIR] [--years 03,04,...,16] [--lanes N]
 #                                    [--chainWidth N] [--periodGranularity monthly|annual]
 #                                    [--ttlType E|R|B] [--vendorMaster FILE]
+#                                    [--identityMap FILE --generatedInputReceipt SHA256_FILE]
+#                                    [--ilLayout legacy|expanded] [--evidenceOut DIR]
 #                                    [--outRoot DIR] (default: ROOT/output_full)
 #                                    [--noDashboard] (macOS opens a dashboard by default)
 #    Defaults: root=$HOME/workspace/va_fresh_root  logs=$HOME/workspace/va_fresh_logs
@@ -76,16 +80,29 @@ if [[ "${1:-}" == "--worker" ]]; then
       say "=== FY20$y prep start (ttl,2p,2m) ==="
       master_args=()
       [[ -z "$VENDOR_MASTER" ]] || master_args=(--vendorMaster "$VENDOR_MASTER")
+      if [[ -n "${IDENTITY_MAP:-}" ]]; then
+        master_args+=(--identityMode opaque --identityMap "$IDENTITY_MAP" --agencyUnattributed)
+      fi
       bash "$SCRIPT_DIR/with_job_slot.sh" "prep_fy$y" bash scripts/run_pipeline.sh \
         --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/FY$y" \
         --years "$y" --steps ttl,2p,2m --curve CCP2 \
         --config "fullcorpus-prep-${TTL_TYPE}-fy$y" --periodGranularity "$GRANULARITY" \
-        --ttlType "$TTL_TYPE" "${master_args[@]}" \
+        --ttlType "$TTL_TYPE" --ilLayout "$IL_LAYOUT" "${master_args[@]}" \
         > "$LOGS/run2_prep_fy$y.log" 2>&1
       rc=$?
       say "=== FY20$y prep exit $rc ==="
       if [[ $rc -eq 0 ]]; then : > "$MARKERS/prep_$y.ok"; else : > "$MARKERS/prep_$y.fail"; exit 255; fi
       exit 0
+      ;;
+    il_controls)
+      controls="$OUT_ROOT/IL_CONTROLS/FY$y"
+      ledger="$OUT_ROOT/FY$y"
+      cd "$REPO/02-foundation/va_pipeline" || exit 1
+      if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+        exec java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.ledger.LedgerApp \
+          --step 5v --reportProfile expanded-il-controls --inPaths "$ledger" --outPath "$controls"
+      fi
+      exec sbt -batch "run --step 5v --reportProfile expanded-il-controls --inPaths \"$ledger\" --outPath \"$controls\""
       ;;
     chain)
       while [[ ! -f "$MARKERS/prep_$y.ok" ]]; do
@@ -98,12 +115,20 @@ if [[ "${1:-}" == "--worker" ]]; then
       bash "$SCRIPT_DIR/with_job_slot.sh" "chain_fy$y" bash scripts/run_pipeline.sh \
         --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/FY$y" --seedFromCommitted \
         --years "$y" --steps 3,20,21 --curve CCP1 \
-        --config "fullcorpus-run2-chain-fy$y" --periodGranularity "$GRANULARITY" \
+        --config "fullcorpus-run2-chain-fy$y" --periodGranularity "$GRANULARITY" --ilLayout "$IL_LAYOUT" \
         > "$LOGS/run2_chain_fy$y.log" 2>&1
       rc=$?
       stamp "chain_end_fy$y"
       say "=== FY20$y chain exit $rc ==="
       if [[ $rc -ne 0 ]]; then : > "$MARKERS/chain_$y.fail"; exit 255; fi
+      if [[ "$IL_LAYOUT" == expanded ]]; then
+        stamp "il_controls_start_fy$y"
+        bash "$SCRIPT_DIR/with_job_slot.sh" "il_controls_fy$y" bash "$SCRIPT_DIR/run_full_corpus.sh" --worker il_controls "$y" \
+          > "$LOGS/run2_il_controls_fy$y.log" 2>&1
+        rc=$?
+        stamp "il_controls_end_fy$y"
+        if [[ $rc -ne 0 ]]; then : > "$MARKERS/il_controls_$y.fail"; exit 255; fi
+      fi
       : > "$MARKERS/chain_$y.ok"
       exit 0
       ;;
@@ -117,8 +142,12 @@ YEARS="03,04,05,06,07,08,09,10,11,12,13,14,15,16"
 LANES=4
 CHAIN_WIDTH=""          # auto-derived below after arg parsing: monthly→lanes, annual→2
 GRANULARITY="monthly"
+IL_LAYOUT="legacy"
 TTL_TYPE="E"
 VENDOR_MASTER=""
+IDENTITY_MAP=""
+GENERATED_INPUT_RECEIPT=""
+EVIDENCE_OUT=""
 OUT_ROOT=""
 OPEN_DASHBOARD=1
 while [[ $# -gt 0 ]]; do
@@ -129,8 +158,12 @@ while [[ $# -gt 0 ]]; do
     --lanes) LANES="$2"; shift 2 ;;
     --chainWidth) CHAIN_WIDTH="$2"; shift 2 ;;
     --periodGranularity) GRANULARITY="$2"; shift 2 ;;
+    --ilLayout) IL_LAYOUT="$2"; shift 2 ;;
     --ttlType) TTL_TYPE="$2"; shift 2 ;;
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
+    --identityMap) IDENTITY_MAP="$2"; shift 2 ;;
+    --generatedInputReceipt) GENERATED_INPUT_RECEIPT="$2"; shift 2 ;;
+    --evidenceOut) EVIDENCE_OUT="$2"; shift 2 ;;
     --outRoot) OUT_ROOT="$2"; shift 2 ;;
     --noDashboard) OPEN_DASHBOARD=0; shift ;;
     -h|--help) grep '^#' "$0" | sed 's/^# \{0,2\}//'; exit 0 ;;
@@ -139,6 +172,14 @@ while [[ $# -gt 0 ]]; do
 done
 
 OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
+case "$IL_LAYOUT" in
+  legacy) ;;
+  expanded)
+    [[ "$GRANULARITY" == monthly && -n "$IDENTITY_MAP" && -n "$GENERATED_INPUT_RECEIPT" ]] ||
+      { echo "Expanded IL requires monthly periods and verified synthetic identity inputs." >&2; exit 1; }
+    ;;
+  *) echo "--ilLayout must be legacy or expanded" >&2; exit 1 ;;
+esac
 
 # ── chain width auto-derivation ───────────────────────────────────────────────
 # monthly IL: each year's posting is fully independent (no cross-year ledger carry-forward).
@@ -176,15 +217,52 @@ STAMP="$(date '+%Y%m%d_%H%M%S')"
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 export REPO ROOT LOGS OUT_ROOT MARKERS WALL LANES GRANULARITY TTL_TYPE VENDOR_MASTER
+export IDENTITY_MAP IL_LAYOUT
+export VA_DEFER_GENERATION_CLEANUP=1
 say() { echo "[$(date '+%F %T')] $*"; }
 
 mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
+OUT_ROOT="$(cd "$OUT_ROOT" && pwd -P)" || exit 1
 LOGS="$(cd "$LOGS" && pwd -P)" || exit 1
 MARKERS="$LOGS/markers_$STAMP"
 WALL="$LOGS/corpus_wallclock_$STAMP.csv"
 if compgen -G "$OUT_ROOT/FY*" >/dev/null; then
   echo "ERROR: $OUT_ROOT already holds FY* entries; move or delete them before a from-scratch run." >&2
   exit 1
+fi
+if [[ -n "$IDENTITY_MAP" || -n "$GENERATED_INPUT_RECEIPT" ]]; then
+  [[ -s "$IDENTITY_MAP" && -s "$GENERATED_INPUT_RECEIPT" && -f "$ROOT/VendorMaster.csv" ]] ||
+    { echo "Opaque synthetic corpus requires an identity map, the generation hash receipt, and its vendor master." >&2; exit 1; }
+  [[ "$TTL_TYPE" == B ]] ||
+    { echo "The generated corpus includes expenditure and revenue. Use --ttlType B." >&2; exit 1; }
+  IDENTITY_MAP="$(cd "$(dirname "$IDENTITY_MAP")" && pwd -P)/$(basename "$IDENTITY_MAP")" || exit 1
+  GENERATED_INPUT_RECEIPT="$(cd "$(dirname "$GENERATED_INPUT_RECEIPT")" && pwd -P)/$(basename "$GENERATED_INPUT_RECEIPT")" || exit 1
+  ROOT="$(cd "$ROOT" && pwd -P)" || exit 1
+  if [[ -n "$VENDOR_MASTER" && "$VENDOR_MASTER" != "$ROOT/VendorMaster.csv" ]]; then
+    echo "Opaque synthetic corpus must use the verified generated vendor master." >&2
+    exit 1
+  fi
+  VENDOR_MASTER="$ROOT/VendorMaster.csv"
+  (
+    cd "$ROOT" || exit 1
+    awk '
+      $2 == "manifest.csv" { manifest++ }
+      $2 == "synthetic_assignments.csv" { assignments++ }
+      END { if (NR != 2 || manifest != 1 || assignments != 1) exit 1 }
+    ' "$GENERATED_INPUT_RECEIPT" || { echo "Expected generation and assignment hashes in the receipt." >&2; exit 1; }
+    shasum -a 256 -c "$GENERATED_INPUT_RECEIPT" || exit 1
+    shasum -a 256 manifest.csv synthetic_assignments.csv "$IDENTITY_MAP" || exit 1
+    cd "$REPO/02-foundation/va_pipeline" || exit 1
+    if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+      java -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.corpus.PhaseTwoCheck \
+        --mode verify-inputs --input "$ROOT" --years "$YEARS"
+    else
+      sbt -batch "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --mode verify-inputs --input \"$ROOT\" --years $YEARS"
+    fi
+  ) > "$LOGS/synthetic_inputs_$STAMP.log" 2>&1 || { cat "$LOGS/synthetic_inputs_$STAMP.log" >&2; exit 1; }
+fi
+if [[ "$IL_LAYOUT" == expanded ]]; then
+  mkdir "$OUT_ROOT/IL_CONTROLS" || exit 1
 fi
 source "$SCRIPT_DIR/job_admission.sh"
 initialize_job_admission "$LOGS/admission_$STAMP" || exit 1
@@ -215,12 +293,13 @@ stamp() {  # event
   printf '%s,%s,%s\n' "$1" "$(date +%s)" "$(date '+%F %T')" >> "$WALL"
 }
 echo "event,epoch_s,local_time" > "$WALL"
+printf '# generation_retention=deferred_until_after_aim\n' >> "$WALL"
 stamp corpus_start
 # Inhibit idle sleep until this process exits when caffeinate is available (used on macOS).
 CAFFEINATE=off
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINATE=on; fi
 {
-  echo "# years=$YEARS lanes=$LANES periodGranularity=$GRANULARITY"
+  echo "# years=$YEARS lanes=$LANES periodGranularity=$GRANULARITY il_layout=$IL_LAYOUT"
   echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery} vendor_master_rows=${VENDOR_MASTER_ROWS:-n/a}"
   echo "# chain_width=$CHAIN_WIDTH views_early=Y caffeinate=$CAFFEINATE"
   echo "# git=$(cd "$REPO" && git rev-parse --short HEAD 2>/dev/null) dirty_files=$(cd "$REPO" && git status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
@@ -253,7 +332,7 @@ views_pass() {
   ( cd "$REPO" && bash "$SCRIPT_DIR/with_job_slot.sh" views bash scripts/run_pipeline.sh \
       --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/VIEWS" --viewInPaths "$view_paths" \
       --years "$last_year" --steps 5v --curve CCP3 \
-      --config "fullcorpus-run2-views" --periodGranularity "$GRANULARITY" \
+      --config "fullcorpus-run2-views" --periodGranularity "$GRANULARITY" --ilLayout "$IL_LAYOUT" \
       > "$LOGS/run2_views.log" 2>&1 )
   rc=$?
   stamp views_end
@@ -304,11 +383,13 @@ say "views finished rc=$VIEWS_RC"
 
 # ── Archive evidence to repository on exit ──
 archive_evidence() {
-  say "Archiving run evidence into repository..."
+  say "Archiving run evidence..."
+  local evidence_args=()
+  [[ -z "$EVIDENCE_OUT" ]] || evidence_args=(--out "$EVIDENCE_OUT")
   bash "$SCRIPT_DIR/archive_corpus_run_evidence.sh" \
     --root "$OUT_ROOT" \
     --logs "$LOGS" \
-    --tag "$STAMP" || say "WARNING: Evidence archiving encountered an error"
+    --tag "$STAMP" "${evidence_args[@]}" || say "WARNING: Evidence archiving encountered an error"
 }
 
 if [[ $PREP_RC -ne 0 || $CHAIN_RC -ne 0 || $VIEWS_RC -ne 0 || $INTERRUPTED -ne 0 ]]; then
@@ -316,6 +397,26 @@ if [[ $PREP_RC -ne 0 || $CHAIN_RC -ne 0 || $VIEWS_RC -ne 0 || $INTERRUPTED -ne 0
   say "STOPPED: prep rc=$PREP_RC chain rc=$CHAIN_RC views rc=$VIEWS_RC"
   archive_evidence
   exit 1
+fi
+
+if [[ -n "$IDENTITY_MAP" ]]; then
+  stamp synthetic_financial_checks_start
+  if ! (
+    cd "$REPO/02-foundation/va_pipeline" || exit 1
+    args=(--mode financial --input "$ROOT" --output "$OUT_ROOT" --out "$OUT_ROOT/financial_checks" \
+      --periodGranularity "$GRANULARITY" --sortDelivery stream --agencyUnattributed true)
+    if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+      java -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.corpus.PhaseTwoCheck "${args[@]}"
+    else
+      sbt -batch "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --mode financial --input \"$ROOT\" --output \"$OUT_ROOT\" --out \"$OUT_ROOT/financial_checks\" --periodGranularity $GRANULARITY --sortDelivery stream --agencyUnattributed true"
+    fi
+  ) > "$LOGS/synthetic_financial_checks.log" 2>&1; then
+    stamp corpus_end_FAILED
+    say "STOPPED: synthetic financial control failed. See $LOGS/synthetic_financial_checks.log"
+    archive_evidence
+    exit 1
+  fi
+  stamp synthetic_financial_checks_end
 fi
 
 stamp corpus_end

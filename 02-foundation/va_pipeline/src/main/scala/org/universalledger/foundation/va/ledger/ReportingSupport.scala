@@ -50,7 +50,8 @@ object ReportingSupport {
   }
   class Input(val file: File, val kind: String, headerRequired: Boolean,
       literalCanonical: Boolean = false, maxRecordBytes: Int = 0) extends AutoCloseable {
-    val sha = MessageDigest.getInstance("SHA-256")
+    protected def newDigest(): MessageDigest = MessageDigest.getInstance("SHA-256")
+    val sha = newDigest()
     private val raw = new BufferedInputStream(new FileInputStream(file),1048576)
     private val decoded = if(file.getName.endsWith(".gz"))new java.util.zip.GZIPInputStream(raw,65536)else raw
     private val stream = new DigestInputStream(if(maxRecordBytes>0) ReportingRecordBytes.bounded(decoded,maxRecordBytes,file) else decoded, sha)

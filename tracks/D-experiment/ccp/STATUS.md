@@ -1,5 +1,135 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-05 — Documented the CKB break-scoped reference join.**
+The layer execution model records when to combine an ordered reference
+merge with an in-group lookup, how to resolve dated versions, and how
+to size the active group under skew.
+
+**2026-12-05 — Full synthetic snapshot generated and verified for launch review.**
+The frozen calibrated workload contains 10,000 components across FY2031–FY2044
+and 2,394,936 financial source records. Both inspections checked all 42
+annual envelopes and 987 package hashes. The corpus admission verifier
+checked 882 financial inputs. The 2,324,185 contract records are ordered
+by IPID and contract ID. The largest owner group has 69,178 contracts.
+Reporting now looks up contracts by ID within the active IPID. Its final
+frozen build reproduced the two-year report and passed 22 tests. The new
+run root has about 282 GiB free. The measured corpus, general reporting
+run and AIM remain unlaunched.
+
+**2026-12-05 — Contract reference now joins in IPID order.**
+Generation publishes `ContractDimension.csv` with IPID first, sorted by
+IPID and contract ID. The reporting k-way merge reads that reference
+directly and checks its order. On the two-year fixture, the same 800-block
+cap that refused the prior delivery passed with the ordered reference.
+The 809 contract index blocks were removed, leaving 31 blocks for other
+references. Source inputs, assignment streams and financial reporting
+outputs matched the prior fixture. Full-scale validation remains pending.
+
+**2026-12-05 — Pre-launch review found a contract dimension scale risk.**
+The two-year synthetic input receipt, journal reconciliation, expanded
+ledger checksums, and completed reporting handoff passed. Reporting
+indexed the contract dimension in 809 IPID blocks for 840 contract
+records. An 800-block cap reproduced a clean refusal to publish. The
+normal cap is 100,000 blocks per input. Before full admission, the
+contract reference needs IPID-ordered delivery or representative
+evidence that another bounded delivery fits. AIM testing is deferred
+until after the corpus run. Full generation, the measured run and cleanup
+remain on hold. All 100 main Scala sources compiled together. The
+verified fixture and the launch build have separate receipts.
+
+**2026-12-05 — Corpus dashboards follow selected workflow stages.**
+The HTML and terminal dashboards share a receipt reader for generation,
+per-year corpus work, cross-year views, expanded ledger checksums, final
+source reconciliation, AIM and post-AIM cleanup. The optional stage
+directories select which jobs to show. Corpus logs and markers are
+matched by run stamp.
+
+**2026-12-05 — Expanded monthly corpus wrapper passes two-year acceptance.**
+The verified synthetic FY2031–FY2032 fixture ran via the full launcher with
+`--ilLayout expanded`. The SJE views read 448 journal rows, both GL files
+matched legacy byte for byte, and the posting-dependent control reader
+verified all 304 IL rows. Each year reached the reader after its posting
+commit under shared admission. The source financial gate passed and the
+archive retained the control CSVs. This verifies the yearly layout and
+checksum handoff. Partitioned reporting and the AIM handoff remain open.
+
+**2026-12-05 — Durable opaque range routing exercised after the annual merge.**
+The Scala router publishes a partition manifest and payment, PO and revenue
+trees bounded by contiguous opaque ID ranges. Each fixture year preserved
+all 224 journal rows and produced the same 152 expanded IL rows through
+the existing posting engine. The router holds one writer per domain and
+uses the existing sort order. Routing at the ARE exit, corpus admission
+for partition consumers and representative sizing remain open.
+
+**2026-12-05 — Full-corpus retention cleanup moved behind AIM.**
+Full corpus commits suppress automatic pruning of completed generations.
+S10 is a separate post-process with a plan-only default. It can archive
+and remove superseded yearly and views generations after the same corpus's
+AIM completion, while retaining the published and two newest generations.
+
+**2026-12-05 — Streaming checksum handoff verified for the expanded IL control view.**
+Expanded posting publishes a SHA-256 sidecar from its write stream. The
+expanded monthly IL control view compares the digest during its normal
+read and withholds publication on mismatch. Both fixture years passed
+and a same-length corruption test was rejected. The next full-corpus
+launcher and production report extraction still need this handoff wired.
+
+**2026-12-05 — Period density measured on retained IL and journal outputs.**
+Every expanded fixture key was active in one month. Legacy IL averages
+about seven months per key in FY2031 and FY2044, but projecting the new
+contract grain over the two committed journals gives one month per key.
+This supports keeping measures together on active monthly rows for the
+current expanded profile. Evidence and projection limits are recorded in
+the verification audit register.
+
+**2026-12-05 — Expanded monthly IL posts at the agreed 18-field grain.**
+The opt-in layout streams the sorted journal into ledger rows keyed by
+IPID, contract, commitment, event type, and accounting coordinates. It
+embeds direction-separated movement statistics and separate opening and
+closing fields. Both generated fixture years passed source controls and
+byte-identical GL checks. Each had 152 expanded rows versus 88 legacy rows.
+Annual/opening input, the expanded IL reporting reader, checksums and
+partitioned posting remain open.
+
+**2026-12-05 — Recorded a lead-entity design principle.**
+The [partition gate](ARE_PARTITION_AND_NO_SORT_REPORTING_GATE.md#choosing-the-lead-entity-and-ckb-break-owner-principle-2026-12-05)
+now distinguishes IPID-led single-owner contracts from a contract-led
+layout for multiparty participation. Group size and skew inform the
+execution break. Participant roles, dates and amount attribution govern
+the relationship grain. The next corpus scope is unchanged.
+
+**2026-12-05 — Next-corpus scope review drafted.**
+The [pre-launch review](../../../docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md#pre-launch-scope-review-2026-12-05)
+identifies source-freeze decisions, partition and reconciliation gates,
+and the outstanding posting-to-reporting handoff. The wrapper's early SJE
+views do not exercise posting-derived checksum verification. The proposed
+scope is open for owner decision.
+
+**2026-12-05 — Streaming checksum verification assigned to next full corpus run.**
+S9 now requires the posting writer digest and reporting reader comparison
+as part of reconciliation on the next full corpus run. The bounded chain
+must exercise a mismatch first. Synthetic source preparation is independent.
+Implementation and execution of this check remain pending.
+
+**2026-12-05 — FY2031 agency-unattributed replay passes and exposes revenue skew.**
+The committed synthetic journal's 73,426 zero rows were routed to one
+agency-unattributed ID for agency 101. All 36,713 changed journal pairs
+balanced, all 342,242 rows have routable IDs, and the replay GL was
+byte-identical to the validated baseline. Four candidate ranges split the
+PO and payment traffic, but all 63,386 revenue rows share one ID and land
+in one range. Evidence is in `session-run.tmp/s3-fy2031-agency-replay-20261205/`.
+The replay uses existing committed SJEs. Production TTL identity assignment
+and per-partition posting remain open.
+
+**2026-12-05 — Opaque ranges verified on a bounded journal.**
+The Scala range profiler tests exact fixed-width cut points and reports
+rows, distinct IDs, and the largest ID group by source system and range.
+All six fixture rows route under four candidate ranges. The hash-verified
+FY2031 synthetic journal has 73,426 zero-sentinel rows out of 342,242,
+including 63,386 revenue and 10,040 payment rows. The common ID shape is
+therefore incomplete on that input. Production partition counts, routing,
+and posting comparisons remain open.
+
 CCP means Cost Curve Point. It identifies a measured or proposed workload/capability
 configuration, not a guaranteed cost minimum.
 

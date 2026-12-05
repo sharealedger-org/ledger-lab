@@ -1,5 +1,31 @@
 # Track D: Primary research experiment
 
+**2026-12-05 — Synthetic contract generation and SJE binding verified.**
+The generated source bundle includes a dated contract dimension, a
+source-locator assignment table and per-source sequential delivery files.
+The two-year fixture generated 152 contracts for 224 source events.
+Scala TTL applied the exact assigned contract to all 448 SJE legs.
+Both GL outputs match the same-source baseline, and all annual
+envelopes pass. Evidence is in
+`session-run.tmp/synthetic-contract-handoff-fixture-20261205/`.
+The expanded IL key and embedded measure layout remain pre-launch work.
+
+**2026-12-05 — Generation envelope reconciled to nominal journal detail.**
+The [control relationship catalog](../../docs/SYNTHETIC_CONTROL_RELATIONSHIPS.md)
+defines the annual family-level envelopes and the signed nominal SJE rollup.
+The corpus financial check writes expected, actual and delta during its
+existing detail read. All six FY2031–FY2032 fixture controls passed. A
+USD 1 change to both legs of one revenue pair kept its net balance at zero
+and correctly failed the annual revenue control.
+
+**2026-12-05 — Synthetic preparation has a separate launcher boundary.**
+`run_phase2_corpus.sh --generate-only` stops after source generation and
+source checks. Its manifest receipt hands off committed fictional source
+inputs to a separate corpus run. Source preparation is outside the cost
+measurement. SJE transformation, where required, is inside the corpus
+run, and the process profile controls whether those SJEs are persisted.
+The flag was checked with a stub Scala launcher and no full generation or
+corpus job was started.
 
 **2026-11-30 13:07 UTC — QILM Phase 2 fixture built and verified.**
 `QilmPhase2Fixture` (Scala, test-scoped) generates exploration-task populations
