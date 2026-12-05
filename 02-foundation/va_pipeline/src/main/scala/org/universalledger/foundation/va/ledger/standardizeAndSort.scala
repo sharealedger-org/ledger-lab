@@ -1,8 +1,8 @@
 package org.universalledger.foundation.va.ledger
 
 import java.io.{File, PrintWriter, BufferedWriter, FileWriter}
-import java.io.{File, PrintWriter, BufferedWriter, FileWriter}
 import java.nio.charset.StandardCharsets
+import java.nio.file.{Files, Path, StandardCopyOption}
 import java.util.Calendar
 
 import org.apache.commons.csv.{CSVFormat, CSVParser}
@@ -457,7 +457,7 @@ object standardizeAndSort {
 
     val specParam = params.getOrElse("sortspec", "")
     val specPath  = resolveSpecPath(specParam)
-    val sortSpec  = SortEngine.loadSpec(specPath)
+    val sortSpec  = ExpandedInstrumentLedger.sortSpec(SortEngine.loadSpec(specPath), params)
     println(s"  SortSpec     : $specPath  (${sortSpec.size} fields)")
     println(s"  ChunkSize    : $chunkSize")
 
@@ -466,6 +466,17 @@ object standardizeAndSort {
       System.err.println(s"ERROR: PO input file not found: $inFile")
       sys.exit(1)
     }
+
+    val identityMode = readIdentityMode(params)
+    require(!identityMode || pairOutput.isEmpty, "Opaque PO identity requires standalone 2p")
+    val identity = if (identityMode && !dryRun) {
+      val registry = params.getOrElse("identityMap",
+        throw new IllegalArgumentException("Opaque PO identity requires --identityMap"))
+      val (_, master) = loadRequestedVendorMaster(params.getOrElse("vendormaster", ""))
+      Some(new SourceIdentityCrosswalk("PO", master.values.toSet, readIdentityRegistry(registry)))
+    } else None
+    val identityPath = new File(outPath, s"IdentityCrosswalkFY${annualFiscalPeriod(yearStr)}q${quarter}PO.csv").toPath
+    identity.foreach(_ => require(!Files.exists(identityPath), s"Identity crosswalk already exists: $identityPath"))
 
     val tmpDir = outPath.stripSuffix("/") + "/.sortedPO_spill_" + System.currentTimeMillis()
     new File(tmpDir).mkdirs()
@@ -480,6 +491,7 @@ object standardizeAndSort {
     // Structural reader: record boundaries come from the ORDEREDDATE anchor and the header field count,
     // not from quote parity (see PORecordReader). Nothing is dropped without a row in the quarantine file.
     val reader = new PORecordReader(new java.io.FileInputStream(inF))
+    val contracts = contractIds(params, "VAPOData/" + inF.getName)
     val quarantineFile = outPath.stripSuffix("/") + "/POQuarantineFY" + shortYr + ".csv"
     val qWriter = new BufferedWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(quarantineFile), StandardCharsets.UTF_8))
     qWriter.write(CorpusProfile.csvLine(CorpusProfile.QuarantineHeader))
@@ -540,7 +552,11 @@ object standardizeAndSort {
                 val commDesc   = cols(3).replace(",", " ")
                 val qty        = tryBigDecimal(cols, 4, BigDecimal(1))
                 val price      = tryBigDecimal(cols, 5, BigDecimal(0))
-                val vendorId   = cols(6)
+                val vendorId = identity.fold(cols(6)) { crosswalk =>
+                  if (params.get("agencyUnattributed").contains("true") && StablePartyIdentity.unresolved(cols(6)))
+                    crosswalk.unattributed(agency)
+                  else crosswalk.encode(cols(6), cols(7))
+                }
                 val nigpCode   = cols(13)
                 val uomCode    = cols(15)
                 val amt        = price * qty
@@ -570,7 +586,12 @@ object standardizeAndSort {
 
                 totalRows += 2
                 totalAmt  += amt + (-amt)   // always 0; tracked for control assertion
-                pending = debitRow :: creditRow :: Nil
+                pending = contracts match {
+                  case Some(ids) =>
+                    val contract = ids.next(rec.ordinal)
+                    assignContract(debitRow, contract) :: assignContract(creditRow, contract) :: Nil
+                  case None => debitRow :: creditRow :: Nil
+                }
                 return true
               }
           }
@@ -591,6 +612,7 @@ object standardizeAndSort {
     def reconcile(): Unit = {
       qWriter.close()
       reader.close()
+      contracts.foreach(ids => try ids.requireComplete() finally ids.close())
       if (reader.physicalLines != reader.groupedLines)
         throw new IllegalStateException(s"[applyPO] line reconcile failed for $inFile: physical=${reader.physicalLines} grouped=${reader.groupedLines}")
       if (reader.logicalRecords != sourceRows + skippedRows)
@@ -606,7 +628,7 @@ object standardizeAndSort {
       return
     }
 
-    val (rowsWritten, spillCount) = pairOutput match {
+    val (rowsWritten, spillCount) = try pairOutput match {
       case None => SortEngine.externalSort(rowIterator, outFile, sortSpec, chunkSize, tmpDir)
       case Some(emit) =>
         var written=0L
@@ -617,9 +639,14 @@ object standardizeAndSort {
         }
         require(written==totalRows)
         (written,0)
+    } catch {
+      case scala.util.control.NonFatal(error) =>
+        contracts.foreach(_.close())
+        throw error
     }
     new File(tmpDir).delete()
     reconcile()
+    identity.foreach(_.write(identityPath))
 
     val elapsedS = ((System.currentTimeMillis() - t0) / 1000).max(1)
     val inBytes  = inF.length()
@@ -867,13 +894,15 @@ object standardizeAndSort {
     candidates.find(p => new File(p).exists()).getOrElse(DEFAULT_VM_1)
   }
 
+  private val maxVendorMasterBytes = 16L * 1024 * 1024
+
   private def loadVendorMaster(path: String): Map[String, String] = {
     val vm = mutable.HashMap[String, String]()
     if (!new File(path).exists()) {
       System.err.println(s"WARNING: VendorMaster not found at $path — instIDs will be $UNKNOWN_INST")
       return vm.toMap
     }
-    require(new File(path).length() <= 16L * 1024 * 1024, "Vendor lookup exceeds bounded snapshot; sorted reference join required (GERS-002)")
+    require(new File(path).length() <= maxVendorMasterBytes, "Vendor lookup exceeds bounded snapshot; sorted reference join required (GERS-002)")
     implicit val codec = scala.io.Codec.UTF8.onMalformedInput(java.nio.charset.CodingErrorAction.REPLACE).onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
     val src = Source.fromFile(path)(codec)
     try {
@@ -893,8 +922,7 @@ object standardizeAndSort {
           if (cols.length > math.max(nameIdx, idIdx)) {
             val name   = cols(nameIdx).toUpperCase
             val rawId  = cols(idIdx)
-            val instId = try { rawId.toLong.formatted("%010d") }
-                         catch { case _: NumberFormatException => rawId }
+            val instId = masterInstrumentId(rawId)
             if (name.nonEmpty && rawId.nonEmpty) uniqueLookup(vm, name, instId)
           }
         }
@@ -903,6 +931,37 @@ object standardizeAndSort {
       src.close()
     }
     vm.toMap
+  }
+
+  private def masterInstrumentId(raw: String): String =
+    try raw.toLong.formatted("%010d")
+    catch { case _: NumberFormatException => raw }
+
+  private final class SourceAssignmentIds(file: File) extends AutoCloseable {
+    private val reader = Files.newBufferedReader(file.toPath, StandardCharsets.US_ASCII)
+    private var consumed = 0L
+
+    def next(ordinal: Long): String = {
+      require(ordinal == consumed + 1, s"Source assignment record out of sequence: $file")
+      val id = reader.readLine()
+      require(id != null && StablePartyIdentity.hasCommonShape(id), s"Missing or invalid source assignment: $file")
+      consumed = ordinal
+      id
+    }
+
+    def requireComplete(): Unit =
+      require(reader.readLine() == null, s"Unused source assignment records: $file")
+
+    override def close(): Unit = reader.close()
+  }
+
+  private def contractIds(params: Map[String, String], relativePath: String): Option[SourceAssignmentIds] =
+    params.get("contractInputs").map(root => new SourceAssignmentIds(new File(root, relativePath + ".ids")))
+
+  private def assignContract(row: String, contract: String): String = {
+    val first = row.indexOf(',')
+    val second = row.indexOf(',', first + 1)
+    row.substring(0, first + 1) + contract + row.substring(second)
   }
 
   // ── Row builder (returns comma-joined 39-field string) ────────────────────
@@ -1233,6 +1292,260 @@ object standardizeAndSort {
   }
 
   // ── applyAPA: TTL entry point ─────────────────────────────────────────────────
+  private[ledger] def readIdentityMode(params: Map[String, String]): Boolean = {
+    val mode = params.getOrElse("identityMode", "legacy")
+    require(Set("legacy", "opaque")(mode), "identityMode must be legacy or opaque")
+    mode == "opaque"
+  }
+
+  private val identityCrosswalkHeader = "opaque_id,origin_id,origin_kind,origin_source,namespace,identity_contract,rule"
+
+  private def preferOriginName(first: String, second: String): String =
+    if (first.isEmpty || (second.nonEmpty && second.compareTo(first) < 0)) second else first
+
+  private def writeOpaqueVendorMaster(input: File, output: Path, masterIds: Map[String, String],
+                                      otherOrigins: Map[String, (String, String, String)], year: String): Unit = {
+    require(input.isFile && input.length() <= maxVendorMasterBytes, s"Vendor master missing or exceeds bounded snapshot: $input")
+    val source = Source.fromFile(input, "UTF-8")
+    try {
+      val lines = source.getLines().filterNot(_.startsWith("#"))
+      require(lines.hasNext, s"Empty vendor master: $input")
+      val header = apaCsv(lines.next().stripPrefix("\uFEFF"))
+      val idIndex = header.indexOf("instID")
+      val nameIndex = header.indexOf("instHolderName")
+      require(idIndex >= 0 && nameIndex >= 0, s"Invalid vendor master: $input")
+      require(!header.contains("origin_id") && !header.contains("origin_kind"),
+        s"Expected a literal source vendor master: $input")
+      val datedFields = Vector("instEffectDate", "instEffectEndDate").filterNot(header.contains)
+      val outputHeader = header.toVector ++ datedFields ++ Vector("origin_id", "origin_kind")
+      val records = lines.flatMap { line =>
+        val fields = apaCsv(line)
+        require(fields.length == header.length, s"Vendor master schema mismatch: $input")
+        val origin = masterInstrumentId(fields(idIndex))
+        masterIds.get(origin).filter(_ => fields(nameIndex).nonEmpty).map { id =>
+          val record = fields.toVector.updated(idIndex, id) ++ Vector.fill(datedFields.size)("") ++
+            Vector(origin, "master_vendor")
+          (id, ReportingSupport.csv(record))
+        }
+      }.toVector
+      require(records.iterator.map(_._1).toSet == masterIds.values.toSet,
+        s"Vendor master cannot resolve every observed master instrument: $input")
+      val writer = Files.newBufferedWriter(output, StandardCharsets.UTF_8)
+      try {
+        val otherRecords = otherOrigins.iterator.map { case (id, (origin, kind, name)) =>
+          val values = Map("instID" -> id, "origin_id" -> origin, "origin_kind" -> kind,
+            "instEffectDate" -> s"${year.toInt - 1}-07-01", "instEffectEndDate" -> s"$year-06-30",
+            "instHolderName" -> (if (kind == "agency_unattributed") s"Agency $origin (unattributed)" else name))
+          id -> ReportingSupport.csv(outputHeader.map(values.getOrElse(_, "")))
+        }
+        writer.write(ReportingSupport.csv(outputHeader))
+        writer.newLine()
+        (records ++ otherRecords).sorted.foreach { case (_, record) => writer.write(record); writer.newLine() }
+      } finally writer.close()
+    } finally source.close()
+  }
+
+  private[ledger] def mergeOpaqueSources(payment: Seq[String], po: String, output: Path,
+                                         year: String, spec: SortEngine.SortSpec,
+                                         sourceMaster: Option[String], requireAssigned: Boolean): Long = {
+    val fullYear = annualFiscalPeriod(year)
+    val poFile = new File(po)
+    val shortYear = fullYear.takeRight(2)
+    val poName = (s"SortedJEFY${shortYear}q([1-4])PO[.]csv").r
+    val quarter = poFile.getName match {
+      case poName(value) => value
+      case name => throw new IllegalArgumentException(s"Unsupported opaque PO partition name: $name")
+    }
+    val directory = output.toAbsolutePath.getParent
+    require(!Files.exists(output), s"Opaque merged output already exists: $output")
+    val files = Seq(directory.resolve(s"IdentityCrosswalkFY$fullYear.csv") -> "APA",
+      directory.resolve(s"IdentityCrosswalkFY${fullYear}q${quarter}PO.csv") -> "PO")
+    val (byOpaque, masterIds, origins) = validateIdentityCrosswalks(files)
+    val nonMaster = if (requireAssigned) origins -- masterIds.values else Map.empty[String, (String, String, String)]
+
+    val pending = Files.createTempFile(directory, output.getFileName.toString, ".tmp")
+    val masterOutput = directory.resolve(s"VendorMasterFY$fullYear.csv")
+    var pendingMaster: Option[Path] = None
+    var masterPublished = false
+    try {
+      val count = SortEngine.mergeSpills(payment :+ po, pending.toString, spec, row => {
+        val id = row.substring(0, row.indexOf(','))
+        require(byOpaque.contains(id) || (!requireAssigned && StablePartyIdentity.unresolved(id)),
+          s"Journal instrument is absent from the identity crosswalks: $id")
+      })
+      if (masterIds.nonEmpty || nonMaster.nonEmpty) {
+        val source = sourceMaster.filter(_.nonEmpty).getOrElse(resolveVmPath(""))
+        require(!Files.exists(masterOutput), s"Opaque vendor master already exists: $masterOutput")
+        val file = Files.createTempFile(directory, masterOutput.getFileName.toString, ".tmp")
+        pendingMaster = Some(file)
+        writeOpaqueVendorMaster(new File(source), file, masterIds, nonMaster, fullYear)
+        Files.move(file, masterOutput, StandardCopyOption.ATOMIC_MOVE)
+        masterPublished = true
+      }
+      Files.move(pending, output, StandardCopyOption.ATOMIC_MOVE)
+      count
+    } catch {
+      case scala.util.control.NonFatal(error) =>
+        if (masterPublished) Files.deleteIfExists(masterOutput)
+        throw error
+    } finally {
+      pendingMaster.foreach(Files.deleteIfExists)
+      Files.deleteIfExists(pending)
+    }
+  }
+
+  private[va] def validateIdentityCrosswalks(files: Seq[(Path, String)]):
+      (Set[String], Map[String, String], Map[String, (String, String, String)]) = {
+    val byOpaque = mutable.Map.empty[String, String]
+    val byOrigin = mutable.Map.empty[(String, String), String]
+    val masterIds = mutable.Map.empty[String, String]
+    val origins = mutable.Map.empty[String, (String, String, String)]
+    files.foreach { case (path, source) =>
+      val input = Source.fromFile(path.toFile, "UTF-8")
+      try {
+        val lines = input.getLines()
+        require(lines.hasNext, s"Empty crosswalk: $path")
+        val header = lines.next()
+        require(header == identityCrosswalkHeader || header == identityCrosswalkHeader + ",origin_name",
+          s"Invalid crosswalk header: $path")
+        val width = if (header == identityCrosswalkHeader) 7 else 8
+        var previous = ""
+        lines.foreach { line =>
+          val fields = apaCsv(line)
+          require(fields.length == width && fields(3) == source && fields(5) == StablePartyIdentity.Version &&
+            fields(1).nonEmpty && fields(4).nonEmpty, s"Invalid crosswalk entry: $path")
+          val id = fields(0)
+          val origin = fields(1)
+          val namespace = fields(4)
+          val agencyIdentity = namespace == StablePartyIdentity.AgencyUnattributedNamespace
+          val validId = if (namespace == "prepared-opaque-vendor")
+            fields(2) == "master_vendor" && id == origin && StablePartyIdentity.hasCommonShape(id)
+          else if (namespace == "prepared-opaque-remitter")
+            source == "APA" && fields(2) == "remitter" && fields(6) == "prepared_remitter" &&
+              id == origin && StablePartyIdentity.hasCommonShape(id)
+          else (agencyIdentity || !StablePartyIdentity.unresolved(origin)) &&
+            id == StablePartyIdentity.opaque(namespace, origin)
+          require(validId, s"Invalid crosswalk assignment: $path")
+          require(previous < id, s"Duplicate or out-of-order opaque key in $path")
+          require(byOpaque.getOrElseUpdate(id, origin) == origin, s"Conflicting origins for opaque key $id")
+          val originKey = (if (agencyIdentity) namespace else "", origin)
+          require(byOrigin.getOrElseUpdate(originKey, id) == id, s"Conflicting opaque keys for one origin in $path")
+          if (fields(2) == "master_vendor") masterIds(origin) = id
+          val name = fields.lift(7).getOrElse("")
+          val (_, kind, previousName) = origins.getOrElse(id, (origin, fields(2), ""))
+          origins(id) = (origin, kind, preferOriginName(previousName, name))
+          previous = id
+        }
+      } finally input.close()
+    }
+    (byOpaque.keySet.toSet, masterIds.toMap, origins.toMap)
+  }
+
+  private def readIdentityRegistry(path: String): Map[String, String] = {
+    val input = Source.fromFile(path, "UTF-8")
+    try {
+      val lines = input.getLines()
+      require(lines.hasNext && lines.next() == "original_id,artificial_id,status,identity_contract",
+        s"Invalid identity map header: $path")
+      val origins = mutable.Map.empty[String, String]
+      val opaque = mutable.Set.empty[String]
+      lines.foreach { line =>
+        val fields = apaCsv(line)
+        require(fields.length == 4 && fields(0).nonEmpty && fields(3) == StablePartyIdentity.Version &&
+          fields(1) == StablePartyIdentity.observedVendor(fields(0)), s"Invalid identity map entry: $path")
+        require(!origins.contains(fields(0)) && opaque.add(fields(1)), s"Duplicate identity map key: $path")
+        origins(fields(0)) = fields(1)
+      }
+      require(origins.nonEmpty, s"Empty identity map: $path")
+      origins.toMap
+    } finally input.close()
+  }
+
+  private[va] def historicalIdentityCrosswalks(masterPath: String, registryPath: String): Map[String, SourceIdentityCrosswalk] = {
+    val master = loadRequestedVendorMaster(masterPath)._2.values.toSet
+    val registry = readIdentityRegistry(registryPath)
+    Seq("APA", "PO").map(source => source -> new SourceIdentityCrosswalk(source, master, registry)).toMap
+  }
+
+  private[va] class SourceIdentityCrosswalk(source: String, masterIds: Set[String], registeredIds: Map[String, String]) {
+    private case class Entry(id: String, kind: String, namespace: String, rule: String)
+    private val byOrigin = mutable.Map.empty[(String, String), Entry]
+    private val byOpaque = mutable.Set.empty[String]
+    private val names = mutable.Map.empty[String, String]
+    private val fallbackKinds = Map("PB" -> "payroll_batch", "IT" -> "internal_transfer",
+      "CA" -> "cost_allocation", "IS" -> "internal_supplies", "RS" -> "revenue_source")
+
+    def rekey(row: String, agency: String, assignAgency: Boolean, revenue: Boolean, sourceName: String): String = {
+      val separator = row.indexOf(',')
+      val origin = row.substring(0, separator)
+      val id = if (assignAgency && (revenue || StablePartyIdentity.unresolved(origin))) unattributed(agency)
+      else encode(origin, sourceName)
+      if (id == origin) row else id + row.substring(separator)
+    }
+
+    def encode(origin: String): String = encode(origin, "")
+
+    def preparedRemitter(id: String): String = {
+      if (masterIds(id)) return encode(id)
+      val entry = byOrigin.getOrElseUpdate(("", id), {
+        require(byOpaque.add(id), s"$source opaque identity collision for $id")
+        Entry(id, "remitter", "prepared-opaque-remitter", "prepared_remitter")
+      })
+      require(entry.kind == "remitter" && entry.id == id, s"Conflicting prepared remitter ID: $id")
+      id
+    }
+
+    def encode(origin: String, sourceName: String): String = {
+      if (StablePartyIdentity.unresolved(origin)) return origin
+      val entry = byOrigin.getOrElseUpdate(("", origin), {
+        val (kind, namespace, rule) =
+          if (masterIds(origin) && StablePartyIdentity.hasCommonShape(origin))
+            ("master_vendor", "prepared-opaque-vendor", "prepared_master")
+          else if (masterIds(origin)) ("master_vendor", "observed-canonical-vendor", "vendor_master")
+          else if (registeredIds.contains(origin)) ("registered_vendor", "observed-canonical-vendor", "phase1_registry")
+          else if (source == "PO") ("po_vendor", "va-po-vendor", "po_source_id")
+          else (fallbackKinds(origin.take(2)), "apa-typed-fallback", "typed_fallback")
+        val id = if (namespace == "prepared-opaque-vendor") origin
+        else registeredIds.getOrElse(origin, StablePartyIdentity.opaque(namespace, origin))
+        require(byOpaque.add(id), s"$source opaque identity collision for $id")
+        Entry(id, kind, namespace, rule)
+      })
+      if (sourceName.nonEmpty && (source == "PO" || entry.kind == "master_vendor")) {
+        val name = sourceName.replace('\r', ' ').replace('\n', ' ').trim
+        names(entry.id) = preferOriginName(names.getOrElse(entry.id, ""), name)
+      }
+      entry.id
+    }
+
+    def unattributed(agency: String): String = {
+      require(agency.nonEmpty, "Agency value is required for unattributed assignment")
+      val namespace = StablePartyIdentity.AgencyUnattributedNamespace
+      byOrigin.getOrElseUpdate((namespace, agency), {
+        val id = StablePartyIdentity.opaque(namespace, agency)
+        require(byOpaque.add(id), s"$source opaque identity collision for $id")
+        Entry(id, "agency_unattributed", namespace, "agency_grain")
+      }).id
+    }
+
+    def write(path: Path): Unit = {
+      Files.createDirectories(path.getParent)
+      val pending = Files.createTempFile(path.getParent, path.getFileName.toString, ".tmp")
+      try {
+        val writer = Files.newBufferedWriter(pending, StandardCharsets.UTF_8)
+        try {
+          writer.write(identityCrosswalkHeader + ",origin_name")
+          writer.newLine()
+          byOrigin.toVector.sortBy(_._2.id).foreach { case ((_, origin), entry) =>
+            writer.write(ReportingSupport.csv(Seq(entry.id, origin, entry.kind, source, entry.namespace,
+              StablePartyIdentity.Version, entry.rule, names.getOrElse(entry.id, ""))))
+            writer.newLine()
+          }
+        } finally writer.close()
+        Files.move(pending, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+      } finally Files.deleteIfExists(pending)
+    }
+  }
+
   def applyAPA(params: Map[String, String]): Unit = applyAPA(params,None)
 
   /** Paired SJE output exit before financial sort-key extraction. */
@@ -1266,7 +1579,7 @@ object standardizeAndSort {
 
     val specParam = params.getOrElse("sortspec", "")
     val specPath  = resolveSpecPath(specParam)
-    val sortSpec  = SortEngine.loadSpec(specPath)
+    val sortSpec  = ExpandedInstrumentLedger.sortSpec(SortEngine.loadSpec(specPath), params)
 
     val vmPath       = params.getOrElse("vendormaster", "")
     val (resolvedVmPath, vendorMap) = loadRequestedVendorMaster(vmPath)
@@ -1278,6 +1591,19 @@ object standardizeAndSort {
     println(s"  SortSpec    : $specPath  (${sortSpec.size} fields)")
     println(s"  VendorMaster: $resolvedVmPath  (${vendorMap.size} entries)")
     println(s"  ChunkSize   : $chunkSize")
+
+    val identityMode = readIdentityMode(params)
+    require(!identityMode || pairOutput.isEmpty, "Opaque APA identity requires standalone TTL")
+    val assignAgency = params.get("agencyUnattributed").contains("true")
+    require(!assignAgency || identityMode, "Agency attribution requires opaque TTL")
+    val identity =
+      if (identityMode && !dryRun && !parseOnly) {
+        val registered = params.get("identityMap").map(readIdentityRegistry).getOrElse(Map.empty[String, String])
+        Some(new SourceIdentityCrosswalk("APA", vendorMap.values.toSet, registered))
+      }
+      else None
+    val identityPath = new File(outPath, s"IdentityCrosswalkFY${annualFiscalPeriod(yearStr)}.csv").toPath
+    identity.foreach(_ => require(!Files.exists(identityPath), s"Identity crosswalk already exists: $identityPath"))
 
     // Load reference tables once for the whole FY run
     val ref = loadApaReferenceData(refPath)
@@ -1348,6 +1674,11 @@ object standardizeAndSort {
           .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPLACE)
 
         for ((inFile, _, calMonth) <- batchFiles) {
+          val relative = new File(inPath).toPath.toAbsolutePath.normalize()
+            .relativize(inFile.toPath.toAbsolutePath.normalize()).toString.replace(File.separatorChar, '/')
+          val relativePath = "VARawFiles/" + relative
+          val contracts = if (parseOnly) None else contractIds(params, relativePath)
+          var remitters = Option.empty[SourceAssignmentIds]
           // Period key: for monthly granularity use "YYYY/MM" per source file;
           // for annual use yearStr; quarterly not yet implemented (falls back to yearStr).
           val filePeriodKey = if (granularity == "monthly")
@@ -1362,6 +1693,10 @@ object standardizeAndSort {
           fileDataLines = 0L; fileBlank = 0L
           fileSource = sourceRows; fileUnmatched = unmatchedRef
           try {
+            if (!parseOnly && identityMode && recType == "R") {
+              remitters = params.get("remitterInputs")
+                .map(root => new SourceAssignmentIds(new File(root, relativePath + ".ids")))
+            }
             val lines = src.getLines()
             if (!lines.hasNext) { /* empty file */ }
             else {
@@ -1401,16 +1736,22 @@ object standardizeAndSort {
                       sourceRows += 1
                       jrnlID     += 1
                       if (!parseOnly) {
-                        val relative = new File(inPath).toPath.toAbsolutePath.normalize()
-                          .relativize(inFile.toPath.toAbsolutePath.normalize()).toString.replace(File.separatorChar, '/')
                         val provenance = SourceRecord(if (recType == "E") cols(7) else "",
-                          locator("VARawFiles/" + relative, rowNum - 1L))
+                          locator(relativePath, rowNum - 1L))
+                        val contract = contracts.map(_.next(rowNum - 1L))
+                        val remitter = remitters.map(ids => identity.get.preparedRemitter(ids.next(rowNum - 1L)))
+                        def withContract(row: String): String = contract.fold(row)(assignContract(row, _))
                         val pairs = buildJEPairsAPA(normalized, recType, vendorMap, ref.objectClassByKey,
                                                     accountingRule, filePeriodKey, acctDate, jrnlID, provenance)
                         pairOutput match {
-                          case Some(emit) => emit(pairs.map(_._1).toVector);sjeRows+=pairs.size
+                          case Some(emit) => emit(pairs.map(p=>withContract(p._1)).toVector);sjeRows+=pairs.size
                           case None => for ((rowStr, _, _) <- pairs) {
-                            chunk += rowStr
+                            val sourceName = if (recType == "E") normalized(4) else ""
+                            val assigned = remitter match {
+                              case Some(id) => id + rowStr.substring(rowStr.indexOf(','))
+                              case None => identity.fold(rowStr)(_.rekey(rowStr, normalized(0), assignAgency, recType == "R", sourceName))
+                            }
+                            chunk += withContract(assigned)
                             sjeRows += 1
                             if (chunk.size >= chunkSize) flushChunk()
                           }
@@ -1420,8 +1761,12 @@ object standardizeAndSort {
                 }
               }
             }
+            contracts.foreach(_.requireComplete())
+            remitters.foreach(_.requireComplete())
           } finally {
             src.close()
+            contracts.foreach(_.close())
+            remitters.foreach(_.close())
             rejects.foreach { p => p.flush(); val error = p.checkError(); p.close(); require(!error, "APA reject evidence write failed") }
           }
           // Reconciliation: data_lines (file lines minus header) = source + unresolved_ref + blank.
@@ -1500,6 +1845,7 @@ object standardizeAndSort {
       }
     }
 
+    identity.foreach(_.write(identityPath))
     println("*" * 100)
     println(s"Process End Time: ${java.util.Calendar.getInstance.getTime}")
     println("*" * 100)

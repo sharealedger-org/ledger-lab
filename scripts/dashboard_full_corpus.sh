@@ -14,6 +14,87 @@
 # time (chain_end - chain_start in the wall-clock record, mean of the last 3 years) when available, so it includes non-engine
 # overhead; otherwise the sum of step times. 5v starts when every prep has committed and may overlap posting; it is shown but not
 # projected. Ignores contention changes as lanes drain, and later fiscal years are larger, so treat it as an estimate.
+
+# Shared by the HTML and terminal dashboards. Use only the selected run's receipts.
+dashboard_lifecycle() {
+  local wall="${1:-/dev/null}" markers="$2" years="$3" output="$4"
+  local synthetic="${VA_SYNTHETIC_RUN:-}" aim="${VA_AIM_RUN:-}" cleanup="${VA_CLEANUP_RUN:-}"
+  local state detail step events='' year count=0 total=0
+  if [[ -n "$synthetic" ]]; then
+    state=Queued; detail=''
+    step=$(cat "$synthetic/STATUS" 2>/dev/null || true)
+    case "$step" in
+      generate) state=Running; detail='Generating source records' ;;
+      early_inspection|later_inspection|source_assessment) state=Running; detail='Checking generated inputs' ;;
+    esac
+    if [[ -s "$synthetic/generated_input_sha256.txt" || -s "$synthetic/CORPUS_EVALUATED" ]]; then
+      state=Done; detail=''
+    fi
+    if [[ -f "$synthetic/FAILED" && "$state" != Done ]]; then state=Failed; fi
+    printf 'Synthetic generation\t%s\t%s\n' "$state" "$detail"
+  fi
+
+  if [[ "${VA_DASHBOARD_CORPUS:-1}" != 0 ]]; then
+    [[ -r "$wall" ]] && events=$(awk -F, 'NF >= 3 && $1 ~ /^[a-z_0-9]+$/ { print $1 }' "$wall")
+    state=Queued
+    if [[ "$events" == *corpus_start* ]]; then state=Running; fi
+    if [[ "$events" == *$'\n'corpus_end || "$events" == corpus_end ]]; then state=Done; fi
+    if [[ -n "$markers" ]] && compgen -G "$markers/*.fail" >/dev/null; then state=Failed; fi
+    if [[ "$events" == *corpus_end_FAILED* ]]; then state=Failed; fi
+    printf 'Measured corpus\t%s\t%s\n' "$state" 'SJE generation, posting and financial controls'
+
+    state=Queued
+    if [[ "$events" == *views_start* ]]; then state=Running; fi
+    if [[ "$events" == *views_end* ]]; then state=Done; fi
+    if [[ -n "$markers" && -f "$markers/views.fail" ]]; then state=Failed; fi
+    printf 'Cross-year reporting\t%s\t%s\n' "$state" 'SJE views'
+
+    if [[ -r "$wall" ]] && grep -q ' il_layout=expanded' "$wall"; then
+      state=Queued
+      for year in ${years//,/ }; do
+        total=$((total + 1))
+        if [[ -s "$output/IL_CONTROLS/FY$year/REPORT_COMPLETE" ]]; then count=$((count + 1)); fi
+      done
+      if [[ "$events" == *il_controls_start* ]]; then state=Running; fi
+      if (( total > 0 && count == total )); then state=Done; fi
+      if [[ -n "$markers" ]] && compgen -G "$markers/il_controls_*.fail" >/dev/null; then state=Failed; fi
+      printf 'Expanded ledger checksums\t%s\t%d of %d years verified\n' "$state" "$count" "$total"
+    fi
+    if [[ "$events" == *synthetic_financial_checks_start* ]]; then
+      state=Running
+      if [[ "$events" == *synthetic_financial_checks_end* ]]; then
+        state=Done
+      elif [[ "$events" == *corpus_end_FAILED* ]]; then
+        state=Failed
+      fi
+      printf 'Source financial controls\t%s\t%s\n' "$state" 'Reconciliation to generated inputs'
+    fi
+  fi
+
+  if [[ -n "$aim" ]]; then
+    state=Queued; detail=''
+    step=$(cat "$aim/STATUS" 2>/dev/null || true)
+    case "$step" in
+      financial_[0-9][0-9]) state=Running; detail="FY20${step#financial_}" ;;
+      sorts_finishing) state=Running; detail='Finishing preparation' ;;
+      aim_validation) state=Running; detail='Validating AIM outputs' ;;
+      complete) state=Done ;;
+    esac
+    if [[ -f "$aim/FAILED" ]]; then state=Failed; fi
+    printf 'AIM\t%s\t%s\n' "$state" "$detail"
+  fi
+
+  if [[ -n "$cleanup" ]]; then
+    state=Queued
+    if [[ -f "$cleanup/cleanup_inputs.tsv" ]]; then state=Running; fi
+    if [[ -s "$cleanup/CLEANUP_COMPLETE" ]]; then state=Done; fi
+    if [[ -f "$cleanup/FAILED" ]]; then state=Failed; fi
+    printf 'Post-AIM cleanup\t%s\t%s\n' "$state" 'Superseded generations'
+  fi
+}
+
+[[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
+
 L="${VA_LOGS:-$HOME/workspace/va_fresh_logs}"; O="${VA_OUT:-$HOME/workspace/va_fresh_root/output_full}"   # VA_LOGS / VA_OUT override for a test root
 N="${1:-30}"
 
@@ -60,8 +141,9 @@ cell() {  # prints the cell text for the current ST/SV
 
 STEPS=(ttl 2p 2m 3 20 21)
 while true; do
-  M=$(ls -dt "$L"/markers_* 2>/dev/null | head -n 1)
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1)
+  M=''
+  if [[ -n "$W" ]]; then M="$L/markers_${W##*corpus_wallclock_}"; M="${M%.csv}"; fi
   YEARS=$(sed -nE 's/^# years=([0-9,]+).*/\1/p' "$W" 2>/dev/null)
   YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p' "$W" 2>/dev/null); LANES="${LANES:-4}"
@@ -119,6 +201,16 @@ while true; do
   eta=$post_rem; (( je_fin > eta )) && eta=$je_fin
 
   clear
+  printf 'Run stages\n'
+  while IFS=$'\t' read -r label state detail; do
+    printf '  %-27s %-8s %s\n' "$label" "$state" "$detail"
+  done < <(dashboard_lifecycle "$W" "$M" "$YEARS" "$O")
+  printf '\n'
+  if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then
+    [[ "$N" == 0 ]] && break
+    sleep "$N"
+    continue
+  fi
   # read parallelism config from wallclock header
   printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n' "$(date '+%H:%M:%S')" \
     "$(awk -v e=$(( now - ${T0:-$now} )) 'BEGIN{printf "%d:%02d:%02d", e/3600, (e%3600)/60, e%60}')" \
@@ -231,11 +323,12 @@ while true; do
   }
 
 
-  # Row: MILM output checklist  (5 files across 3+state columns, two rows of ~2-3 each)
-  printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
-  printf '| '; fcell aim_by_vendor.csv; printf '| MILM (1/2)\n'
-  printf '       | '; fcell aim_tuples.csv; printf '| '; fcell aim_residuals.csv
-  printf '| %-12s | MILM (2/2)\n' '-'
+  if [[ -d "$O/REPORT" ]]; then
+    printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
+    printf '| '; fcell aim_by_vendor.csv; printf '| Report artifacts\n'
+    printf '       | '; fcell aim_tuples.csv; printf '| '; fcell aim_residuals.csv
+    printf '| %-12s | Report artifacts\n' '-'
+  fi
 
   printf -- '-------+--------------+--------------+--------------+---------------\n'
 

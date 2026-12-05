@@ -45,6 +45,53 @@ SHA-256 verification, run `bash scripts/download_corpus_zenodo.sh --data-root <d
 repo>`; record IDs and test status are in
 [`docs/RUNTIME_DATA_LAYOUT.md`](docs/RUNTIME_DATA_LAYOUT.md).
 
+### Synthetic source preparation and corpus execution
+
+Reuse an existing verified download when it is already available. Synthetic
+source generation is preparation outside the measured corpus run. It produces
+fictional source records, reference and assignment tables, and input manifests.
+The generator configuration defines the generated fiscal years and population.
+
+```bash
+bash scripts/run_phase2_corpus.sh --generate-only \
+  --config /absolute/path/to/generation-config.csv \
+  --out /absolute/path/to/new-synthetic-run
+```
+
+This mode stops after source checks and writes `STATUS=generated`. The next
+corpus run starts from the committed `inputs/` after checking the generation
+and assignment manifests. The measured financial path includes the Scala
+transformation of those inputs into SJEs wherever that process requires
+them. The selected materialization profile determines whether SJEs are
+persisted or passed directly to the next process. AIM consumes the committed
+corpus outputs after financial and reporting controls pass.
+
+For the opaque-identity synthetic corpus path, pass the committed `inputs/`
+as `run_full_corpus.sh --root`, supply its sibling
+`generated_input_sha256.txt` with `--generatedInputReceipt`, and pass the frozen
+literal-to-opaque registry with `--identityMap`. Use `--ttlType B` and the
+configured synthetic fiscal years. The launcher verifies the generated
+financial inputs before admission and reconciles the resulting journal pairs
+to source lineage before reporting completion.
+
+For AIM reporting on committed monthly `--ilLayout expanded` outputs, pass
+the fiscal-year directories to `scripts/run_reporting.sh`. Use
+`--inputOrder expanded-il` with the generated vendor, contract, and remitter
+dimensions. The report verifies the posted ledger checksums as it reads the
+balances and publishes its output only after extract and reduce complete.
+The generated contract dimension begins with `ipid,contract_id` and
+arrives in that order for the same k-way merge.
+
+```bash
+bash scripts/run_reporting.sh --inputOrder expanded-il \
+  --inPaths "$corpus_output/FY31,$corpus_output/FY32" \
+  --outPath "$new_aim_report" \
+  --refPath "$generated_inputs" \
+  --vendorMaster "$generated_inputs/VendorMaster.csv" \
+  --contractDimensions "$generated_inputs/ContractDimension.csv" \
+  --remitterDimensions "$generated_inputs/RemitterDimension.csv"
+```
+
 ## Research Questions
 
 - How do compute, retained data, and reconciliation obligations change as capabilities and

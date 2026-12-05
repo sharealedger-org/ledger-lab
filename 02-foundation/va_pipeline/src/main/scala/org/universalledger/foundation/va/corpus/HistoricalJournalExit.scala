@@ -34,7 +34,10 @@ final class HistoricalJournalExit(objects:File,out:File,year:Int,
   private var emittedRows=0L
   def rows:Long=emittedRows
 
-  def apply(group:Vector[Vector[String]]):Vector[Vector[String]]={
+  def apply(group:Vector[Vector[String]]):Vector[Vector[String]]=
+    apply(group,StablePartyIdentity.observedVendor)
+
+  private[corpus] def apply(group:Vector[Vector[String]], observedIdentity:String=>String):Vector[Vector[String]]={
     require(group.size==2 && group.forall(_.size==39) && group.map(_(31)).toSet==Set("D","O"),"Expected exactly one nominal and one offset per source")
     val d=group.find(_(31)=="D").get;val o=group.find(_(31)=="O").get
     require(d(35)==o(35) && d(35).startsWith("SRC1:") && d(35).length<=2048,"Source group lineage mismatch")
@@ -46,7 +49,7 @@ final class HistoricalJournalExit(objects:File,out:File,year:Int,
       IdentityAuditSummary.candidateClass(d(8))=="source_name_candidate_not_legal_identity" &&
       dates(d(24)).sourceDate.exists(x=>SyntheticCalendar.fiscalYear(x)==year) && BigDecimal(d(25))!=0
     val(vendor,actor,kind)=if(eligible){val(v,a,_)=ReassignedRouting.supplier(seed,population,d(12),category,d(8));(v,a,"reassigned_activity")}
-      else(StablePartyIdentity.observedVendor(d(0)),"",if(StablePartyIdentity.unresolved(d(0)))"unresolved_preserved"else"observed_rekeyed")
+      else(observedIdentity(d(0)),"",if(StablePartyIdentity.unresolved(d(0)))"unresolved_preserved"else"observed_rekeyed")
     counters(kind)+=1
     row(lineage,d(35),d(0),vendor,kind,actor,Version)
     if(!recent.containsKey(vendor)){

@@ -18,9 +18,14 @@
 #                          Default: IN_PATH, else IN_PATH/payment when it has the file.
 #    -o, --outPath  DIR    Output data root (default: /VAdata/data/)
 #    -y, --years    LIST   Comma-separated two-digit fiscal years (default: 03)
+#                          e.g. --years 03,04,05
 #        --ttlType  E|R|B APA expenditure, revenue, or both (default: E).
 #        --vendorMaster FILE Explicit existing identity/name master for TTL and step 2.
-#                          e.g.  --years 03,04,05
+#        --identityMode legacy|opaque  Opaque mode writes IdentityCrosswalkFY*.csv.
+#                           Use --steps ttl, 2p, or ttl,2p,2m,3,20.
+#        --identityMap FILE Phase 1 identity registry. Required for opaque PO.
+#        --agencyUnattributed Assign agency-grain financial rows an opaque unattributed ID.
+#        --ilLayout legacy|expanded  Expanded IL uses the 18-field key and embedded movement measures.
 #        VA_PIPELINE_CLASSPATH  Optional exported sbt runtime classpath. When set,
 #                          launch compiled LedgerApp directly instead of sbt.
 #    -s, --steps    LIST   Comma-separated step numbers to run   (default: 2,3)
@@ -131,6 +136,10 @@ SEED_FROM_COMMITTED="N"
 VIEW_IN_PATHS=""
 TTL_TYPE="E"
 VENDOR_MASTER=""
+IDENTITY_MODE="legacy"
+IL_LAYOUT="legacy"
+AGENCY_UNATTRIBUTED="false"
+IDENTITY_MAP=""
 
 # ── arg parsing ───────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
@@ -151,12 +160,46 @@ while [[ $# -gt 0 ]]; do
     --viewInPaths) VIEW_IN_PATHS="$2"; shift 2 ;;
     --ttlType)     TTL_TYPE="$2"; shift 2 ;;
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
+    --identityMode) IDENTITY_MODE="$2"; shift 2 ;;
+    --ilLayout) IL_LAYOUT="$2"; shift 2 ;;
+    --agencyUnattributed) AGENCY_UNATTRIBUTED="true"; shift ;;
+    --identityMap) IDENTITY_MAP="$2"; shift 2 ;;
     -h|--help)     grep '^#' "$0" | sed 's/^# \{0,2\}//'; exit 0 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
 done
 
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
+case "$IDENTITY_MODE" in legacy|opaque) ;; *) echo "--identityMode must be legacy or opaque" >&2; exit 1 ;; esac
+case "$IL_LAYOUT" in legacy|expanded) ;; *) echo "--ilLayout must be legacy or expanded" >&2; exit 1 ;; esac
+if [[ "$IL_LAYOUT" == expanded ]]; then
+  [[ "$PERIOD_GRANULARITY" == monthly ]] || { echo "Expanded IL requires monthly periods" >&2; exit 1; }
+  case "$STEPS" in
+    ttl,2p,2m|ttl,2p,2m,3,20)
+      [[ "$IDENTITY_MODE" == opaque ]] || { echo "Expanded preparation requires opaque identities" >&2; exit 1; }
+      ;;
+    3,20,21)
+      [[ "$SEED_FROM_COMMITTED" == Y ]] || { echo "Expanded posting requires --seedFromCommitted" >&2; exit 1; }
+      ;;
+    5v) ;;
+    *) echo "Unsupported steps for expanded IL: $STEPS" >&2; exit 1 ;;
+  esac
+fi
+[[ "$AGENCY_UNATTRIBUTED" == false || "$IDENTITY_MODE" == opaque ]] ||
+  { echo "--agencyUnattributed requires opaque identity mode" >&2; exit 1; }
+if [[ "$IDENTITY_MODE" == opaque ]]; then
+  case "$STEPS" in
+    ttl) ;;
+    2p|ttl,2p,2m|ttl,2p,2m,3,20)
+      [[ -n "$IDENTITY_MAP" ]] || { echo "Opaque PO identity requires --identityMap" >&2; exit 1; }
+      ;;
+    *) echo "Opaque identity requires --steps ttl, 2p, ttl,2p,2m, or ttl,2p,2m,3,20" >&2; exit 1 ;;
+  esac
+fi
+if [[ -n "$IDENTITY_MAP" ]]; then
+  [[ -f "$IDENTITY_MAP" ]] || { echo "Identity map not found: $IDENTITY_MAP" >&2; exit 1; }
+  IDENTITY_MAP="$(cd "$(dirname "$IDENTITY_MAP")" && pwd)/$(basename "$IDENTITY_MAP")"
+fi
 WINDOWS_RESOURCE_METRICS="${VA_WINDOWS_RESOURCE_METRICS:-0}"
 case "$WINDOWS_RESOURCE_METRICS" in 0|1) ;; *) echo "VA_WINDOWS_RESOURCE_METRICS must be 0 or 1" >&2; exit 1 ;; esac
 if [[ "$WINDOWS_RESOURCE_METRICS" == 1 ]]; then
@@ -274,14 +317,17 @@ commit_attempt() {
   else
     mv "$next_link" "$final_dir"
   fi
-  # Prune old generations after a successful commit (keep last 2).
-  prune_old_generations "$ATTEMPT_ROOT" 2
+  if [[ "${VA_DEFER_GENERATION_CLEANUP:-0}" == 1 ]]; then
+    echo "[retention] Generations retained for AIM and post-run cleanup: $ATTEMPT_ROOT"
+  else
+    prune_old_generations "$ATTEMPT_ROOT" 2
+  fi
 }
 
 # Prune old generations — keep the two most recent run_* directories plus the
 # one currently symlinked from the committed path.  Legacy.* directories older
 # than the retained run_* dirs are also removed.
-# Called automatically at the end of commit_attempt.
+# Called on commit for standalone runs that retain their existing policy.
 prune_old_generations() {
   local attempt_root="$1"
   local keep="${2:-2}"        # number of run_* dirs to keep (default: 2)
@@ -443,7 +489,8 @@ run_step() {
   log "START  step=$step  year=$year  quarter=$quarter"
 
   local vm_arg=""
-  if [[ "$step" == "2" || "$step" == "ttl" ]]; then
+  if [[ "$step" == "2" || "$step" == "ttl" ||
+        ( "$IDENTITY_MODE" == opaque && ( "$step" == "2p" || "$step" == "2m" ) ) ]]; then
     local vm_candidate
     for vm_candidate in \
       "$VENDOR_MASTER" \
@@ -592,24 +639,16 @@ run_step() {
   local start_epoch
   start_epoch=$(date +%s)
 
-  # Capture output while still streaming it to terminal.
-  # On Windows Git Bash (uname -s = MINGW*), /dev/stderr does not exist —
-  # use a temp file for tee so the output is still captured in $out.
+  # Capture engine output while relaying it through the inherited stderr descriptor.
+  relay_engine_output() {
+    local line
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      printf '%s\n' "$line"
+      printf '%s\n' "$line" >&2
+    done
+  }
   local out
-  local time_mode=""
-  local _tee_target
-  local _uname
-  _uname=$(uname -s 2>/dev/null)
-  if [[ "$_uname" == MINGW* || "$_uname" == MSYS* || "$_uname" == CYGWIN* ]]; then
-    _tee_target=$(mktemp)
-  else
-    _tee_target=/dev/stderr
-  fi
-  if [[ "$(uname -s 2>/dev/null)" == "Darwin" && -x /usr/bin/time ]]; then
-    time_mode="macos"
-  elif /usr/bin/time --version >/dev/null 2>&1; then
-    time_mode="gnu"
-  fi
+  local time_mode="$PIPELINE_TIME_MODE"
   # Convert POSIX paths to Windows drive-qualified paths for the JVM (Git Bash on Windows)
   local jvm_in_path jvm_out_path
   jvm_in_path="$(to_jvm_path "$IN_PATH")"
@@ -636,7 +675,25 @@ run_step() {
     [[ -n "$ref_arg" ]] && jvm_ref_arg=" --refPath $(cygpath -m "${ref_arg#* --refPath }")"
   fi
 
-  local period_arg=" --periodGranularity $PERIOD_GRANULARITY"
+  local period_arg=" --periodGranularity $PERIOD_GRANULARITY --ilLayout $IL_LAYOUT"
+  local jvm_identity_map=""
+  local jvm_contract_inputs=""
+  local jvm_remitter_inputs=""
+  if [[ "$step" == "ttl" || "$step" == "2p" || "$step" == "2m" ]]; then
+    period_arg+=" --identityMode $IDENTITY_MODE"
+    period_arg+=" --agencyUnattributed $AGENCY_UNATTRIBUTED"
+    if [[ -n "$IDENTITY_MAP" ]]; then
+      jvm_identity_map="$(to_jvm_path "$IDENTITY_MAP")"
+    fi
+  fi
+  if [[ "$IDENTITY_MODE" == opaque && ( "$step" == ttl || "$step" == 2p ) &&
+        -d "$(dirname "${IN_PATH%/}")/contract_inputs" ]]; then
+    jvm_contract_inputs="$(to_jvm_path "$(dirname "${IN_PATH%/}")/contract_inputs")"
+  fi
+  if [[ "$IDENTITY_MODE" == opaque && "$step" == ttl &&
+        -f "$(dirname "${IN_PATH%/}")/REMITTER_POSTING_READY" ]]; then
+    jvm_remitter_inputs="$(to_jvm_path "$(dirname "${IN_PATH%/}")/remitter_inputs")"
+  fi
   if [[ "$step" == "ttl" ]]; then
     period_arg+=" --type $TTL_TYPE"
     log "INPUT  step=ttl type=$TTL_TYPE vendorMaster=${vm_arg#* --vendormaster }"
@@ -666,11 +723,17 @@ run_step() {
   if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
     read -r -a engine_args <<< "$run_args"
     [[ -z "$jvm_view_paths" ]] || engine_args+=(--inPaths "$jvm_view_paths")
+    [[ -z "$jvm_identity_map" ]] || engine_args+=(--identityMap "$jvm_identity_map")
+    [[ -z "$jvm_contract_inputs" ]] || engine_args+=(--contractInputs "$jvm_contract_inputs")
+    [[ -z "$jvm_remitter_inputs" ]] || engine_args+=(--remitterInputs "$jvm_remitter_inputs")
     engine_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
     [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || engine_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
     engine_command+=(org.universalledger.foundation.va.ledger.LedgerApp "${engine_args[@]}")
   else
     [[ -z "$jvm_view_paths" ]] || run_args+=" --inPaths \"$jvm_view_paths\""
+    [[ -z "$jvm_identity_map" ]] || run_args+=" --identityMap \"$jvm_identity_map\""
+    [[ -z "$jvm_contract_inputs" ]] || run_args+=" --contractInputs \"$jvm_contract_inputs\""
+    [[ -z "$jvm_remitter_inputs" ]] || run_args+=" --remitterInputs \"$jvm_remitter_inputs\""
     engine_command=(sbt -batch "run $run_args")
   fi
   while true; do
@@ -678,13 +741,16 @@ run_step() {
     rc=0
     if [[ "$time_mode" == "macos" ]]; then
       out=$(cd "$SBT_PROJECT" && /usr/bin/time -l "${engine_command[@]}" \
-        2>&1 | tee "$_tee_target") || rc=$?
+        2>&1 | relay_engine_output) || rc=$?
     elif [[ "$time_mode" == "gnu" ]]; then
       out=$(cd "$SBT_PROJECT" && /usr/bin/time -v "${engine_command[@]}" \
-        2>&1 | tee "$_tee_target") || rc=$?
+        2>&1 | relay_engine_output) || rc=$?
+    elif [[ "$time_mode" == "portable" ]]; then
+      out=$(cd "$SBT_PROJECT" && /usr/bin/time -p "${engine_command[@]}" \
+        2>&1 | relay_engine_output) || rc=$?
     else
       out=$(cd "$SBT_PROJECT" && "${engine_command[@]}" \
-        2>&1 | tee "$_tee_target") || rc=$?
+        2>&1 | relay_engine_output) || rc=$?
     fi
     if [[ $rc -ne 0 && $launch_attempt -lt $launch_max && "$out" == *"ServerAlreadyBootingException"* ]]; then
       log "RETRY  step=$step year=$year sbt boot-socket collision (rc=$rc); launch attempt $launch_attempt of $launch_max, retrying"
@@ -694,14 +760,9 @@ run_step() {
     break
   done
   if [[ $rc -ne 0 ]]; then
-    if [[ "$_tee_target" != /dev/stderr ]]; then
-      [[ ! -s "$_tee_target" ]] || cat "$_tee_target" >&2
-      rm -f "$_tee_target"
-    fi
     exit "$rc"
   fi
   # Clean up temp tee file if we used one (non-stderr path)
-  [[ "$_tee_target" != /dev/stderr ]] && rm -f "$_tee_target"
   local end_epoch
   end_epoch=$(date +%s)
   local elapsed=$(( end_epoch - start_epoch ))
@@ -742,6 +803,9 @@ run_step() {
     [[ "$rss_kb" =~ ^[0-9]+$ ]] && LAST_PEAK_RSS_BYTES=$((rss_kb * 1024))
     LAST_CPU_USER_S=$(printf '%s\n' "$out" | awk -F': ' '/User time \(seconds\)/ { print $2; exit }')
     LAST_CPU_SYSTEM_S=$(printf '%s\n' "$out" | awk -F': ' '/System time \(seconds\)/ { print $2; exit }')
+  elif [[ "$time_mode" == "portable" ]]; then
+    LAST_CPU_USER_S=$(printf '%s\n' "$out" | awk '$1 == "user" { print $2; exit }')
+    LAST_CPU_SYSTEM_S=$(printf '%s\n' "$out" | awk '$1 == "sys" { print $2; exit }')
   fi
   [[ "$LAST_PEAK_RSS_BYTES" =~ ^[0-9]+$ ]] || LAST_PEAK_RSS_BYTES=""
   [[ "$LAST_PEAK_FOOTPRINT_BYTES" =~ ^[0-9]+$ ]] || LAST_PEAK_FOOTPRINT_BYTES=""
@@ -956,6 +1020,12 @@ if [[ "$SEED_FROM_COMMITTED" == "Y" ]]; then
     echo "ERROR: --seedFromCommitted but nothing committed at $COMMITTED_OUT_PATH" >&2
     exit 1
   fi
+  if [[ "$IL_LAYOUT" == expanded &&
+        ( ! -f "$COMMITTED_OUT_PATH/journal_layout.txt" ||
+          "$(cat "$COMMITTED_OUT_PATH/journal_layout.txt")" != expanded ) ]]; then
+    echo "ERROR: expanded posting requires a committed expanded journal" >&2
+    exit 1
+  fi
   for seed_item in "${COMMITTED_OUT_PATH%/}"/*; do
     seed_name="$(basename "$seed_item")"
     if [[ -d "$seed_item" ]]; then
@@ -980,8 +1050,21 @@ for year in ${YEARS//,/ }; do
     cp "$OUT_PATH/LDGR20${year}.csv" "$OUT_PATH/LDGR20${year}_OPENING.csv"
   fi
 done
+if [[ "$IL_LAYOUT" == expanded && "$STEPS" == ttl,2p,2m ]]; then
+  printf '%s\n' expanded > "$OUT_PATH/journal_layout.txt"
+fi
 init_cost_surface "$COST_SURFACE"
 RUN_TS=$(date '+%Y-%m-%d %H:%M:%S')
+PIPELINE_TIME_MODE=""
+if [[ "$(uname -s 2>/dev/null)" == "Darwin" && -x /usr/bin/time ]]; then
+  if /usr/bin/time -l /usr/bin/true >/dev/null 2>&1; then
+    PIPELINE_TIME_MODE="macos"
+  elif /usr/bin/time -p /usr/bin/true >/dev/null 2>&1; then
+    PIPELINE_TIME_MODE="portable"
+  fi
+elif /usr/bin/time --version >/dev/null 2>&1; then
+  PIPELINE_TIME_MODE="gnu"
+fi
 RUN_START_EPOCH=$(date +%s)
 TOTAL_COMPUTE_S=0
 
@@ -1001,6 +1084,11 @@ log "  inPath  = $IN_PATH"
 log "  outPath = $OUT_PATH"
 log "  years   = $YEARS"
 log "  steps   = $STEPS"
+log "  resource_timing = ${PIPELINE_TIME_MODE:-unavailable}"
+log "  identity_mode   = $IDENTITY_MODE"
+log "  il_layout       = $IL_LAYOUT"
+log "  agency_unattributed = $AGENCY_UNATTRIBUTED"
+[[ -z "$IDENTITY_MAP" ]] || log "  identity_map    = $IDENTITY_MAP"
 log "  logFile = $LOG_FILE"
 log "======================================================================"
 
@@ -1008,6 +1096,15 @@ IFS=',' read -ra YEAR_LIST <<< "$YEARS"
 IFS=',' read -ra STEP_LIST <<< "$STEPS"
 
 for year in "${YEAR_LIST[@]}"; do
+  if [[ "$IDENTITY_MODE" == opaque && "$STEPS" == ttl,2p,2m* ]]; then
+    short_year="${year: -2}"
+    for existing in "$OUT_PATH/SortedJEFY${short_year}"*.csv \
+                    "$OUT_PATH/IdentityCrosswalkFY20${short_year}"*.csv \
+                    "$OUT_PATH/VendorMasterFY20${short_year}.csv" \
+                    "$OUT_PATH/LDGR20${short_year}.csv" "$OUT_PATH/GL20${short_year}.csv"; do
+      [[ ! -e "$existing" ]] || { log "ERROR: opaque chain requires fresh fiscal-year outputs ($existing exists)"; exit 1; }
+    done
+  fi
   log "------  Year $year  -------------------------------------------------------"
   for step in "${STEP_LIST[@]}"; do
     run_step "$step" "$year"
@@ -1163,6 +1260,7 @@ bash "$SCRIPT_DIR/write_canonical_evidence.sh" \
   --workload-profile "$WORKLOAD_PROFILE" \
   --materialization-profile "$MATERIALIZATION_PROFILE" \
   --period-granularity "$COST_PERIOD_GRANULARITY" \
+  --il-layout "$IL_LAYOUT" \
   --ldgr-row-count "$LDGR_ROW_COUNT" \
   --ldgr-file-bytes "$LDGR_FILE_BYTES" \
   --view-file-bytes "$VIEW_FILE_BYTES" \

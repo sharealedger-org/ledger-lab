@@ -2,10 +2,11 @@
 # Expanded analytical reporting only: distinct JVMs for 5v extract and 5r spill reduction.
 # No source transformation, accounting logic, posting, or cost-curve mutation in this wrapper.
 # Usage: run_reporting.sh --inPaths DIR[,DIR] --outPath NEW_DIR [--vendorMaster CSV]
-# Optional: --contractDimensions CSV --refPath DIR --packetVendors ID[,ID]
+# Optional: --contractDimensions CSV --remitterDimensions CSV --refPath DIR --packetVendors ID[,ID]
 # --spillRows N --aggregateKeys N --mergeFanIn N --maxFeatureKeys N
 # --maxIndexedBlocks N --maxRecordBytes N --maxReferenceBytes N --maxInputs N
 # --balanceBasis period_movements|opening_plus_movements --openingFiles FILE[,FILE]
+# --inputOrder indexed|presorted|expanded-il
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
@@ -28,9 +29,9 @@ while [[ $# -gt 0 ]]; do
     --outPath) out="$value" ;;
     --inPaths) inputs="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
-    --inputOrder|--vendorMaster|--contractDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
+    --inputOrder|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
       case "$key" in
-        --vendorMaster|--contractDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
+        --vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
         --openingFiles) value="$(to_jvm_paths "$value")" ;;
       esac
       direct_options+=("$key" "$value")
@@ -91,6 +92,10 @@ record_stage() {
     system="$(sed -n 's/^[[:space:]]*System time (seconds): //p' "$log")"
     peak="$(sed -n 's/^[[:space:]]*Maximum resident set size (kbytes): //p' "$log")"
     [[ ! "$peak" =~ ^[0-9]+$ ]] || peak="$((peak*1024))"
+  elif [[ "$(uname -s)" == Darwin ]]; then
+    user="$(awk '$2=="real" && $4=="user" {print $3} $1=="user" {print $2}' "$log")"
+    system="$(awk '$4=="user" && $6=="sys" {print $5} $1=="sys" {print $2}' "$log")"
+    peak="$(awk '/maximum resident set size/ {print $1}' "$log")"
   fi
   printf '%s,%s,%s,%s,%s,%s\n' "$stage" "$pid" "$elapsed" "$user" "$system" "$peak" > "$attempt/metric-$stage.csv"
 }
@@ -104,10 +109,12 @@ run_stage() {
   fi
   local start=$SECONDS
   engine=(bash "$repo/scripts/with_job_slot.sh" "reporting_$stage" "${engine[@]}")
-  if [[ "$(uname -s)" == Darwin ]]; then
+  if [[ "$(uname -s)" == Darwin ]] && /usr/bin/time -l /usr/bin/true >/dev/null 2>&1; then
     (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l "${engine[@]}") > "$attempt/$stage.log" 2>&1
   elif /usr/bin/time --version >/dev/null 2>&1; then
     (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -v "${engine[@]}") > "$attempt/$stage.log" 2>&1
+  elif /usr/bin/time -p /usr/bin/true >/dev/null 2>&1; then
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -p "${engine[@]}") > "$attempt/$stage.log" 2>&1
   else
     (cd "$repo/02-foundation/va_pipeline" && "${engine[@]}") > "$attempt/$stage.log" 2>&1
   fi

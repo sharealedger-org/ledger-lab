@@ -15,7 +15,8 @@ object FusedFinancialYear {
       options:Map[String,String]=Map.empty):Unit={
     require(year>=2003 && year<=2016)
     val exploratory=options.getOrElse("exploratoryCandidate","false").toBoolean
-    val profile=if(exploratory) "phase2-fused-exploratory" else "phase2-fused-v1"
+    val baselineProfile=if(exploratory) "phase2-fused-exploratory" else "phase2-fused-v1"
+    val profile=if(options.contains("identityMap")) baselineProfile+"-s3" else baselineProfile
     val old=f"${year%100}%02d";val fresh=f"${(year+28)%100}%02d"
     val attempt=new File(out.getPath+".attempt")
     require(!out.exists() && !attempt.exists() && attempt.mkdirs())
@@ -35,7 +36,8 @@ object FusedFinancialYear {
       val gl=if(input.historical)nativeGL else wholeGL
       pair.foreach(r=>gl.accept(r.toArray))
     },options.getOrElse("sortChunk","100000").toInt,
-      options.getOrElse("sortBytes",(32L*1024*1024).toString).toLong,options.getOrElse("mergeFanIn","16").toInt)
+      options.getOrElse("sortBytes",(32L*1024*1024).toString).toLong,options.getOrElse("mergeFanIn","16").toInt,
+      options.get("identityMap").map(new File(_)))
     status("native_gl_controls_"+old)
     nativeGL.finish();wholeGL.finish()
     Vector(native,whole).foreach{dir=>Files.copy(new File(source,"source_controls.csv").toPath,new File(dir,"source_controls.csv").toPath)}

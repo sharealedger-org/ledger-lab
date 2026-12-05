@@ -18,6 +18,7 @@ LOG_FILE=""
 WORKLOAD_PROFILE="legacy"
 MATERIALIZATION_PROFILE="unspecified"
 PERIOD_GRANULARITY="annual"
+IL_LAYOUT="legacy"
 STATUS="complete"
 LDGR_ROW_COUNT="0"
 LDGR_FILE_BYTES="0"
@@ -42,6 +43,7 @@ while [[ $# -gt 0 ]]; do
     --workload-profile) WORKLOAD_PROFILE="$2"; shift 2 ;;
     --materialization-profile) MATERIALIZATION_PROFILE="$2"; shift 2 ;;
     --period-granularity) PERIOD_GRANULARITY="$2"; shift 2 ;;
+    --il-layout) IL_LAYOUT="$2"; shift 2 ;;
     --ldgr-row-count) LDGR_ROW_COUNT="$2"; shift 2 ;;
     --ldgr-file-bytes) LDGR_FILE_BYTES="$2"; shift 2 ;;
     --view-file-bytes) VIEW_FILE_BYTES="$2"; shift 2 ;;
@@ -51,6 +53,13 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1" >&2; exit 1 ;;
   esac
 done
+
+JOURNAL_SORT_KEY="instrument,ledger,journal,book,agency,fund,object,product,nominal,alt,currency-source,currency-type-source,currency-target,currency-type-target,fiscal-period"
+JOURNAL_SORT_SPEC="SortedJE"
+if [[ "$IL_LAYOUT" == expanded ]]; then
+  JOURNAL_SORT_KEY="instrument,contract,commitment,event-type,${JOURNAL_SORT_KEY#instrument,}"
+  JOURNAL_SORT_SPEC="SortedJEExpanded"
+fi
 
 for required_value in RUN_ID RUN_TIMESTAMP IN_PATH OUT_PATH YEARS STEPS START_EPOCH END_EPOCH TOTAL_COMPUTE_S LOG_FILE; do
   if [[ -z "${!required_value}" ]]; then
@@ -108,7 +117,12 @@ file_bytes() {
 
 file_checksum() {
   local file="$1"
-  if command -v shasum >/dev/null 2>&1; then
+  if [[ "$IL_LAYOUT" == expanded && "$(basename "$file")" =~ ^LDGR[0-9]{4}\.csv$ ]]; then
+    local digest
+    digest="$(cat "$file.sha256")"
+    [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid expanded ledger checksum: $file.sha256" >&2; return 1; }
+    printf '%s\n' "$digest"
+  elif command -v shasum >/dev/null 2>&1; then
     shasum -a 256 "$file" | awk '{print $1}'
   elif command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$file" | awk '{print $1}'
@@ -150,9 +164,11 @@ append_partition() {
   local partition_id="$1" partition_type="$2" logical_layer="$3"
   local producer="$4" parents="$5" path="$6" rows="$7" sorted="$8" sort_spec="$9"
   [[ -f "$path" ]] || return 0
+  local digest
+  digest="$(file_checksum "$path")" || return 1
   append_csv_row "$PARTITION_CATALOG" "$RUN_ID" "$partition_id" "$partition_type" \
     "$logical_layer" "$producer" "$parents" "$path" "$rows" "$(file_bytes "$path")" \
-    "$(file_checksum "$path")" "$sorted" "$sort_spec" "" "" "" "" "$RUN_END_TIMESTAMP"
+    "$digest" "$sorted" "$sort_spec" "" "" "" "" "$RUN_END_TIMESTAMP"
 }
 
 result_value() {
@@ -345,7 +361,7 @@ append_process() {
       local sje_name
       sje_name="sje_apa_fy${short_year}_$(basename "${sje_f%.csv}")"
       append_partition "$sje_name" "sje" "01-transformation" "$process_id" \
-        "$input_partition" "$sje_f" "$(file_data_rows "$sje_f")" "Y" "SortedJE"
+        "$input_partition" "$sje_f" "$(file_data_rows "$sje_f")" "Y" "$JOURNAL_SORT_SPEC"
     done
   elif [[ "$step" == "2" ]]; then
     append_partition "$input_partition" "raw_source" "01-transformation" "$process_id" "" \
@@ -361,18 +377,18 @@ append_process() {
     append_partition "$input_partition" "raw_source" "01-transformation" "$process_id" "" \
       "$input_file" "$input_rows" "" ""
     append_partition "$output_partition" "sje" "02-foundation" "$process_id" "$input_partition" \
-      "$output_file" "$output_rows" "Y" "SortedJE"
+      "$output_file" "$output_rows" "Y" "$JOURNAL_SORT_SPEC"
     append_csv_row "$SORT_EVENTS" "$RUN_ID" "${RUN_ID}-sort-po-fy${short_year}q1" \
-      "$process_id" "1" "$input_partition" "$output_partition" "SortedJE" "" \
-      "instrument,ledger,journal,book,agency,fund,object,product,nominal,alt,currency-source,currency-type-source,currency-target,currency-type-target,fiscal-period" \
+      "$process_id" "1" "$input_partition" "$output_partition" "$JOURNAL_SORT_SPEC" "" \
+      "$JOURNAL_SORT_KEY" \
       "$input_rows" "$output_rows" "$input_bytes" "$output_bytes" "200000" "" "" "" \
       "$step_elapsed" "complete"
   elif [[ "$step" == "2m" ]]; then
     append_partition "$output_partition" "sje" "02-foundation" "$process_id" "$input_partition" \
-      "$output_file" "$output_rows" "Y" "SortedJE"
+      "$output_file" "$output_rows" "Y" "$JOURNAL_SORT_SPEC"
     append_csv_row "$SORT_EVENTS" "$RUN_ID" "${RUN_ID}-sort-merged-fy${short_year}" \
-      "$process_id" "1" "$input_partition" "$output_partition" "SortedJE" "" \
-      "instrument,ledger,journal,book,agency,fund,object,product,nominal,alt,currency-source,currency-type-source,currency-target,currency-type-target,fiscal-period" \
+      "$process_id" "1" "$input_partition" "$output_partition" "$JOURNAL_SORT_SPEC" "" \
+      "$JOURNAL_SORT_KEY" \
       "0" "$output_rows" "0" "$output_bytes" "200000" "" "" "" \
       "$step_elapsed" "complete"
   elif [[ "$step" == "5v" ]]; then

@@ -28,6 +28,30 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
     var rows=0;var expenses=BigDecimal(0)
     ConnectedViewsCheck.scan(new File(a,"source_lineage.csv")){r=>rows+=1;if(r("family")=="EXP")expenses+=BigDecimal(r("amount"));assert(r("available_date")>=r("effective_date"))}
     assert(rows==224 && expenses==80000)
+    val dimensions=scala.collection.mutable.Map.empty[String,Map[String,String]]
+    var previousContractKey = ""
+    ConnectedViewsCheck.scan(new File(a,"ContractDimension.csv")){r=>
+      assert(StablePartyIdentity.hasCommonShape(r("contract_id")))
+      val key = CorpusExternalSort.key(r("ipid"), r("contract_id"))
+      assert(key > previousContractKey)
+      previousContractKey = key
+      assert(dimensions.put(r("contract_id"),r).isEmpty)
+    }
+    val assignments=scala.collection.mutable.Map.empty[String,String]
+    ConnectedViewsCheck.scan(new File(a,"contract_assignments.csv")){r=>
+      assert(assignments.put(r("source_locator"),r("contract_id")).isEmpty)
+      assert(dimensions.contains(r("contract_id")))
+    }
+    assert(assignments.size==rows)
+    assert(assignments.values.toSet==dimensions.keySet.toSet)
+    ConnectedViewsCheck.scan(new File(a,"source_lineage.csv")){r=>
+      val contract=dimensions(assignments(r("locator")))
+      assert(contract("effective_from")<=r("effective_date") && r("effective_date")<=contract("effective_to"))
+      if(r("family")=="PO"){
+        assert(contract("origin_marker")==r("event_id") && contract("origin_kind")=="purchase_order")
+        assert(contract("ipid")==r("entity_id"))
+      }
+    }
     assert(new File(a,"VARawFiles/FY 2031 Expenditure/Expenditures Jul 2030.csv").isFile)
     assert(new File(a,"VAPOData/VA_opendata_FY2032.txt").isFile)
   }}
@@ -62,6 +86,64 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
     assert(PhaseTwoCorpus.eventDay(2032,7,29).toString=="2032-02-29")
     assert(PhaseTwoCorpus.eventDay(2031,11,13).toString=="2031-06-30")
   }
+  test("prepared remitter roles cover all modeled classes and preserve revenue source identity and totals") {temp {d=>
+    val fixture = new File(root, "data/synthetic/phase2_generation_v1/fixture.csv")
+    val cfg = new File(d, "remitter-fixture.csv")
+    val original = new String(Files.readAllBytes(fixture.toPath), "UTF-8")
+    Files.write(cfg.toPath, original.replace("components,4", "components,15").getBytes("UTF-8"))
+    val out = new File(d, "prepared")
+    PhaseTwoCorpus.generate(cfg,new File(root,"data/synthetic/connected_reporting_v1"),
+      new File(root,"data/synthetic/reclass_history_v1"),out,64)
+    val vendors = scala.collection.mutable.Set.empty[String]
+    ConnectedViewsCheck.scan(new File(out,"VendorMaster.csv"))(r=>vendors+=r("instID"))
+    val remitters = scala.collection.mutable.Map.empty[String,Map[String,String]]
+    ConnectedViewsCheck.scan(new File(out,"RemitterDimension.csv")) { r=>
+      val id = r("remitter_id")
+      assert(StablePartyIdentity.hasCommonShape(id))
+      assert(remitters.put(id,r).isEmpty)
+      assert(SyntheticRevenuePrep.remitterClass(r("reference_source_label")).contains(r("remitter_class")))
+      assert(vendors(id) == (r("identity_origin")=="shared_fictional_supplier"))
+      if(vendors(id)) assert(r("remitter_class")=="corporate_income")
+    }
+    assert(remitters.size==15 && remitters.values.map(_("remitter_class")).toSet.size==7)
+    assert(remitters.keySet.count(vendors)==2)
+    val assignments = scala.collection.mutable.Map.empty[String,Map[String,String]]
+    ConnectedViewsCheck.scan(new File(out,"remitter_assignments.csv"))(r=>
+      assert(assignments.put(r("source_locator"),r).isEmpty))
+    val totals = scala.collection.mutable.Map.empty[Int,BigDecimal].withDefaultValue(BigDecimal(0))
+    val used = scala.collection.mutable.Set.empty[String]
+    val deliveries = scala.collection.mutable.Map.empty[String,java.util.List[String]]
+    val contractOwners = scala.collection.mutable.Map.empty[String,String]
+    ConnectedViewsCheck.scan(new File(out,"ContractDimension.csv"))(r=>contractOwners(r("contract_id"))=r("ipid"))
+    val sourceContracts = scala.collection.mutable.Map.empty[String,String]
+    ConnectedViewsCheck.scan(new File(out,"contract_assignments.csv"))(r=>sourceContracts(r("source_locator"))=r("contract_id"))
+    ConnectedViewsCheck.scan(new File(out,"source_lineage.csv")) { r=>
+      if(r("family")=="REV") {
+        val assignment = assignments.remove(r("locator")).get
+        assert(assignment("source_file")==r("source_file") && assignment("source_row")==r("source_row"))
+        val id = assignment("remitter_id")
+        assert(contractOwners(sourceContracts(r("locator")))==id)
+        val source = r("source_file")
+        val ordered = deliveries.getOrElseUpdate(source,
+          Files.readAllLines(new File(out,"remitter_inputs/"+source+".ids").toPath))
+        assert(ordered.get(r("source_row").toInt-1)==id)
+        used+=id
+        val day = java.time.LocalDate.parse(r("effective_date"))
+        val remit = remitters(id)
+        assert(remit("effective_from")<=day.toString && day.toString<=remit("effective_to"))
+        val fy = day.getYear + (if(day.getMonthValue>=7) 1 else 0)
+        totals(fy)+=BigDecimal(r("amount"))*100
+      } else assert(!assignments.contains(r("locator")))
+    }
+    assert(assignments.isEmpty && used==remitters.keySet)
+    val budgets = new PhaseTwoCalibration.Budgets(PhaseTwoCorpus.config(cfg),None)
+    (2031 to 2032).foreach(y=>assert(totals(y)==budgets.total(y,"REV")))
+    assert(deliveries.values.map(_.size()).sum==360)
+    val manifest = scala.collection.mutable.Set.empty[String]
+    ConnectedViewsCheck.scan(new File(out,"manifest.csv"))(r=>manifest+=r("path"))
+    assert(manifest("RemitterDimension.csv") && manifest("remitter_assignments.csv"))
+    assert(manifest(SyntheticRemitterAssignments.Ready))
+  }}
   test("frozen report envelopes allocate exact annual cents and preserve all private context references") {temp {d=>
     val cfg=new File(root,"data/synthetic/phase2_generation_v1/fixture.csv")
     val cal=new File(root,"data/synthetic/phase2_generation_v1/reported_annual_calibration.csv")

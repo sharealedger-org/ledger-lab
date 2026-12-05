@@ -283,6 +283,8 @@ object LedgerApp {
           params.getOrElse("sortSpec", "../sort_specs/SortedJE.sortspec")
         )
       // CCP3 step — read SortedJE output, produce four bounded aggregation view tables
+      case "5v" if params.get("reportProfile").contains("expanded-il-controls") =>
+        ExpandedLedgerControlView(params + ("outPath" -> outPath))
       case "5v" => CKBViews(params + ("inPath" -> outPath, "outPath" -> outPath, "year" -> year))
       case "5r" => ReportingReduce(params + ("outPath" -> outPath))
 
@@ -372,7 +374,7 @@ object LedgerApp {
       (candidates ++ defaults).find(p => new java.io.File(p).exists())
         .getOrElse(defaults.head)
     }
-    val sortSpec = SortEngine.loadSpec(specPath)
+    val sortSpec = ExpandedInstrumentLedger.sortSpec(SortEngine.loadSpec(specPath), params)
     println(s"  SortSpec     : $specPath  (${sortSpec.size} fields)")
 
     (paymentFiles :+ poFile).foreach { f =>
@@ -382,7 +384,12 @@ object LedgerApp {
       }
     }
 
-    val rowsWritten = SortEngine.mergeSpills(paymentFiles :+ poFile, mergedFile, sortSpec)
+    val rowsWritten = if (standardizeAndSort.readIdentityMode(params)) {
+      require(!params.contains("payment") && !params.contains("po"),
+        "Opaque merge requires the fiscal-year partitions and crosswalks in outPath")
+      standardizeAndSort.mergeOpaqueSources(paymentFiles, poFile, new java.io.File(mergedFile).toPath,
+        yearStr, sortSpec, params.get("vendormaster"), params.get("agencyUnattributed").contains("true"))
+    } else SortEngine.mergeSpills(paymentFiles :+ poFile, mergedFile, sortSpec)
 
     val elapsedS  = ((System.currentTimeMillis() - t0) / 1000).max(1)
     val outBytes  = new java.io.File(mergedFile).length()

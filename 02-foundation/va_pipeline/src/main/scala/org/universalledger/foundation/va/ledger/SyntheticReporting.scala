@@ -47,6 +47,7 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
   var spillBytes = 0L; var mergePasses = 0L
   private var vendorRawRows = 0L
   private var activeVendor = ""; private var assigned = ""
+  private var untemplatedScope: Option[String] = None
   private var financialKey = Vector.empty[String]
   private var attribute: (Int, String) => (String, String) = (_, _) => ("", "missing_vendor")
   private val attributeCache = mutable.HashMap[(Int, String), (String, String)]()
@@ -112,7 +113,8 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
       }
     })
   }
-  def add(r: ReportingPass.Financial, side: String): Unit = {
+  def add(r: ReportingPass.Financial, side: String, count: Long = 1L,
+          directAbs: Option[BigDecimal] = None): Unit = {
     if (ckb) {
       require(activeVendor == r.vendor, "Financial leaf arrived before its vendor targets")
       if (financialKey.nonEmpty && financialKey != r.dimensions) finishFineKey()
@@ -121,13 +123,13 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
     }
     val period = r.dimensions(13)
     val (day, basis) = eventDate(if (side == "movement") r.raw(24) else "", period, side)
-    if (basis.startsWith("missing")) missingDateRows += 1
+    if (basis.startsWith("missing")) missingDateRows += count
     val d = if (r.flag == "D") r.amount else BigDecimal(0)
     val rawKey = if (ckb) Vector(side, r.event, r.flag, basis, inputs.segment(day))
       else Vector(side, r.event, r.fy.toString, period, r.dimensions(9), r.flag, r.dimensions(3), r.dimensions(4), r.dimensions(7), basis, inputs.segment(day)) ++ postingIndices.map(r.dimensions)
     raw.add(rawKey,
-      r.amount, 1, d, d.abs, if (r.flag == "D") BigDecimal(1) else BigDecimal(0))
-    vendorRawRows += 1; financialRows += 1
+      r.amount, count, d, directAbs.getOrElse(d.abs), if (r.flag == "D") BigDecimal(count) else BigDecimal(0))
+    vendorRawRows += count; financialRows += count
   }
   private def consumeRaw(rawKey: Vector[String], v: Vector[BigDecimal]): Unit = {
       // The fourteen parent dimensions are constant in this delivery group;
@@ -142,7 +144,8 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
           case "AS_OF" => (inputs.segment(asOf), "fixed_as_of:" + asOf)
           case "RUN_DATE" => (inputs.segment(runDate), "supplied_run_date:" + runDate)
         }
-        val profile = if (assigned.isEmpty) Vector("unattributed", "", "", "", "", "", "", "") else inputs.cachedProfile(assigned, segment)
+        val profile = if (assigned.isEmpty) Vector(untemplatedScope.getOrElse("unattributed"), "", "", "", "", "", "", "")
+          else inputs.cachedProfile(assigned, segment)
         val scoped = if (profile(5).isEmpty) profile else profile.updated(5, activeVendor + "::" + profile(5))
         temporal.add(k.take(9) ++ Vector(mode, basis) ++ scoped ++ k.drop(11), v: _*)
       }
@@ -162,20 +165,27 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
       masterSummary.add(Vector(k(0), k(1), k(3), k(4), k(5), k(6), k(7)) ++ k.slice(8, 11), v: _*)
       val ak = ("master_attribute", k(0), k(3), k(5)); actual(ak) = plus(actual.getOrElse(ak, zero), v)
   }
-  def finishVendor(vendor: String, resolver: (Int, String) => (String, String), value: Option[String]): Unit = {
+  def finishVendor(vendor: String, resolver: (Int, String) => (String, String), value: Option[String],
+                   nonVendorScope: Option[String] = None): Unit = {
     if (vendorRawRows == 0) return
     if (ckb) {
       require(activeVendor == vendor && assigned == assignment(vendor, value))
       finishFineKey()
       master.foreach((k, v) => deliver(ViewRecord("master.base", k, v)))
     } else {
-      activeVendor = vendor; assigned = assignment(vendor, value); attribute = resolver
+      untemplatedScope = nonVendorScope
+      if (nonVendorScope.nonEmpty) require(value.isEmpty, s"Unexpected vendor template for $vendor")
+      activeVendor = vendor
+      assigned = if (nonVendorScope.nonEmpty) "" else assignment(vendor, value)
+      attribute = resolver
       raw.foreach((k, v) => deliver(ViewRecord("synthetic.raw", k, v)))
       temporal.foreach((k, v) => deliver(ViewRecord("synthetic.temporal", k, v)))
       master.foreach((k, v) => deliver(ViewRecord("master.attribute", k, v)))
     }
-    row(assignmentOut, vendor, if (attributed(vendor)) "attributed" else "unattributed", assigned,
-      if (assigned.isEmpty) "no_synthetic_party_for_unattributed" else "prepared_sorted_assignment_stream", vendorRawRows, false)
+    row(assignmentOut, vendor, untemplatedScope.getOrElse(if (attributed(vendor)) "attributed" else "unattributed"), assigned,
+      if (untemplatedScope.nonEmpty) "no_synthetic_vendor_template"
+      else if (assigned.isEmpty) "no_synthetic_party_for_unattributed"
+      else "prepared_sorted_assignment_stream", vendorRawRows, false)
     expected.toVector.sortBy(_._1).foreach { case ((side, currency), v) =>
       (modes.map("temporal" -> _) ++ attributes.map("master_attribute" -> _)).foreach { case (family, variant) =>
         val a = actual.getOrElse((family, side, currency, variant), zero); val ok = v == a
@@ -183,7 +193,7 @@ final class SyntheticReporting(params: Map[String, String], out: File, manifest:
         controlRows += 1; require(ok, s"Synthetic financial conservation failed: $vendor $side $variant")
       }
     }
-    vendorRawRows = 0; activeVendor = ""; assigned = ""
+    vendorRawRows = 0; activeVendor = ""; assigned = ""; untemplatedScope = None
     attributeCache.clear(); expected.clear(); actual.clear()
   }
   def close(): Unit = {

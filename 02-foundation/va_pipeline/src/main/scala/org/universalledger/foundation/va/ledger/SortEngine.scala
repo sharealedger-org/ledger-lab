@@ -241,14 +241,20 @@ object SortEngine {
     new MergeCursor(spillPaths, spec)
 
   // One row per spill remains resident; callers bound the number of open runs.
-  def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec): Long = {
+  def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec): Long =
+    mergeSpills(spillPaths, outPath, spec, _ => ())
+
+  private[ledger] def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec,
+                                  validate: String => Unit): Long = {
     new File(outPath).getParentFile match { case d if d != null => d.mkdirs(); case _ => }
     val pw = new PrintWriter(new BufferedWriter(new FileWriter(outPath), 1024 * 1024))
     var rowsWritten = 0L
     try {
       val cursor = openMerge(spillPaths, spec)
       try while (cursor.hasNext) {
-          pw.println(cursor.next())
+          val row = cursor.next()
+          validate(row)
+          pw.println(row)
           rowsWritten += 1
         } finally cursor.close()
       if (pw.checkError()) throw new java.io.IOException(s"Failed writing merged sort output: $outPath")

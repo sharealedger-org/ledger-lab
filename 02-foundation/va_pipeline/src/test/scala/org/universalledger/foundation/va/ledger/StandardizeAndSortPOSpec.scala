@@ -3,6 +3,7 @@ package org.universalledger.foundation.va.ledger
 import java.io.File
 import java.nio.file.{Files, Path, Paths}
 
+import org.universalledger.foundation.va.corpus.StablePartyIdentity
 import org.scalatest.funsuite.AnyFunSuite
 
 import scala.io.Source
@@ -21,6 +22,53 @@ import scala.io.Source
 //  Memory contract: no ArrayBuffer of all rows; both steps are O(chunkSize) / O(k readers).
 
 class StandardizeAndSortPOSpec extends AnyFunSuite {
+
+  test("opaque PO reuses Phase 1 literal keys and namespaces new source IDs before sorting") {
+    withTempDirectory("po-opaque-identity-") { dir =>
+      val in = Files.createDirectory(dir.resolve("in"))
+      val legacy = Files.createDirectory(dir.resolve("legacy"))
+      val opaque = Files.createDirectory(dir.resolve("opaque"))
+      val registry = dir.resolve("identity_map.csv")
+      val master = dir.resolve("VendorMaster.csv")
+      Files.write(master, "instID,instHolderName\n0000000001,SERVITEX INC\n".getBytes("UTF-8"))
+      val registered = StablePartyIdentity.observedVendor("c9545")
+      val newId = StablePartyIdentity.opaque("va-po-vendor", "e1")
+      val masterId = StablePartyIdentity.observedVendor("0000000001")
+      val registryHeader = "original_id,artificial_id,status,identity_contract\n"
+      val registryRow = s"c9545,$registered,existing_group_encoding_only,${StablePartyIdentity.Version}\n"
+      Files.write(registry, (registryHeader + registryRow).getBytes("UTF-8"))
+      writePOFile(in, poRow1, poRow2, poRow1.replace("\tc9545\t", "\t0000000001\t"))
+      val params = Map("inPath" -> in.toString, "year" -> "03", "quarter" -> "1", "chunkSize" -> "1")
+      standardizeAndSort.applyPO(params + ("outPath" -> legacy.toString))
+      val opaqueParams = params ++ Map("outPath" -> opaque.toString, "identityMode" -> "opaque",
+        "identityMap" -> registry.toString, "vendormaster" -> master.toString)
+      standardizeAndSort.applyPO(opaqueParams)
+
+      def lines(file: Path): Vector[String] = {
+        val source = Source.fromFile(file.toFile, "UTF-8")
+        try source.getLines().toVector finally source.close()
+      }
+      val crosswalk = lines(opaque.resolve("IdentityCrosswalkFY2003q1PO.csv")).tail.map(_.split(",", -1))
+      assert(crosswalk.map(_(0)) == Vector(registered, newId, masterId).sorted)
+      assert(crosswalk.map(r => r(1) -> r(2)).toMap ==
+        Map("c9545" -> "registered_vendor", "e1" -> "po_vendor", "0000000001" -> "master_vendor"))
+      assert(crosswalk.map(r => r(1) -> r(7)).toMap ==
+        Map("c9545" -> "J. JENKINS", "e1" -> "Virginia DC", "0000000001" -> "J. JENKINS"))
+      val inverse = crosswalk.map(r => r(0) -> r(1)).toMap
+      val restored = lines(opaque.resolve("SortedJEFY03q1PO.csv")).map { row =>
+        val separator = row.indexOf(',')
+        inverse(row.substring(0, separator)) + row.substring(separator)
+      }
+      assert(restored.sorted == lines(legacy.resolve("SortedJEFY03q1PO.csv")).sorted)
+
+      Files.write(registry, (registryHeader + registryRow + registryRow).getBytes("UTF-8"))
+      val rejected = Files.createDirectory(dir.resolve("rejected"))
+      intercept[IllegalArgumentException] {
+        standardizeAndSort.applyPO(opaqueParams + ("outPath" -> rejected.toString))
+      }
+      assert(rejected.toFile.list().isEmpty)
+    }
+  }
 
   test("annual PO emits four-digit fiscal periods for abbreviated years") {
     withTempDirectory("po-annual-period-") { dir =>

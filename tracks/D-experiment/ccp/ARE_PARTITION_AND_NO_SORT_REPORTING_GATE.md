@@ -3,7 +3,7 @@
 **Declared:** 2026-12-04
 **Author:** Bob (agent session)
 **Gate required by:** `docs/AGENTIC_ARCHITECTURE_GATES.md` §1
-**Status:** **accepted by owner 2026-12-04 13:51 AZT** (plan step S0b). Review edit: LDGR is key-ordered within a domain and merged across domains (§4, §6 check 3); ledger file naming and `maxInputs` to be declared before S7/S8.
+**Status:** declared, **pending owner review; no code may rely on it yet** (plan step S0b)
 **Plan:** `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md` §3.3, §3.4, §6
 **Gap register:** GERS-005 "Revision 2026-12-04" in `docs/GENEVAERS_CAPABILITY_GAP_REGISTER.md`
 **Depends on:** `TYPED_INSTRUMENT_SCHEMA_GATE.md` Amendment 1 (opaque IDs) — the partition function is valid only after it.
@@ -45,12 +45,8 @@ done. This gate requires that run (§6, check 4) before the old path is deleted.
   makes that true by construction, and §6 check 2 tests it.
 - **Offsets:** each partition carries its own `0000` offset lines; partitions are posted separately, so offsets from
   different sources cannot meet on one ledger key. Earlier overlap check: 354 PO keys, 4,085 payment keys, 0 overlap.
-- **LDGR:** within one domain, the partitions concatenate in key order, because equal-width ranges over uniformly
-  distributed opaque IDs keep key order across boundaries. **Across domains it is a merge, not a concatenation** (review
-  finding 2026-12-04): a vendor appears in both payment and PO. `ReportingPass` already merges separate sorted streams
-  with a priority queue and checks order per input. Two things to declare before S7/S8: it reads only files named
-  `LDGR[0-9]{4}.csv`, so per-partition ledger file names need a convention; and `maxInputs` bounds how many partition
-  files one pass can open.
+- **LDGR:** an ordered concatenation of partitions. Valid because equal-width ranges over uniformly distributed opaque
+  IDs keep key order across partition boundaries.
 
 ## 5. Materialization profiles
 
@@ -66,8 +62,7 @@ Both must show different row/byte counts or they are invalid evidence (`AGENTIC_
 1. Per-partition control totals sum to the unpartitioned run (amounts, row counts, debit = credit per jrnlID).
 2. For each ledger partition, one source value only; the per-partition ledger totals tie to the old combined ledger
    (**unmeasured**; this is the S7 control). Whether the 2,064 FY05 PO rows reached the old ledger is **not established**.
-3. Each domain's LDGR partitions concatenate in `ldgrKey` order for a full year, not a sample; the cross-domain merge
-   passes the per-input order check in `ReportingPass`.
+3. LDGR concatenation is globally ordered on `ldgrKey` for a full year, not a sample.
 4. FY05 reporting outputs from the new path equal the single-pass serial `5v`/`5r` output on the same input, with no
    `ranges` events. (Changed 2026-12-04: the old `ranges` path is gone, so it can no longer be the comparison.)
 5. **Done 2026-12-04 by owner instruction ("delete the ranges path immediately; we are starting fresh"), before
@@ -101,6 +96,33 @@ separately identifiable.
 Changes no amount, account, rule or period. Does not move financial logic into Bash (Bash dispatches compiled Scala
 workers and checks exit codes). Does not decide row-level routing; routing is by file, row routing is later. Does not
 claim a speedup, and does not close GERS-005 until checks 1–6 pass.
+
+### Choosing the lead entity and CKB break (owner principle, 2026-12-05)
+
+Choose the lead entity and execution break from both the relationship grain
+and the measured workload. An IPID-led layout works when each contract has
+one owning IPID and the resulting groups fit the execution budget. A
+contract break within that order bounds per-contract state. Independent
+contract work can also relieve IPID skew if the reducer combines the
+contract summaries by IPID under the applicable reconciliation contract.
+
+When a contract has multiple participating instruments, consider a
+contract-led layout. Keep one contract record and a dated participation
+relation keyed by contract and participant IPID, with roles and effective
+dates. The contract can then serve as the common break for all its
+participants. Keep participant-level amounts at their declared grain.
+Contract totals and participant projections need explicit attribution or
+allocation rules so a join does not multiply amounts. Resolve party
+attributes at extract through a bounded reference lookup or an ordered join.
+
+This is a principle for evaluating future layouts. The next corpus
+retains its current IPID-led, single-owner synthetic contract scope.
+Measure group size and skew at both IPID and contract grain before changing
+the execution boundary.
+
+For an IPID-led join, stream the contract reference in IPID and contract
+order and build the contract lookup for the active IPID only. See the
+[break-scoped reference join](../../../docs/CKB_LAYER_EXECUTION_MODEL.md#pattern-3--sorted-merge-with-a-lookup-scoped-to-the-ckb-break).
 
 ## 10. Implementation order
 

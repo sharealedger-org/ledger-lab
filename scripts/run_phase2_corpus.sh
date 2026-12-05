@@ -1,10 +1,16 @@
 #!/usr/bin/env bash
 # Ordered job control only. Scala owns generation, source exports and financial checks.
+# --generate-only stops after generation and source checks, leaving inputs for a separate corpus launch.
 set -euo pipefail
 main() {
 repo="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-root=""; config=""; years=""; chunk=100000; calibration=""; reused=""
+root=""; config=""; years=""; chunk=100000; calibration=""; reused=""; generate_only=0
 while [[ $# -gt 0 ]]; do
+  if [[ "$1" == --generate-only ]]; then
+    generate_only=1
+    shift
+    continue
+  fi
   [[ $# -ge 2 ]] || exit 1
   case "$1" in
     --out) root="$2" ;;
@@ -17,7 +23,8 @@ while [[ $# -gt 0 ]]; do
   esac
   shift 2
 done
-[[ "$root" =~ ^/[A-Za-z0-9_./-]+$ && ! -e "$root" && -f "$config" && "$years" =~ ^[0-9]{2}(,[0-9]{2})*$ && "$chunk" =~ ^[0-9]+$ ]] || exit 1
+[[ "$root" =~ ^/[A-Za-z0-9_./-]+$ && ! -e "$root" && -f "$config" && "$chunk" =~ ^[0-9]+$ ]] || exit 1
+(( generate_only )) || [[ "$years" =~ ^[0-9]{2}(,[0-9]{2})*$ ]] || exit 1
 mkdir -p "$root/logs"
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & fi
 sampler_pid=""
@@ -35,7 +42,8 @@ printf 'utc,free_kib,allocated_kib\n' > "$root/storage_samples.csv"
 sampler_pid=$!
 printf '%s\n' "$sampler_pid" > "$root/sampler.pid"
 cp "$repo/scripts/run_phase2_corpus.sh" "$root/executed_driver.sh"
-printf 'git=%s\nworkload=fictional-phase2-v1\nyears=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$years" > "$root/run_config.txt"
+printf 'git=%s\nworkload=fictional-phase2-v1\nyears=%s\ngenerate_only=%s\n' \
+  "$(git -C "$repo" rev-parse HEAD)" "$years" "$generate_only" > "$root/run_config.txt"
 git -C "$repo" diff -- 02-foundation/va_pipeline scripts > "$root/source_changes.patch"
 shasum -a 256 "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/PhaseTwo"*.scala "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/CorpusExternalSort.scala" "$repo/scripts/run_phase2_corpus.sh" "$config" > "$root/source_sha256.txt"
 calibration_arg=""
@@ -62,13 +70,33 @@ run_scala() {
   local stage="$1" command="$2"
   gate "$stage"
   printf '%s\n' "$stage" > "$root/STATUS"
-  (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l sbt -batch "$command") > "$root/logs/$stage.log" 2>&1
+  if (( generate_only )); then
+    if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
+      local -a launch_args
+      read -r -a launch_args <<< "$command"
+      (cd "$repo/02-foundation/va_pipeline" &&
+        java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" "${launch_args[@]:1}") > "$root/logs/$stage.log" 2>&1
+    else
+      (cd "$repo/02-foundation/va_pipeline" && sbt -batch "$command") > "$root/logs/$stage.log" 2>&1
+    fi
+  else
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l sbt -batch "$command") > "$root/logs/$stage.log" 2>&1
+  fi
 }
 run_scala generate "runMain org.universalledger.foundation.va.corpus.PhaseTwoCorpus --config $config --base $repo/data/synthetic/connected_reporting_v1 --histories $repo/data/synthetic/reclass_history_v1 --out $root/inputs --chunk $chunk$calibration_arg"
 # Cutoffs are fixed operands within the fictional calendar, not the host clock.
 run_scala early_inspection "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --input $root/inputs --out $root/early --cutoff 2030-09-01T23:59:59Z"
 run_scala later_inspection "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --input $root/inputs --out $root/later --cutoff 2045-06-30T23:59:59Z"
 run_scala source_assessment "runMain org.universalledger.foundation.va.corpus.CorpusSourceAssessment --input $root/inputs --out $root/source_assessment"
+if (( generate_only )); then
+  [[ -s "$root/inputs/GENERATION_COMPLETE" && -s "$root/inputs/manifest.csv" && -s "$root/inputs/synthetic_assignments.csv" ]]
+  (cd "$root/inputs" && shasum -a 256 manifest.csv synthetic_assignments.csv) > "$root/generated_input_sha256.txt"
+  printf '%s\n' generated > "$root/STATUS"
+  kill "$sampler_pid" 2>/dev/null || true
+  sampler_pid=""
+  trap - EXIT
+  return
+fi
 IFS=, read -ra year_list <<< "$years"
 paths=""
 for year in "${year_list[@]}"; do

@@ -136,15 +136,17 @@ volume is about 24 times larger; only FY09's first 1,000,000 rows were examined 
 
 ### B.1 Anchor and key **[owner]**
 
-The anchor is the tuple (IPID, Contract, Commitment, Event Type), each with its own dated records.
-VA data has no contract (`contract` is `0` in every sampled row), so Contract stays in the model and is
-unused in the real corpus. **Commitment and Event Type are in the IL key.**
+The owner confirmed that contract belongs in the key, below the assigned
+opaque IPID and above commitment. The expanded tuple has 18 fields in this
+order:
 
-IL key = the 15 existing fields (IPID, ledger, journal type, book, legal entity, center, project,
-product, nominal account, alt account, four currency fields, period) plus **commitment** and
-**event type**, in a declared position to be fixed when the posting record is written. Comparison
-follows rule A.3. The VA commitment is a PO number such as `PCO180786` of variable length, which is
-exactly the kind of field the glued key mishandles.
+`IPID, Contract, Commitment, Event Type, Ledger, Journal Type, Book, Legal Entity, Center, Project, Product, Nominal Account, Alternate Account, Source Currency, Source Currency Type, Target Currency, Target Currency Type, Posting Period`.
+
+Compare fields in tuple order. The lead IPID is the assigned party ID.
+The model supports several commitments under a contract. Legacy VA rows
+have a zero contract where no contract was supplied. The current synthetic
+source profile supplies declared contract IDs. A contract-led, multiparty
+layout is an option for a future workload under the partition gate.
 
 ### B.2 Placement rule **[owner]**
 
@@ -154,9 +156,12 @@ time), or **absent**. Nothing is copied from a representative row. The existing 
 removed or replaced by key members. **[measured]** The commitment copy was wrong for 26% of keys
 in a 400,000-row sample of the FY06 PO file (21,795 of 82,465 keys held more than one commitment); nothing reads it.
 
-### B.3 Measures **[proposed, decision D3]**
+### B.3 Embedded IL measures **[accepted, decision D3]**
 
 Per IL key, bucketed by direction (D/O) and sign. All exact (`BigDecimal`, integer counts) and mergeable.
+Owner confirmed 2026-12-05 that the new IL embeds these measures before the
+next full run. The bounded replay must verify group membership, exact
+statistics, and opening versus movement separation.
 
 | Group | Measures |
 |---|---|
@@ -168,7 +173,8 @@ Per IL key, bucketed by direction (D/O) and sign. All exact (`BigDecimal`, integ
 | Balance | opening + movement, kept separate from movement so the annual opening never enters the measures |
 
 Excluded: distinct counts (not mergeable), percentiles (need a sketch; separate decision).
-The positive bucket must be `amount >= 0` to reproduce `ReportingPass.scala:42`.
+Keep the zero count separate. The existing nonnegative reporting count is
+`n_pos + n_zero`.
 
 ### B.4 Size effect **[measured on samples; full year unmeasured]**
 
@@ -273,7 +279,7 @@ measures them.** Shared resource to check first: disk read rate, observed about 
 | D1 | Run falsifiers A.5 in a separate build tree on one retained year | none | control totals unchanged; order differences confined to prefix cases |
 | D2 | Replace the comparison rule in `SortEngine` (field by field, honouring type and order) and in `post.scala`, with a shared key comparator | D1 | unit tests for prefix cases and for numeric and descending fields |
 | D3 | Full-year key-count tool | corpus run finished | IL rows and bytes per key choice, for one retained year |
-| D4 | Posting writes the new record (key with commitment and event type, measures) and its hash | D2, D3 | posting output parses by the existing consumers or a declared adapter |
+| D4 | Posting writes the new record (key with contract, commitment and event type, measures) and its hash | D2, D3 | posting output parses by the existing consumers or a declared adapter |
 | D5 | Rebuild the reconciliation gate steps 3 and 4 against the new record | D4 | corrupt-amount, dropped-SJE and journal-only-key tests pass |
 | D6 | Reporting reads posting output; drop `report_sort`, the origin requirement and the `ranges` read; start extract per year | D2, D4 | monthly output byte-identical to current output |
 | D7 | Synthetic regeneration (and contracts, if S1 accepted) | D4 | generation and assignment manifests verified and recorded in the launch receipt |

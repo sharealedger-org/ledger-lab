@@ -4,6 +4,7 @@ import java.io.{File, PrintWriter}
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.time.LocalDate
+import org.universalledger.foundation.va.corpus.StablePartyIdentity
 import scala.collection.mutable
 
 /** Expanded 5v: read committed financial streams once; all outputs are analytical. */
@@ -15,6 +16,16 @@ object ReportingPass {
   }
   case class Bucket(var movement: BigDecimal = 0, var balance: BigDecimal = 0,
     var opening: BigDecimal = 0, var movements: Long = 0, var balances: Long = 0, var openings: Long = 0)
+  private case class LedgerMeasures(direct: BigDecimal, offset: BigDecimal, negativeDirect: Long,
+                                    directCount: Long, offsetCount: Long, directAbs: BigDecimal)
+  private def ledgerMeasures(row: Vector[String]): LedgerMeasures = {
+    val direct = BigDecimal(row(25))
+    val offset = BigDecimal(row(37))
+    require(BigDecimal(row(18)) == 0 && direct + offset == BigDecimal(row(19)) &&
+      BigDecimal(row(19)) == BigDecimal(row(20)), "Inconsistent expanded period movement")
+    LedgerMeasures(direct, offset, row(23).toLong, row(21).toLong, row(33).toLong,
+      BigDecimal(row(26)) - BigDecimal(row(27)))
+  }
   class Features {
     var stateKeys = 0
     private def distinct(s: mutable.Set[String], v: String): Unit = if (s.add(v)) stateKeys += 1
@@ -30,6 +41,19 @@ object ReportingPass {
       val periods = mutable.HashSet[String]()
     }
     val events = mutable.HashMap[String, Activity]()
+    private[ReportingPass] def addExpandedBalance(r: Financial, measures: LedgerMeasures): Unit = {
+      rows += 1
+      debit += measures.direct
+      credit += measures.offset
+      distinct(accounts, r.dimensions(7))
+      distinct(periods, r.dimensions(13))
+      val activity = events.getOrElseUpdate(r.event, { stateKeys += 1; new Activity })
+      activity.rows += measures.directCount + measures.offsetCount
+      activity.direct += measures.direct
+      activity.offset += measures.offset
+      activity.negative += measures.negativeDirect
+      distinct(activity.periods, r.dimensions(13))
+    }
     def add(r: Financial): Unit = {
       rows += 1; if (r.flag == "D") debit += r.amount else credit += r.amount
       distinct(accounts, r.dimensions(7)); distinct(periods, r.dimensions(13))
@@ -66,8 +90,11 @@ object ReportingPass {
     val mergeFanIn = params.getOrElse("mergeFanIn", "16").toInt
     val maxInputs = params.getOrElse("maxInputs", "128").toInt
     val inputOrder = params.getOrElse("inputOrder","indexed")
-    require(Set("indexed","presorted")(inputOrder),"Unknown reporting input order")
+    require(Set("indexed","presorted","expanded-il")(inputOrder),"Unknown reporting input order")
     val presorted = inputOrder == "presorted"
+    val expandedLedger = inputOrder == "expanded-il"
+    require(!expandedLedger || basis == "period_movements", "Expanded IL reporting requires period movements")
+    val balanceHeader = if (expandedLedger) ExpandedInstrumentLedger.Header else ledgerHeader
     val reportFlow = params.getOrElse("reportFlow", "legacy")
     require(Set("legacy", "ckb")(reportFlow), "Unknown reporting flow")
     require(reportFlow != "ckb" || presorted, "CKB reporting requires full-key presorted input")
@@ -81,7 +108,8 @@ object ReportingPass {
     require(sjes.nonEmpty && balances.nonEmpty, "Both SJE and posted-balance streams required")
     val opening = params.getOrElse("openingFiles", "").split(",").filter(_.nonEmpty).map(new File(_)).toVector
     require((basis == "opening_plus_movements") == opening.nonEmpty, "Opening basis requires explicit openingFiles, and vice versa")
-    val dimensions = Seq("vendorMaster" -> "vendor", "contractDimensions" -> "contract", "syntheticAssignments" -> "synthetic_assignment").flatMap {
+    val dimensions = Seq("vendorMaster" -> "vendor", "contractDimensions" -> "contract",
+      "remitterDimensions" -> "remitter", "syntheticAssignments" -> "synthetic_assignment").flatMap {
       case (arg, kind) => params.get(arg).filter(_.nonEmpty).map(p => new File(p) -> kind)
     }
     val selected = (sjes.map(_ -> "movement") ++ balances.map(_ -> "balance") ++ opening.map(_ -> "opening") ++ dimensions)
@@ -93,6 +121,8 @@ object ReportingPass {
     try {
     def output(name: String, header: Seq[String]): PrintWriter = { val p = writer(out, name, header); writers += p; p }
     val manifest = output("input_manifest.csv", Seq("kind", "path", "rows", "bytes", "sha256"))
+    val ledgerChecksums = if (expandedLedger) Some(output("ledger_checksum_controls.csv",
+      Seq("path", "rows", "expected_sha256", "observed_sha256", "read_hash_nanos", "status"))) else None
     val common = Seq("vendor_id") ++ dimensionNames
     val movementOut = output("movement_history.csv", common ++ Seq("amount", "rows"))
     val balanceOut = output("balance_history.csv", common ++ Seq("amount", "rows", "opening_amount"))
@@ -159,6 +189,7 @@ object ReportingPass {
     val inputs = mutable.ArrayBuffer[Input]()
     var readRows = 0L; var vendorRows = 0L; var peakVendorRows = 0L; var peakVendorKeys = 0
     var failed = 0L; var vendorCount = 0L
+    var agencyUnattributed = false
     var peakFeatureKeys = 0; var vendorCrossBytes = 0L; var vendorCrossPasses = 0L
     var orderPreparationNanos = 0L
     val spills = new Spills(out, params.getOrElse("spillRows", "50000").toInt)
@@ -169,6 +200,8 @@ object ReportingPass {
     val buckets = reportSums("bucket_partials")
     val mf = mutable.HashMap[Int, Features](); val bf = mutable.HashMap[Int, Features]()
     val dims = mutable.ArrayBuffer[Dimension]()
+    val contracts = mutable.HashMap.empty[String, mutable.ArrayBuffer[Dimension]]
+    var contractRows = 0
     val relationships = reportSums("relationship_partials")
     val eventAbs = mutable.HashMap[(String, String, String), BigDecimal]()
     val currencies = mutable.HashMap[Int, String]()
@@ -179,7 +212,10 @@ object ReportingPass {
         (to.isEmpty || to == "9999-99-99" || !date(to).isBefore(cutoff))
     }
     def dimension(kind: String, fy: Int, contract: String = ""): (String, String) = {
-      val candidates = dims.filter(d => d.kind == kind && (kind != "contract" || d.values("contract_id") == contract) && active(d, LocalDate.of(fy, 6, 30)))
+      val cutoff = LocalDate.of(fy, 6, 30)
+      val versions = if (kind == "contract") contracts.get(contract).iterator.flatMap(_.iterator)
+        else dims.iterator.filter(_.kind == kind)
+      val candidates = versions.filter(active(_, cutoff)).take(2).toVector
       if (candidates.isEmpty) ("", "missing")
       else if (candidates.size > 1) ("", "ambiguous")
       else {
@@ -200,7 +236,7 @@ object ReportingPass {
 
     def closeVendor(): Unit = if (current.nonEmpty) {
       vendorCount += 1
-      peakVendorKeys = peakVendorKeys.max(buckets.peak + relationships.peak + mf.size + bf.size + dims.size)
+      peakVendorKeys = peakVendorKeys.max(buckets.peak + relationships.peak + mf.size + bf.size + dims.size + contractRows)
       val cross = reportSums("vendor_cross_partials")
       buckets.foreach { (k, v) =>
         val b = Bucket(v(0), v(1), v(2), v(3).toLongExact, v(4).toLongExact, v(5).toLongExact)
@@ -218,12 +254,14 @@ object ReportingPass {
       vendorCrossBytes += cross.bytes; vendorCrossPasses += cross.passes; cross.close()
       (mf.keySet ++ bf.keySet).toVector.sorted.foreach { fy =>
         val m = mf.getOrElse(fy, new Features); val b = bf.getOrElse(fy, new Features)
-        val featurePrefix = Seq(current, fy, s"$fy-06-30", "legacy_sign_v1_plus_annual_distinct", attributed(current), currencies(fy))
+        val knownParty = attributed(current) && !agencyUnattributed
+        val featurePrefix = Seq(current, fy, s"$fy-06-30", "legacy_sign_v1_plus_annual_distinct", knownParty, currencies(fy))
         if (mf.contains(fy)) moveFeatures.println(csv(featurePrefix ++ m.movementValues))
-        if (bf.contains(fy)) balFeatures.println(csv(featurePrefix ++ b.balanceValues))
+        val balancePrefix = if (expandedLedger) featurePrefix.updated(3, "expanded_il_direction_sums_v1") else featurePrefix
+        if (bf.contains(fy)) balFeatures.println(csv(balancePrefix ++ b.balanceValues))
         val (name, nameStatus) = dimension("vendor", fy)
-        combined.println(csv(featurePrefix ++ m.movementValues ++ b.balanceValues ++ Seq(mf.contains(fy), bf.contains(fy), attributed(current) && m.poCount > 0 && bf.contains(fy), name, nameStatus)))
-        row(coverage, current, fy, "vendor", current, if (attributed(current)) nameStatus else "unattributed")
+        combined.println(csv(balancePrefix ++ m.movementValues ++ b.balanceValues ++ Seq(mf.contains(fy), bf.contains(fy), knownParty && m.poCount > 0 && bf.contains(fy), name, nameStatus)))
+        row(coverage, current, fy, "vendor", current, if (knownParty) nameStatus else "unattributed")
         Seq("movement" -> m, "balance" -> b).foreach { case (side, f) =>
           f.events.toVector.sortBy(_._1).foreach { case (event, a) =>
             val annual = a.periods.exists(!_.contains("/"))
@@ -321,8 +359,15 @@ object ReportingPass {
         aimResiduals.println(csv(Seq(current, fy, committed, posted, residual)))
         aimResidualsRows += 1
       }
-      synthetic.foreach(_.finishVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id"))))
-      mf.clear(); bf.clear(); dims.clear(); eventAbs.clear(); currencies.clear(); vendorRows = 0; syntheticReady = false
+      val untemplatedScope =
+        if (agencyUnattributed) Some("agency_unattributed")
+        else if (dims.exists(d => d.kind == "remitter" && d.values("identity_origin") == "fictional_remitter"))
+          Some("remitter_only")
+        else None
+      synthetic.foreach(_.finishVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id")), untemplatedScope))
+      agencyUnattributed = false
+      mf.clear(); bf.clear(); dims.clear(); contracts.clear(); contractRows = 0
+      eventAbs.clear(); currencies.clear(); vendorRows = 0; syntheticReady = false
     }
     try {
       refFiles.foreach { f =>
@@ -347,13 +392,35 @@ object ReportingPass {
       }
       selected.foreach { case (f, kind) =>
         val orderStart = System.nanoTime()
-        val in = if(presorted) new Input(f,kind,kind != "movement",Set("movement","balance","opening")(kind)) else new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
-          params.getOrElse("maxIndexedBlocks", "100000").toInt,
-          params.getOrElse("maxRecordBytes", "1048576").toInt); inputs += in
+        val financial = Set("movement", "balance", "opening")(kind)
+        val maxRecordBytes = params.getOrElse("maxRecordBytes", "1048576").toInt
+        def indexed() = new OrderedInput(f, kind, new File(out, s"order_index_${inputs.size}.csv"),
+          params.getOrElse("maxIndexedBlocks", "100000").toInt, maxRecordBytes)
+        val in = if (kind == "contract") {
+          val reference = new Input(f, kind, headerRequired = true, maxRecordBytes = maxRecordBytes)
+          if (reference.header.take(2) == Vector("ipid", "contract_id") || presorted) reference
+          else {
+            reference.close()
+            indexed()
+          }
+        }
+        else if (expandedLedger && kind == "balance") new Input(f, kind, headerRequired = true,
+          maxRecordBytes = maxRecordBytes) {
+          override protected def newDigest(): PartitionChecksum.TimedSha256 = new PartitionChecksum.TimedSha256
+        }
+        else if (expandedLedger && financial) new Input(f, kind, kind != "movement",
+          literalCanonical = kind == "movement", maxRecordBytes = maxRecordBytes)
+        else if (presorted) new Input(f, kind, kind != "movement", financial)
+        else indexed()
+        inputs += in
         orderPreparationNanos += System.nanoTime() - orderStart
-        if (Set("balance", "opening")(kind)) require(in.header == ledgerHeader, s"Ledger schema mismatch: $f")
+        if (Set("balance", "opening")(kind)) require(in.header == balanceHeader, s"Ledger schema mismatch: $f")
         if (kind == "vendor") require(in.header.contains("instID"), "Vendor dimension requires instID")
-        if (kind == "contract") require(Set("vendor_id", "contract_id").subsetOf(in.header.toSet), "Contract dimension requires vendor_id,contract_id")
+        if (kind == "contract") require(in.header.take(2) == Vector("ipid", "contract_id") ||
+          (!in.header.contains("ipid") && Set("vendor_id", "contract_id").subsetOf(in.header.toSet)),
+          "Contract dimension requires IPID and contract ID")
+        if (kind == "remitter") require(in.header.head == "remitter_id" && in.header.contains("identity_origin"),
+          "Remitter dimension requires remitter_id and identity_origin")
         if (kind == "synthetic_assignment") require(in.header == Vector("vendor_id", "template_instrument_id"), "Synthetic assignment schema mismatch")
       }
       case class Head(vendor: String, index: Int, values: Vector[String], ordinal: Long, key: String)
@@ -363,12 +430,19 @@ object ReportingPass {
         val values = if (Set("balance", "opening")(in.kind) && raw.size == 31 && raw.last.isEmpty) raw.dropRight(1) else raw
         val expected = if (in.kind == "movement") 39 else in.header.size
         require(values.size == expected, s"Schema mismatch ${in.file}:${in.count}")
-        val idIndex = if (in.kind == "vendor") in.header.indexOf("instID") else if (in.kind == "contract") in.header.indexOf("vendor_id") else 0
+        val orderedContract = in.kind == "contract" && in.header.head == "ipid"
+        val idIndex = if (in.kind == "vendor") in.header.indexOf("instID")
+          else if (in.kind == "contract" && !orderedContract) in.header.indexOf("vendor_id")
+          else 0
         val id = values(idIndex)
         require(id.nonEmpty, s"Empty instrument key ${in.file}:${in.count}; use explicit unattributed sentinel")
         in.checkVendor(id)
         val k=if(presorted && Set("movement","balance","opening")(in.kind)) reportingKey(values,in.kind) else id+"\u0000"
-        if(presorted) { require(k >= in.previousReportingKey,s"Unsorted reporting common key: ${in.file}:${in.count}"); in.previousReportingKey=k }
+        if (orderedContract || presorted) {
+          val orderKey = if (orderedContract) k + values(1) else k
+          require(orderKey >= in.previousReportingKey, s"Unsorted reporting common key: ${in.file}:${in.count}")
+          in.previousReportingKey = orderKey
+        }
         queue.enqueue(Head(id, i, values, in.ordinal, k))
       }
       inputs.indices.foreach(advance)
@@ -376,21 +450,31 @@ object ReportingPass {
         val h = queue.dequeue(); val in = inputs(h.index); val r = h.values
         if (h.vendor != current) { closeVendor(); current = h.vendor }
         vendorRows += 1; readRows += 1; peakVendorRows = peakVendorRows.max(vendorRows)
-        if (Set("vendor", "contract", "synthetic_assignment")(in.kind)) {
+        if (Set("vendor", "contract", "remitter", "synthetic_assignment")(in.kind)) {
           if (in.kind == "synthetic_assignment") require(attributed(current), "No assignment permitted for an unattributed key")
           val d = Dimension(in.kind, in.header.zip(r).toMap, in.sourcePath, h.ordinal)
           // Validate dates even when no financial row later matches this dimension.
           Seq("instEffectDate", "instEffectEndDate", "effective_from", "effective_to").foreach { field =>
             d.values.get(field).filter(s => s.nonEmpty && s != "9999-99-99").foreach(date)
           }
-          dims += d
+          if (in.kind == "contract") {
+            contracts.getOrElseUpdate(d.values("contract_id"), mutable.ArrayBuffer.empty) += d
+            contractRows += 1
+          } else dims += d
           in.header.zip(r).foreach { case (field, value) => row(attrs, current, in.kind, field, value, in.sourcePath, h.ordinal) }
         } else {
           val movement = in.kind == "movement"
-          val dimsKey = if (movement) r.slice(9, 23) else r.slice(5, 19)
-          val amount = BigDecimal(r(if (movement) 25 else 19))
-          val flag = r(if (movement) 31 else 22); require(Set("D", "O")(flag), s"Invalid direction $flag")
-          val record = Financial(current, dimsKey, amount, flag, if (movement) r(5) else "POSTED", r(1), in, h.ordinal, r)
+          val measures = if (expandedLedger && in.kind == "balance") Some(ledgerMeasures(r)) else None
+          val dimsKey = if (movement) r.slice(9, 23) else if (measures.nonEmpty) r.slice(4, 18) else r.slice(5, 19)
+          if (expandedLedger && mf.isEmpty && bf.isEmpty) {
+            agencyUnattributed = current == StablePartyIdentity.opaque(
+              StablePartyIdentity.AgencyUnattributedNamespace, dimsKey(3))
+          }
+          val amount = BigDecimal(r(if (movement) 25 else if (measures.nonEmpty) 20 else 19))
+          val flag = if (measures.nonEmpty) "" else r(if (movement) 31 else 22)
+          require(measures.nonEmpty || Set("D", "O")(flag), s"Invalid direction $flag")
+          val event = if (movement) r(5) else if (measures.nonEmpty) r(3) else "POSTED"
+          val record = Financial(current, dimsKey, amount, flag, event, r(1), in, h.ordinal, r)
           synthetic.foreach { s =>
             if (reportFlow == "ckb" && !syntheticReady) {
               val assignments = dims.filter(_.kind == "synthetic_assignment")
@@ -398,13 +482,24 @@ object ReportingPass {
               s.prepareVendor(current, masterAttribute, assignments.headOption.map(_.values("template_instrument_id")))
               syntheticReady = true
             }
-            s.add(record, in.kind)
+            measures match {
+              case Some(m) =>
+                if (m.directCount > 0) s.add(record.copy(amount = m.direct, flag = "D"), in.kind, m.directCount, Some(m.directAbs))
+                if (m.offsetCount > 0) s.add(record.copy(amount = m.offset, flag = "O"), in.kind, m.offsetCount)
+              case None => s.add(record, in.kind)
+            }
           }
           require(!currencies.contains(record.fy) || currencies(record.fy) == dimsKey(9), "AIM vendor-year mixes currencies; partition inference features by currency before running")
           currencies(record.fy) = dimsKey(9)
           in.kind match {
             case "movement" => buckets.add(dimsKey, amount, 0, 0, 1, 0, 0); mf.getOrElseUpdate(record.fy, new Features).add(record)
-            case "balance" => buckets.add(dimsKey, 0, amount, 0, 0, 1, 0); bf.getOrElseUpdate(record.fy, new Features).add(record)
+            case "balance" =>
+              buckets.add(dimsKey, 0, amount, 0, 0, 1, 0)
+              val features = bf.getOrElseUpdate(record.fy, new Features)
+              measures match {
+                case Some(m) => features.addExpandedBalance(record, m)
+                case None => features.add(record)
+              }
             case "opening" => buckets.add(dimsKey, 0, 0, amount, 0, 0, 1)
           }
           if (movement && flag == "D") {
@@ -415,7 +510,7 @@ object ReportingPass {
           if (selectedPackets(current)) row(packets, current, in.kind, in.sourcePath, h.ordinal, csv(r))
         }
         val featureKeys = mf.valuesIterator.map(_.stateKeys).sum + bf.valuesIterator.map(_.stateKeys).sum +
-          mf.size + bf.size + currencies.size + dims.size + eventAbs.size
+          mf.size + bf.size + currencies.size + dims.size + contractRows + eventAbs.size
         peakFeatureKeys = peakFeatureKeys.max(featureKeys)
         require(featureKeys <= maxFeatureKeys, s"Reporting feature/dimension key allowance exceeded: $current")
         advance(h.index)
@@ -432,16 +527,27 @@ object ReportingPass {
         aimByAgency.println(csv(Seq(fy, ev, nc, agCode, agencyDesc, ac.amount, ac.vendorCount, ac.rows)))
         aimByAgencyRows += 1
       }
-      inputs.foreach(in => row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, in.hash))
+      inputs.foreach { in =>
+        val hash = in.hash
+        if (in.kind == "balance") ledgerChecksums.foreach { checksums =>
+          val expected = PartitionChecksum.expected(in.file.toPath)
+          val matches = hash == expected
+          row(checksums, in.file.getPath, in.count, expected, hash,
+            in.sha.asInstanceOf[PartitionChecksum.TimedSha256].nanos, if (matches) "PASS" else "FAIL")
+          require(matches, s"Expanded ledger checksum mismatch: ${in.file}")
+        }
+        row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, hash)
+      }
       val metrics = output("extract_metrics.csv", Seq("metric", "value"))
       Seq("records_read" -> readRows, "vendors" -> vendorCount, "peak_vendor_rows" -> peakVendorRows,
         "report_flow" -> reportFlow,
+        "financial_input_order" -> inputOrder,
         "peak_vendor_state_keys" -> peakVendorKeys,
         "aggregate_capacity_keys" -> aggregateKeys, "aggregate_merge_fan_in" -> mergeFanIn,
         "aggregate_spill_bytes" -> (buckets.bytes + relationships.bytes + vendorCrossBytes),
         "peak_feature_keys" -> peakFeatureKeys, "feature_capacity_keys" -> maxFeatureKeys,
         "order_preparation_seconds" -> (orderPreparationNanos / 1e9),
-        "reporting_input_passes" -> (if(presorted) 1 else 2),
+        "reporting_input_passes" -> (if(presorted || expandedLedger) 1 else 2),
         "order_index_blocks" -> inputs.collect { case in: OrderedInput => in.indexedBlocks.toLong }.sum,
         "order_index_bytes" -> out.listFiles().filter(_.getName.startsWith("order_index_")).map(_.length()).sum,
         "aggregate_merge_passes" -> (buckets.passes + relationships.passes + vendorCrossPasses), "peak_buffer_keys" -> spills.peak,

@@ -33,7 +33,7 @@ object PhaseTwoCorpus {
   private[corpus] def vendor(c:Config,index:Int):String=StablePartyIdentity.generatedVendor(c.population,"recipe-supplier:"+index)
   private[corpus] def vendorName(c:Config,index:Int):String="Fictional Supplier "+vendor(c,index)
   private[corpus] def employee(c:Config,index:Int):String=StablePartyIdentity.opaque("synthetic-employee",c.population+"|"+index,"e")
-  private[corpus] def payer(c:Config,index:Int):String=StablePartyIdentity.opaque("synthetic-payer",c.population+"|"+index,"r")
+  private[corpus] def payer(c:Config,index:Int):String=SyntheticRemitterAssignments.payer(c,index)
   private[corpus] def eventId(c:Config,index:Int,year:Int,family:String,slot:Int):String=if(c.variable)id(c.seed,ComponentVariability.Version,index,year,family,slot)else id(c.seed,index,year,family,slot)
   private[corpus] def eventDay(fy:Int,month:Int,i:Int):LocalDate={
     val first=LocalDate.of(fy-1,7,1).plusMonths(month)
@@ -75,6 +75,7 @@ object PhaseTwoCorpus {
     try scanRaw(contextInput) { definition=>
       require(definition.size==7 && definition(0)>lastContext,"Context definition key/shape");lastContext=definition(0)
       val i=definition(1).toInt;val fy=definition(2).toInt;val context=definition(3)
+      val remitter=payer(c,i)
       Vector("EXP"->budgets.component(fy,"EXP",i),"REV"->budgets.component(fy,"REV",i),"PO"->budgets.component(fy,"PO",i),"EMP"->0L).foreach { case(family,total)=>
         var used=0L
         val events=ComponentVariability.events(c,i,fy,family,total)
@@ -87,7 +88,9 @@ object PhaseTwoCorpus {
           // Cross-process references are deliberately absent for disconnected profiles.
           val background=(family=="EMP" && slot==1) || (family=="REV" && i%10==0)
           val visible=if(i%3==0 && !background)id(c.seed,"business",i,fy) else ""
-          row(p,key(source,day.toString,event),source,event,day,available,family,amount,visible,if(background)id(c.seed,"background",i,fy,family) else context,fy,"101","201","301","wholly_generated","",day.getMonthValue)
+          val instruction=Vector(key(source,day.toString,event),source,event,day,available,family,amount,visible,
+            if(background)id(c.seed,"background",i,fy,family) else context,fy,"101","201","301","wholly_generated","",day.getMonthValue)
+          row(p,(if(family=="REV")instruction :+ remitter else instruction):_*)
           row(ip,key(event),event)
           expectedAll+=1;if(family!="EMP")expectedFinancial+=1
         }
@@ -130,6 +133,9 @@ object PhaseTwoCorpus {
     TreasurySourceCase.generate(out,c,budgets)
     copyReferences(base,histories,out,c)
     ReassignedReferences.augment(entity,out,gen,metrics,chunk)
+    Files.write(new File(out,SyntheticRemitterAssignments.Ready).toPath,
+      (SyntheticRemitterAssignments.Version+"\n").getBytes("UTF-8"))
+    SyntheticContractAssignments.prepare(out,gen,metrics,chunk)
     provenance(base,out)
     close(metrics)
     // Sorted boundaries are retained for first review; no unbounded registry state.
@@ -145,7 +151,7 @@ object PhaseTwoCorpus {
   private def provenance(base:File,out:File):Unit={
     val repo=base.getCanonicalFile.getParentFile.getParentFile.getParentFile
     val source="02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/"
-    val paths=Vector("PhaseTwoCorpus.scala","PhaseTwoLifecycle.scala","PhaseTwoCheck.scala","PhaseTwoSchemas.scala","PhaseTwoCalibration.scala","CorpusExternalSort.scala","StablePartyIdentity.scala","SyntheticCalendar.scala","ComponentVariability.scala","ReassignedActivity.scala","ReassignedRouting.scala","ReassignedReferences.scala","ReassignedEligibility.scala","TreasurySourceCase.scala","CorpusSourceAssessment.scala").map(source+_) ++
+    val paths=Vector("PhaseTwoCorpus.scala","PhaseTwoLifecycle.scala","PhaseTwoCheck.scala","PhaseTwoSchemas.scala","PhaseTwoCalibration.scala","CorpusExternalSort.scala","StablePartyIdentity.scala","SyntheticCalendar.scala","ComponentVariability.scala","ReassignedActivity.scala","ReassignedRouting.scala","ReassignedReferences.scala","ReassignedEligibility.scala","TreasurySourceCase.scala","CorpusSourceAssessment.scala","SyntheticRemitterAssignments.scala","SyntheticRevenuePrep.scala","SyntheticContractAssignments.scala").map(source+_) ++
       Vector("scripts/run_phase2_corpus.sh","docs/PHASE_TWO_GENERATOR_CONTRACT_V1.md","docs/PHASE_TWO_CALIBRATION_MAP_V1.md","docs/PHASE_TWO_CORPUS_SPEC_V1.md","docs/PHASE_TWO_EXECUTION_PLAN.md",
       "data/test_evidence/report_sorted_v3_20261116/README.md","data/test_evidence/report_sorted_v3_20261116/report_profile.csv","data/test_evidence/report_sorted_v3_20261116/extract_metrics.csv","data/test_evidence/report_sorted_v3_20261116/sort_manifest.csv")
     paths.foreach {p=>val f=new File(repo,p);require(f.isFile && f.length()<=4*1024*1024,s"Missing bounded preparation source $p");val d=new File(out,"preparation/"+p);d.getParentFile.mkdirs();Files.copy(f.toPath,d.toPath)}
@@ -157,6 +163,8 @@ object PhaseTwoCorpus {
       "annual_calibration.csv, when present, overrides EXP/REV config fallback budgets; PO envelopes remain assumed.\n"+
       "Calibrated opening cash is an assumed quarter of first-year expenses, not a posted or empirically calibrated opening ledger.\n"+
       "VARawFiles, VAPOData, VendorMaster and references feed unchanged Scala TTL/ARE/posting.\n"+
+      "RemitterDimension and remitter_assignments describe prepared fictional revenue identities used by opaque TTL.\n"+
+      "Reference source labels define remitter classes; the recipe cycles through them without assuming empirical taxpayer proportions.\n"+
       "evidence/ holds operational observations; private/, reused_activity/ and generation/ contain source-use/control/answer information and must not be historical model evidence.\n"+
       "Event identity is scoped to the immutable corpus snapshot; actor identity follows the separately versioned stable-party contract.\n"+
       "generation/ boundaries are retained for inspection. Histories explicitly translate recipe ISO dates by +28 years; reference manifest is rebuilt.\n"+
@@ -173,6 +181,7 @@ object PhaseTwoCorpus {
       });p.println(encode(r));files(path)=(p,n+1);n+1
     }
     val lineage=writer(out,"source_lineage.csv",lineageHeader)
+    val remitters=new SyntheticRemitterAssignments(out,c)
     val evidenceDir=new File(out,"evidence");evidenceDir.mkdirs()
     val evidence=writer(evidenceDir,"financial_events.csv",PhaseTwoSchemas.headers("financial_events.csv"))
     val employees=writer(evidenceDir,"responsibility.csv",Seq("record_id","local_employee","effective_date","available_date","business_ref","role"))
@@ -182,7 +191,8 @@ object PhaseTwoCorpus {
     val revH=Vector("AGENCY_NAME","AMOUNT","FUND_NAME","LOCALITY","SOURCE_TYPE","SOURCE","DEPOSIT_DATE")
     val poH=Vector("PONUMBER","AGENCY","ORDEREDDATE","VENDORCOMMODITYDESC","QUANTITYORDERED","PRICE","VENDORID","VENDORNAME","VENDORADDRESS","VENDORCITY","VENDORSTATE","VENDORPOSTALCODE","VENDORLOC_EMAILADDRESS","NIGPCODE","NIGPDESCRIPTION","UOMCode","UOMDesc","VENDORPARTNUMBER","MANPARTNUMBER")
     try scanRaw(entity){r=>
-      require(r.size==20);val family=r(8);val day=LocalDate.parse(r(6));val fy=r(12);val event=r(5)
+      val family=r(8);require(r.size==(if(family=="REV")21 else 20))
+      val day=LocalDate.parse(r(6));val fy=r(12);val event=r(5)
       val amount=BigDecimal(r(9))./(100).setScale(2).bigDecimal.toPlainString
       val postingMonth=r(19).toInt
       val postingDay=LocalDate.of(fy.toInt-(if(postingMonth>=7)1 else 0),postingMonth,1)
@@ -200,12 +210,13 @@ object PhaseTwoCorpus {
             (path,source(path,poH,Vector(event,"SIMULATED AGENCY",day.format(DateTimeFormatter.ofPattern("MM/dd/yyyy")),"Fictional services","1",amount,r(2),r(3),"Shared fictional address","Fictional City","VA","00000","fiction@example.invalid","06000","Fictional services","EA","each","",""),true))
         }
         val locator="SRC1:"+java.util.Base64.getUrlEncoder.withoutPadding.encodeToString(path.getBytes("UTF-8"))+":"+ordinal
+        if(family=="REV")remitters.assign(r(20),locator,path,ordinal)
         val period=if(family=="PO")day.getYear+f"/${day.getMonthValue}%02d"else f"${fy.toInt%100}%04d/$postingMonth%02d"
         row(lineage,locator,event,family,if(family=="REV")"0000000000" else r(2),day,r(7),amount,path,ordinal,period,r(17))
         SyntheticCalendar.row(evidence,event,family,if(r(2)=="0000000000" && family!="REV")"" else local,day,r(7),r(9),"USD",r(10),if(family=="REV")"agency_summary" else if(r(2)=="0000000000")"missing_vendor" else "resolved",r(17),SyntheticCalendar.year(fy.toInt)+f"-$postingMonth%02d",r(14),r(15),r(16))
       }
       row(truth,event,r(11),family,r(2))
-    }finally {files.values.foreach(x=>close(x._1));close(lineage);close(evidence);close(employees);close(truth)}
+    }finally {files.values.foreach(x=>close(x._1));close(lineage);close(evidence);close(employees);close(truth);remitters.close()}
     val master=writer(out,"VendorMaster.csv",Seq("instID","instHolderName","instEffectDate","instEffectEndDate","instSizeTier","instGeoRegion","instContractType","instPaymentChannel","instCounterpartySector","instExposureType","instFXCurrency"))
     val assignments=writer(out,"synthetic_assignments.csv",Seq("vendor_id","template_instrument_id"))
     try scanRaw(registry){r=>if(r(2)=="VENDOR" && r(3)!="0000000000"){

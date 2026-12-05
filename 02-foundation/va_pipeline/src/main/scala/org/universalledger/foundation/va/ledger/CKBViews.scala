@@ -220,7 +220,7 @@ object CKBViews {
     println(s"  SortedJE files  : ${jeFiles.size}")
     jeFiles.foreach(f => println(s"    ${f.getPath}"))
 
-    val spec = SortEngine.loadSpec(resolveSortSpec(params))
+    val spec = ExpandedInstrumentLedger.sortSpec(SortEngine.loadSpec(resolveSortSpec(params)), params)
 
     // ── Aggregation maps (A, C, D) ─────────────────────────────────────────
     val monthlyMap   = mutable.HashMap[(String, String, String), MonthlyVolumeAcc]()
