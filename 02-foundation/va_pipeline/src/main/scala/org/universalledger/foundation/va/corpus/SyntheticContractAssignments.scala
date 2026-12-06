@@ -48,7 +48,9 @@ private[corpus] object SyntheticContractAssignments {
         val ordinal = record("source_row").toLong
         require((path.startsWith("VARawFiles/") || path.startsWith("VAPOData/")) &&
           !path.split("/", -1).contains("..") && ordinal > 0)
-        row(delivery, CorpusExternalSort.key(path, f"$ordinal%020d"), path, ordinal, contract)
+        row(delivery, CorpusExternalSort.key(path, f"$ordinal%020d"), path, ordinal, contract,
+          record("locator"), record("event_id"), record("family"), owner, record("effective_date"),
+          record("amount"), record("posting_period"))
         assignmentCount += 1
       }
       remitters.foreach(_.requireComplete())
@@ -107,10 +109,12 @@ private[corpus] object SyntheticContractAssignments {
         nextOrdinal = 1L
       }
       require(fields(2).toLong == nextOrdinal, "Missing or duplicate source contract ordinal")
-      output.println(fields(3))
+      require(fields.size == 11, "Invalid source-control delivery width")
+      output.println(csv(fields.drop(3)))
       nextOrdinal += 1
     } finally closePartition()
     Files.delete(deliveryFile.toPath)
     Files.delete(orderedDelivery.toPath)
+    Files.write(new File(input, SourcePairReceipts.Ready).toPath, "v1\n".getBytes("UTF-8"))
   }
 }

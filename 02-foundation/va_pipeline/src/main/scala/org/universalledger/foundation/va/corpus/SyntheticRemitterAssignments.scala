@@ -62,11 +62,13 @@ private[corpus] final class SyntheticRemitterAssignments(out: File, config: Phas
   try {
     val from = LocalDate.of(config.first - 1, 7, 1)
     val to = LocalDate.of(config.last, 6, 30)
-    (1 to config.components).foreach { index =>
+    val orderedPayers = (1 to config.components).iterator
+      .map(index => payer(config, index) -> index).toVector.sortBy(_._1)
+    orderedPayers.foreach { case (id, index) =>
       val label = sourceLabels((index - 1) % sourceLabels.size)
       val remitterClass = SyntheticRevenuePrep.remitterClass(label).get
       val origin = if (sharedSupplier(index)) "shared_fictional_supplier" else "fictional_remitter"
-      row(dimension, payer(config, index), remitterClass, label, origin, from, to, Version)
+      row(dimension, id, remitterClass, label, origin, from, to, Version)
     }
   } finally IdentityAudit.close(dimension)
 

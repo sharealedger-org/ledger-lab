@@ -8,6 +8,10 @@ import org.universalledger.foundation.va.ledger.{LedgerApp,ReportingSupport}
 object PhaseTwoCheck {
   import ReportingSupport._
   import PhaseTwoCorpus.close
+  private val poDate = DateTimeFormatter.ofPattern("MM/dd/yyyy")
+  private val apaDate = DateTimeFormatter.ofPattern("MM-dd-yy")
+  private val sourceRules = Map("EXP" -> ("VA_PUBLIC_EXPENSE", "VA_EXPENSE_OBJECT"),
+    "REV" -> ("VA_PUBLIC_REVENUE", "VA_REVENUE_SOURCE"), "PO" -> ("VA_PO_BUILTIN", "PO_QUANTITY_PRICE"))
   def cardinality(input:File,name:String):Long={var result:Option[Long]=None;ConnectedViewsCheck.scan(new File(input,"cardinality_manifest.csv")){r=>if(r("metric")==name){require(result.isEmpty);result=Some(r("value").toLong)}};result.getOrElse(throw new IllegalArgumentException("Missing cardinality "+name))}
   def raw(file:File)(f:Vector[String]=>Unit):Long={
     val s=scala.io.Source.fromFile(file,"UTF-8");var n=0L
@@ -72,6 +76,20 @@ object PhaseTwoCheck {
   def verifyPairs(expected:Iterator[Vector[String]],actual:Iterator[Vector[String]],granularity:String):Long =
     verifyPairs(expected,actual,granularity,false)
 
+  /** The adapter already has the independent source sidecar and both legs before sorting. */
+  private[va] def verifyPreparedPair(contractAndSource: Vector[String], legs: Seq[String], granularity: String): Unit = {
+    require(contractAndSource.size == 8 && legs.size == 2, "Invalid prepared source or SJE pair width")
+    val source = contractAndSource.tail
+    val expected = Vector("") ++ source ++ Vector(contractAndSource.head)
+    val output = legs.iterator.map { line =>
+      val row = line.split(",", -1)
+      require(row.length == 39, "Prepared control requires a canonical SJE")
+      Vector("", row(35), row(0), row(24), row(25), row(31), row(7), row(29), row(30),
+        row(34), row(22), row(12), row(1))
+    }
+    verifyPairs(Iterator.single(expected), output, granularity, agencyUnattributed = true)
+  }
+
   private def verifyPairs(expected:Iterator[Vector[String]],actual:Iterator[Vector[String]],
                           granularity:String,agencyUnattributed:Boolean):Long={
     var pairs=0L;var previous=""
@@ -91,10 +109,10 @@ object PhaseTwoCheck {
         pairIdentity=Some(v(2))
         val side=v(5);require(Set("D","O")(side) && !sides(side),"Expected canonical debit/offset sides");sides+=side
         val money=BigDecimal(v(4));require(money==(if(side=="D")BigDecimal(r(6)) else -BigDecimal(r(6))));amount+=money
-        val fmt=if(r(3)=="PO")"MM/dd/yyyy" else "MM-dd-yy"
-        require(LocalDate.parse(v(3),DateTimeFormatter.ofPattern(fmt)).toString==r(5),"SJE date mismatch")
+        val formatter=if(r(3)=="PO")poDate else apaDate
+        require(LocalDate.parse(v(3),formatter).toString==r(5),"SJE date mismatch")
         require(v(10)==expectedPeriod(r(7),granularity),"SJE posting period mismatch")
-        val rule=Map("EXP"->("VA_PUBLIC_EXPENSE","VA_EXPENSE_OBJECT"),"REV"->("VA_PUBLIC_REVENUE","VA_REVENUE_SOURCE"),"PO"->("VA_PO_BUILTIN","PO_QUANTITY_PRICE"))(r(3))
+        val rule=sourceRules(r(3))
         require(v(7)==rule._1 && v(8)==rule._2 && decode(v(9),"RULE1:")=="1","Rule/version mismatch")
         if(r(3)!="REV")require(decode(v(6),"DOC1:")==r(2),"Source document mismatch")
       }
@@ -221,6 +239,7 @@ object PhaseTwoCheck {
     p.getOrElse("mode","sources") match {
       case "financial" => financial(input,new File(p("output")),new File(p("out")),p.getOrElse("chunk","100000").toInt,
         p.getOrElse("periodGranularity","monthly"),p.getOrElse("sortDelivery","file"),p.get("agencyUnattributed").contains("true"))
+      case "inline-financial" => SourcePairReceipts.finishCorpus(input,new File(p("output")),new File(p("out")))
       case "verify-inputs" =>
         p.get("years").foreach { selected =>
           val c=PhaseTwoCorpus.config(new File(input,"config.csv"))
@@ -240,7 +259,8 @@ object PhaseTwoCheck {
     val required = Set("VendorMaster.csv", "VAAccountingRules.csv", "aRefAgencyCSV.txt", "aRefFundCSV.txt",
       "aRefObjectCSV.txt", "aRefProgramCSV.txt", "aRefSourceCSV.txt", "synthetic_assignments.csv", "source_lineage.csv") ++
       (if (withContracts) Set("contract_assignments.csv", "ContractDimension.csv") else Set.empty[String]) ++
-      (if (withRemitters) Set(remitterReady, "RemitterDimension.csv", "remitter_assignments.csv") else Set.empty[String])
+      (if (withRemitters) Set(remitterReady, "RemitterDimension.csv", "remitter_assignments.csv") else Set.empty[String]) ++
+      (if (new File(input, SourcePairReceipts.Ready).isFile) Set(SourcePairReceipts.Ready) else Set.empty[String])
     require(!withRemitters || withContracts, "Remitter posting requires prepared contracts")
     val rawDirectories = Vector("VARawFiles", "VAPOData") ++
       (if (withContracts) Vector("contract_inputs") else Vector.empty[String]) ++

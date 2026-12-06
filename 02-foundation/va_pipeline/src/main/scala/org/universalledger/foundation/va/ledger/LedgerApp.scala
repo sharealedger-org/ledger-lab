@@ -266,6 +266,8 @@ object LedgerApp {
 
       // Step 3: post sorted SJE to instrument ledger.
       // post.scala reads all SortedJEFY{yr}*.csv files as a k-way match-merge — no pre-merge needed.
+      case "3" if params.get("fusedPosting").contains("true") =>
+        FusedPosting.run(new java.io.File(outPath), new java.io.File(outPath), year, params)
       case "3"  => post(outPath, outPath, year, params = params)
       case "4"  => contraCreation(outPath)
       case "5"  => dataAggregation(outPath, inPath + "ViewSpec.csv")
@@ -396,7 +398,8 @@ object LedgerApp {
     val peakRss   = Runtime.getRuntime.totalMemory()
 
     println(f"\n  Merged rows written: $rowsWritten%,d")
-    println(s"\nRESULT step=2m year=$yearStr rc=0 records_read=0 records_written=$rowsWritten elapsed_s=$elapsedS input_bytes=0 output_bytes=$outBytes")
+    val inputBytes = (paymentFiles :+ poFile).map(path => new java.io.File(path).length()).sum
+    println(s"\nRESULT step=2m year=$yearStr rc=0 records_read=$rowsWritten records_written=$rowsWritten elapsed_s=$elapsedS input_bytes=$inputBytes output_bytes=$outBytes")
     println(s"RESOURCE step=2m year=$yearStr jvm_heap_bytes=$peakRss")
     println("STATUS: COMPLETE")
     println("*" * 100)

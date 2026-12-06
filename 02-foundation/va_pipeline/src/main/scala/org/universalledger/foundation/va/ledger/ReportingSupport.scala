@@ -154,39 +154,86 @@ object ReportingReduce {
   def apply(params: Map[String, String]): Unit = {
     val started = System.nanoTime()
     val dir = new File(params("outPath"))
-    require(new File(dir, "EXTRACT_COMPLETE").isFile, "Extraction did not complete/reconcile")
     require(!new File(dir, "REPORT_COMPLETE").exists(), "Report already reduced")
     val chunkRows = params.getOrElse("reduceChunkRows", "200000").toInt
     require(chunkRows >= 1)
-    val spillDir = new File(params.getOrElse("spillPath", dir.getPath))
-    val files = new String(Files.readAllBytes(new File(dir, "EXTRACT_COMPLETE").toPath), StandardCharsets.UTF_8).trim.toInt
-    require(files == 0 || files == 1, s"EXTRACT_COMPLETE must record 0 or 1 spill file, found $files")
-    val spill = new File(spillDir, "spill_all.csv")
-    require(files == 0 || spill.isFile, s"Missing spill file $spill")
+    val extracts = params.get("extractPaths")
+      .map(_.split(",", -1).toVector.map(p => new File(p).getCanonicalFile))
+      .getOrElse(Vector(dir))
+    require(extracts.nonEmpty && extracts.distinct.size == extracts.size)
+    require(extracts.size == 1 || !params.contains("spillPath"), "Shared spillPath requires one extract")
+    val spills = extracts.zipWithIndex.flatMap { case (extract, index) =>
+      val receipt = new File(extract, "EXTRACT_COMPLETE")
+      require(receipt.isFile, s"Extraction did not complete/reconcile: $extract")
+      val count = new String(Files.readAllBytes(receipt.toPath), StandardCharsets.UTF_8).trim.toInt
+      require(count == 0 || count == 1, s"Invalid spill count in $receipt: $count")
+      val spill = new File(params.getOrElse("spillPath", extract.getPath), "spill_all.csv")
+      require(count == 0 || spill.isFile, s"Missing spill file $spill")
+      if (count == 1) Some(index -> spill) else None
+    }
     val work = new File(dir, "reduce_work")
     if (work.isDirectory) work.listFiles().foreach(f => require(f.delete(), s"Cannot clear stale $f"))
     require(work.isDirectory || work.mkdirs(), s"Cannot create $work")
     val sortSpec = Seq(SortEngine.SortField("report_key", 0, "CH", "A"))
-    var inputRows = 0L; var intermediateBytes = 0L; var finalRows = 0L
-    val runs = scala.collection.mutable.ArrayBuffer[String]()
-    // Sort phase: bounded chunks of the single appended file become sorted runs.
-    if (files == 1) {
-      val src = new BufferedReader(new InputStreamReader(new FileInputStream(spill), StandardCharsets.UTF_8), 1 << 16)
+    val sortLanes = params.getOrElse("sortLanes", "1").toInt
+    require(sortLanes >= 1 && sortLanes <= 999)
+    var finalRows = 0L
+    case class SortedSpill(runs: Vector[String], rows: Long, bytes: Long)
+    val partitioned = params.contains("extractPaths")
+    if (partitioned) Files.write(new File(dir, "PARTITION_SORTS_READY").toPath, Array.emptyByteArray)
+    // Sort phase: each extract's partials feed bounded sort runs.
+    def sortSpill(index: Int, spill: File): SortedSpill = {
+      val sortDir = new File(work, index.toString)
+      require(sortDir.mkdir(), s"Cannot create $sortDir")
+      val runs = scala.collection.mutable.ArrayBuffer[String]()
+      var inputRows = 0L
+      var intermediateBytes = 0L
+      if (partitioned) Files.write(new File(dir, s"sort-$index.started").toPath, Array.emptyByteArray)
       try {
-        val chunk = scala.collection.mutable.ArrayBuffer[String]()
-        def sortRun(): Unit = if (chunk.nonEmpty) {
-          val path = SortEngine.spillChunk(SortEngine.sortChunk(chunk.toSeq, sortSpec), work.getPath, runs.size)
-          runs += path; intermediateBytes += new File(path).length(); chunk.clear()
-        }
-        var line = src.readLine()
-        while (line != null) {
-          if (line.nonEmpty) { chunk += line; inputRows += 1; if (chunk.size >= chunkRows) sortRun() }
-          line = src.readLine()
-        }
-        sortRun()
-      } finally src.close()
+        val src = new BufferedReader(new InputStreamReader(new FileInputStream(spill), StandardCharsets.UTF_8), 1 << 16)
+        try {
+          val chunk = scala.collection.mutable.ArrayBuffer[String]()
+          def sortRun(): Unit = if (chunk.nonEmpty) {
+            val path = SortEngine.spillChunk(SortEngine.sortChunk(chunk.toSeq, sortSpec), sortDir.getPath, runs.size)
+            runs += path; intermediateBytes += new File(path).length(); chunk.clear()
+          }
+          var line = src.readLine()
+          while (line != null) {
+            if (line.nonEmpty) { chunk += line; inputRows += 1; if (chunk.size >= chunkRows) sortRun() }
+            line = src.readLine()
+          }
+          sortRun()
+        } finally src.close()
+      } catch {
+        case scala.util.control.NonFatal(error) =>
+          if (partitioned) Files.write(new File(dir, s"sort-$index.failed").toPath, Array.emptyByteArray)
+          throw error
+      }
+      if (partitioned) Files.write(new File(dir, s"sort-$index.complete").toPath,
+        s"$inputRows,$intermediateBytes,${runs.size}\n".getBytes(StandardCharsets.UTF_8))
+      SortedSpill(runs.toVector, inputRows, intermediateBytes)
     }
+    val sorted = if (spills.size <= 1 || sortLanes == 1) {
+      spills.map { case (index, spill) => sortSpill(index, spill) }
+    } else {
+      import java.util.concurrent.{Callable, ExecutionException, Executors, TimeUnit}
+      val pool = Executors.newFixedThreadPool(sortLanes.min(spills.size))
+      try {
+        spills.map { case (index, spill) =>
+          pool.submit(new Callable[SortedSpill] {
+            override def call(): SortedSpill = sortSpill(index, spill)
+          })
+        }.map { job =>
+          try job.get() catch { case error: ExecutionException => throw error.getCause }
+        }
+      } finally {
+        pool.shutdownNow()
+        require(pool.awaitTermination(30, TimeUnit.SECONDS), "Reporting sort workers did not stop")
+      }
+    }
+    val runs = sorted.flatMap(_.runs)
     // Exit: the sorted stream is combined and written; nothing is materialized between them.
+    Files.write(new File(dir, "REDUCE_MERGE_STARTED").toPath, Array.emptyByteArray)
     val out = writer(dir, "cross_vendor_totals.csv", Seq("side", "fiscal_year", "agency", "fund", "account", "currency", "amount", "rows", "contributors"))
     try if (runs.nonEmpty) {
       val cursor = SortEngine.openMerge(runs.toSeq, sortSpec)
@@ -194,7 +241,7 @@ object ReportingReduce {
         var cur: String = null; var acc: Sum = null
         def emit(): Unit = if (cur != null) { out.println(csv(unkey(cur) ++ Seq(acc.amount, acc.rows, acc.contributors))); finalRows += 1 }
         while (cursor.hasNext) {
-          val r = cursor.next().split(",", -1); require(r.length == 4, s"Malformed partial in $spill")
+          val r = cursor.next().split(",", -1); require(r.length == 4, "Malformed reporting partial")
           if (cur != r(0)) { emit(); cur = r(0); acc = Sum() }
           acc.add(BigDecimal(r(1)), r(2).toLong, r(3).toLong)
         }
@@ -202,10 +249,11 @@ object ReportingReduce {
       } finally cursor.close()
     } finally { out.flush(); val error = out.checkError(); out.close(); require(!error, "Final reduction output write failed") }
     runs.foreach(p => require(new File(p).delete(), s"Cannot remove consumed run $p"))
+    work.listFiles().foreach(f => require(f.delete(), s"Unconsumed sort intermediates: $f"))
     require(work.delete(), s"Unconsumed reduce intermediates: $work")
     val metrics = writer(dir, "reduce_metrics.csv", Seq("metric", "value"))
     Seq("merge_passes" -> (if (runs.nonEmpty) 1 else 0), "sort_runs" -> runs.size, "chunk_rows" -> chunkRows,
-      "merged_rows" -> inputRows, "intermediate_bytes" -> intermediateBytes, "output_rows" -> finalRows,
+      "merged_rows" -> sorted.map(_.rows).sum, "intermediate_bytes" -> sorted.map(_.bytes).sum, "output_rows" -> finalRows,
       "elapsed_seconds" -> ((System.nanoTime() - started) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
     metrics.flush(); val metricsError = metrics.checkError(); metrics.close(); require(!metricsError, "Metrics write failed")
     Files.write(new File(dir, "REPORT_COMPLETE").toPath, "PASS\n".getBytes(StandardCharsets.UTF_8))

@@ -565,3 +565,59 @@ and confounders. The [layer and basis-feedback plan](../../docs/STREAM_LAYER_EVO
 records the proposed extensions. This reflection supplies interpretation of those
 records and the owner's guidance; it adds no runtime evidence, closes no research
 phase and is not authorized for transfer into Control.
+
+## 2026-12-06 03:08:17 AZT (UTC−07:00) — Correct outputs hid the execution regressions
+
+**Author: Codex, current CKB-side conversation.** The owner asked why agents
+keep reintroducing the same processing costs after months of work and dozens
+of corrective commits. The duration and prior interventions are the owner's
+account. My firsthand evidence is the stopped December 6 run, its source and
+logs, and the checks and edits I made in this conversation. The commit history
+supports the implementation sequence. It does not tell me which agents made
+each decision or what they understood when they made it.
+
+I accepted successful financial checks and ordered inputs as evidence that
+the launch would execute the intended design. I missed that `65922fb` made
+an existing checker mandatory after posting. It reread both sides and wrote
+3.3 GiB of expected detail and 7.6 GiB of actual detail before sorting them.
+Streaming applied to the final merge. The checker had already passed all 42
+annual controls before the sorts, so the timing exposed a separate lineage
+verification workload that I had failed to account for. Independently, I
+missed that `c41779d` removed both the reporting range sort and the worker
+fan-out. The replacement consumed ordered inputs through one extract. The
+dashboard displayed the stage and gave no indication of what concurrency
+had disappeared.
+
+The launcher also verified 882 inputs twice, and its keep-awake assertion
+started after a handoff in which the Mac slept for 46m50s. Steps 3, 20 and 21
+each read the journal even though an existing fused posting observer could
+produce the auxiliary outputs. I initially explained these as separate
+functions rather than testing whether their reads were needed. Distinguishing
+functional outputs, measured work and orchestration overhead should have
+been a preflight requirement, with elapsed clocks for the entire workflow
+and each measured stage.
+
+I also conflated an IPID leading key with independently consumable IPID
+partitions. The retained run has all 14 journals, ledgers and ledger checksums.
+Its catalog left the order and key bounds empty and misidentified the FY2031
+posting parent. The proposed reporting lanes could never consume ranges as
+native committed inputs from that catalog. My initial response to the serial
+extract was to start drafting parallel parsing. That would have increased
+activity inside the same extract and would have left the owner's partition
+delivery contract unresolved. The owner corrected the design and I removed
+that draft.
+
+The repeated blind spot was testing a local functional change and assuming
+another layer still provided the old execution property. Passing fixtures
+proved numbers, and prose captured intent, but neither forced the launcher
+to prove actual reads, sort materializations, partition coverage, or worker
+overlap. This is a review failure I can verify for this launch. It remains a
+hypothesis about earlier sessions unless the equivalent command and evidence
+are available. The useful response is to test the launcher against both its
+financial outputs and its physical execution, including failure cases. A
+collaborator who knows the architectural requirements should still have to
+pass a held-out trace after their implementation is frozen.
+
+**Boundary:** This entry is interpretation and accountability. The audit
+register carries the measurements. Reporting is stopped, and the changes
+still need a verified committed IPID input set before restart.

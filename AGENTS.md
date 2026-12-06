@@ -71,6 +71,20 @@ gap before launch. Raw Virginia runs are retained as historical evidence.
 
 ## Elapsed Time Is Always a Priority
 
+### Preserve Parallelism Through the Flow
+
+Maintain the maximum useful parallelism through the end of each flow.
+Carry independently runnable partitions through each stage under the shared
+CPU, memory, and storage budget. Any design or configuration that collapses
+available partition parallelism, including a single-worker fan-in or a global
+barrier that delays independent work, requires explicit owner approval before
+implementation or launch. Record the affected stage, the dependency or
+resource constraint, and the approved worker count and scope in the pass plan.
+Apply this rule to extract, sort, reduce, and downstream consumers.
+
+For views spanning IPID partitions, follow the [view delivery
+contract](docs/CKB_LAYER_EXECUTION_MODEL.md#views-across-ipid-partitions).
+
 Minimize end-to-end wall-clock time for the workload while preserving financial
 correctness, lineage, bounded resources, and measurement comparability. Before
 designing, changing, or launching a multi-stage or multi-partition workload, the
@@ -94,6 +108,33 @@ For example, each year's reporting sort can start after that year's posting
 commit. Cross-year vendor range selection waits for all the sorted partitions.
 
 ## Measurement Integrity
+
+### Corpus Launch Gate: Account for Physical Passes
+
+Before launching a changed corpus or cost-curve configuration, compare its
+actual invocation with the accepted pass plan. Trace the selected Bash
+branches through the pinned Scala entry points, including admission, controls,
+reporting, and any selected post-processes. For every transaction- or
+ledger-detail pass, record the producer, consumer, input and key order, full
+reads, sorts and spill files, output or receipt, and the commit it waits for.
+Record separately any additional full-file verification reads and barriers.
+
+Every new physical pass requires explicit owner approval before it is added or
+run. This applies to all workflow stages, controls, and launch variants.
+Record the specific pass and the owner's approval in the pass plan. Show why
+an existing ordered pass, committed receipt, or bounded summary cannot satisfy
+the requirement and identify the expected cost. A final merge delivered as a
+stream still counts as an external sort if the process creates sorted runs.
+An added detail reread, external sort, materialization, or global barrier
+blocks launch until it is accounted for and any new physical pass has explicit
+owner approval.
+
+Before the full launch, exercise the same orchestration branches on a named
+bounded fixture. Compare observed reads, spills, and stage receipts with the
+pass plan and verify the financial controls, including a case that must fail.
+An unexplained extra pass or missing evidence blocks launch even when the
+financial outputs match. Record the pass-plan comparison and verification
+evidence with the launch receipt.
 
 - Do not include code-generation speed in engine design or cost-curve reasoning.
 - The measured financial path must remain Scala.

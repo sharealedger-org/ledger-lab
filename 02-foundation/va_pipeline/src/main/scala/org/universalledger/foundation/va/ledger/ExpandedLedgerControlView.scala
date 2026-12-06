@@ -27,6 +27,31 @@ private[ledger] object ExpandedLedgerControlView {
     }
   }
 
+  final class PeriodTotals {
+    private val totals = mutable.Map.empty[(String, String), Totals]
+
+    def add(fields: Vector[String]): Unit =
+      totals.getOrElseUpdate((fields(17), fields(15)), new Totals).add(fields)
+
+    def write(out: File): Unit = {
+      import ReportingSupport._
+      val view = writer(out, "ledger_period_controls.csv",
+        Seq("posting_period", "target_currency", "ledger_rows", "movement_rows", "opening", "movement", "closing", "delta", "status"))
+      try totals.toVector.sortBy(_._1).foreach { case ((period, currency), t) =>
+        val delta = t.closing - t.opening - t.movement
+        row(view, period, currency, t.ledgerRows, t.movementRows, t.opening, t.movement, t.closing,
+          delta, if (delta == 0) "PASS" else "FAIL")
+      } finally {
+        view.flush()
+        val failedWrite = view.checkError()
+        view.close()
+        require(!failedWrite, "Could not write ledger period controls")
+      }
+      require(totals.values.forall(t => t.closing == t.opening + t.movement),
+        s"Expanded ledger period totals failed reconciliation. See $out/ledger_period_controls.csv")
+    }
+  }
+
   def apply(params: Map[String, String]): Unit = {
     import ReportingSupport._
     val inputDirs = params("inPaths").split(",", -1).map(path => new File(path).getCanonicalFile)
@@ -38,7 +63,7 @@ private[ledger] object ExpandedLedgerControlView {
     val attempt = new File(target.getPath + ".attempt")
     require(!target.exists() && !attempt.exists() && attempt.mkdirs(), "Expected a fresh expanded IL control output")
 
-    val totals = mutable.Map.empty[(String, String), Totals]
+    val totals = new PeriodTotals
     val checks = writer(attempt, "ledger_checksum_controls.csv",
       Seq("partition", "rows", "expected_sha256", "observed_sha256", "read_hash_nanos", "status"))
     var failures = 0
@@ -56,8 +81,7 @@ private[ledger] object ExpandedLedgerControlView {
         while (records.hasNext) {
           val fields = records.next().iterator().asScala.toVector
           require(fields.size == ExpandedInstrumentLedger.Header.size, s"Expanded ledger width changed: $ledger")
-          val key = (fields(17), fields(15))
-          totals.getOrElseUpdate(key, new Totals).add(fields)
+          totals.add(fields)
           rows += 1
         }
       } finally parser.close()
@@ -73,20 +97,7 @@ private[ledger] object ExpandedLedgerControlView {
     }
     require(failures == 0, s"$failures ledger checksum mismatches. See $attempt/ledger_checksum_controls.csv")
 
-    val view = writer(attempt, "ledger_period_controls.csv",
-      Seq("posting_period", "target_currency", "ledger_rows", "movement_rows", "opening", "movement", "closing", "delta", "status"))
-    try totals.toVector.sortBy(_._1).foreach { case ((period, currency), t) =>
-      val delta = t.closing - t.opening - t.movement
-      row(view, period, currency, t.ledgerRows, t.movementRows, t.opening, t.movement, t.closing,
-        delta, if (delta == 0) "PASS" else "FAIL")
-    } finally {
-      view.flush()
-      val failedWrite = view.checkError()
-      view.close()
-      require(!failedWrite, "Could not write ledger period controls")
-    }
-    require(totals.values.forall(t => t.closing == t.opening + t.movement),
-      s"Expanded ledger period totals failed reconciliation. See $attempt/ledger_period_controls.csv")
+    totals.write(attempt)
     Files.write(attempt.toPath.resolve("REPORT_COMPLETE"), "expanded_il_controls_passed\n".getBytes(UTF_8))
     Files.move(attempt.toPath, target.toPath, StandardCopyOption.ATOMIC_MOVE)
     println(s"RESULT step=5v profile=expanded-il-controls rc=0 partitions=${ledgers.size}")

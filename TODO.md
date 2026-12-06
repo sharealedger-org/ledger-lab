@@ -16,6 +16,154 @@ Current organization, 2026-11-15: [Track D](tracks/D-experiment/STATUS.md) is th
 
 Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trimmed and its older entries moved unchanged to `docs/archive/SESSION_HANDOFF_ARCHIVE_2026-11.md`; the open items found in them are in the last two sections.
 
+## Immediate follow-up after the current monthly corpus pass (Track D)
+
+### Reporting restart checklist
+
+1. Preserve the stopped attempt, committed journals and ledgers, frozen
+   launch identities, checksums, and source controls. Identify the exact
+   artifact set that reporting will consume.
+2. Publish a native IPID delivery contract at preparation and posting
+   commit. Retain the SJE partitions, posted ledger partitions and
+   applicable prior-state inputs together with the producer commit, parent
+   paths, key bounds, rows, bytes, and write digest. Feed corresponding
+   vendor, contract, remitter and assignment partitions to the same extract.
+   Generate the remitter reference dimension in opaque IPID order and publish
+   it in the same IPID partition set as the journals and ledgers. Preserve
+   source ordinal order in the separate TTL remitter delivery streams.
+   Validate and catalog both order contracts before committing the snapshot.
+   Use an existing committed set for the stopped run or obtain approval
+   for a single sequential recovery over its yearly files.
+3. Run one extract per committed IPID partition through the shared lane
+   budget. Publish detailed view files as a set and stream sorted compact
+   partials into reduction. Keep independent sort work concurrent and
+   surface partition status, lane occupancy, failure and skew.
+4. Review the frozen reporting continuation, including metrics readers,
+   storage admission and power handoff. Record owner approval for any new
+   pass or loss of parallelism. Reuse the retained corpus financial controls
+   for this reporting-only restart. Finish the upstream pass removals before
+   the next corpus run, including posting observers, source reconciliation,
+   and duplicate verification.
+5. Run the old and new paths on the same bounded fixture. Compare SJE
+   pairing, annual control totals, IL and GL, permutation statistics,
+   exact IPID coverage, retained hashes, and detailed and reduced reports.
+   Exercise corrupt bytes, a misplaced IPID, missing and overlapping
+   inputs, more partitions than lanes, a skewed partition and a failed
+   worker. Check the dashboard rows and inspect actual opens, bytes,
+   sort spill, producer commits and concurrent worker intervals.
+6. Restart reporting from the verified committed IPID inputs in a new
+   attempt directory. Keep the original run and failed attempt as evidence.
+   Verify published artifacts, all control receipts, and actual lane use.
+7. Before the annual run, separately verify annual expanded posting,
+   observed pass shape and parity on the fixture, and bind the annual
+   launch to the same synthetic input snapshot. The monthly fixture
+   provides no evidence for expanded annual support.
+   The two-year monthly and annual fixture now verifies the inline controls.
+   The retained annual path consumes the recovered IPID journals through
+   `scripts/run_annual_from_partitions.sh`, with expected checksums from the
+   recovery catalog and checksum verification during posting.
+
+### Reflection and independent AI-agent test
+
+- [x] **Write the Codex reflection.** Record the repeat regressions,
+  decisions and evidence from this session. Distinguish direct observations
+  from repository history and the owner's account of earlier work.
+  [Reflection](tracks/D-experiment/CODEX_REFLECTIONS.md#2026-12-06-030817-azt-utc0700--correct-outputs-hid-the-execution-regressions)
+- [x] **Draft collaborator correspondence.** Pin the original launch commit
+  and give an independent coding agent the functional changes, reproduction
+  requirements, and submission instructions. The draft is ready for owner review.
+  [Correspondence](docs/COLLABORATOR_CORRESPONDENCE.md#thread-independent-workflow-implementation-exercise)
+- [ ] **Prepare the evaluator-only fixture and pass oracle.** Use more IPID
+  partitions than lanes, enough skew to exercise lane reassignment, and
+  known control failures. Hold back the data, fault locations, and expected
+  trace until submissions are frozen.
+- [ ] **Run the independent AI-agent exercise and record the results.**
+  Give each participant the same baseline and functional brief. Freeze
+  each submission, run the hidden fixture, and record control parity,
+  actual detail reads, sorts, spill bytes, barriers, and worker overlap
+  by stage. Publish the results and classify any failures against the
+  launch and parallelism rules.
+
+- [ ] **Remove the mandatory post-posting reconciliation reread and sort before
+  the next corpus launch.** Verify source-to-SJE pairing, lineage, dates, rules,
+  delivery cardinality and amounts while each source and its legs are available.
+  Accumulate signed nominal totals during the existing ordered SJE read and
+  compare with the generation envelope from bounded summaries. Preserve failure
+  behavior and bind per-partition receipts to the committed inputs and outputs.
+  Carry forward exact coverage and detect duplicate, missing, or altered records.
+  The new-snapshot monthly and annual launcher fixtures pass this path.
+  Production verification is pending. The default expanded launcher now
+  blocks the standalone path for retained inputs without inline receipts.
+- [ ] **Remove duplicate admission work.** The combined launcher and the
+  corpus launcher both run the same 882-file verifier. The latter rehashes
+  manifest and assignment files after checking the digest receipt. Keep one
+  authoritative admission check and reuse its bound receipt at the handoff.
+  Move the standalone contract ordering/group-size scan into an existing Scala
+  write or verification pass. Keep the combined coordinator awake across stages.
+- [ ] **Review the repeated SJE reads and lane barriers.** Steps 3, 20 and 21
+  each read the same yearly journal. Cross-year 5v reads the prepared journals
+  again. The launcher also contains `wc -l` journal reads in the step 20 and
+  21 metrics paths. Trace whether the active path invokes them and reuse engine
+  row counts wherever it does. Trace which consumers can share an ordered stream or bounded partials
+  while preserving the work each cost curve explicitly prices. Check whether
+  the IL control worker can release the posting lane at ledger commit, and
+  whether reporting extraction can begin once its committed ledger dependencies
+  are ready while publication still waits for required control receipts.
+- [ ] **Assign the posting chain to the four Paper 1 configurations.**
+  The owner approved producing GL and permutation artifacts in the posting
+  run. Steps 3, 20 and 21 must share the existing ordered SJE read when the
+  posting run produces all three outputs. Reject a second journal scan
+  for either auxiliary output, regardless of its estimated cost.
+  Exclude reads for these auxiliary outputs from the CCP comparison. Preserve
+  observed workflow elapsed and I/O as evidence and identify auxiliary costs
+  separately. Measure the actual right-wall GL and balance-store workload
+  and use step 21 as a capacity diagnostic. The owner accepts spill and a
+  sort/reduce of relatively small statistical partials when the result serves
+  the experiment. The reduce reads only those partials. Measure partial rows, spill bytes relative to journal input,
+  and the effect on posting time. Verify that the current implementation
+  actually reduces detail before spill. Record any proposed new physical pass
+  for specific owner approval. Verify downstream artifact reuse against the
+  matching synthetic snapshot. Repair and verify the four driver contracts
+  before comparing the measurements.
+- [ ] **Account for checksums and reporting spills.** Preserve independent
+  readback verification of stored IL bytes. Verify whether the first reporting
+  read can perform it while retaining standalone controls for runs without
+  reporting. Distinguish the 5r aggregate spill sort from a journal-detail sort,
+  measure its rows and bytes, and verify that expanded reporting merges the
+  committed IPID-ordered input without a detail re-sort.
+  Reporting now produces period-control rows and verifies ledger bytes in
+  its ordered read. Fixture output matches the standalone period view.
+  Keep standalone controls for a corpus launch that omits reporting.
+- [ ] **Restore parallel general reporting after the current run.** The
+  removal of the reporting range process in `c41779d` also removed extract
+  worker fan-out. The expanded launcher retained the serial extract/reduce.
+  Verify whether existing committed IPID partition boundaries can feed
+  independent workers, with complete IPID groups, a shared admission budget,
+  skew measurements, and a bounded final reduction. Preserve all report
+  totals and checksum coverage. Surface configured and active workers in
+  both dashboards from run receipts. Reproduce the serial result on the
+  same input before measuring speedup. Any new physical pass requires
+  specific owner approval.
+- [ ] **Apply the IPID view delivery contract to reporting.** Use one
+  independently admitted extract per committed IPID partition and dispatch
+  across the configured lanes. Publish
+  detailed outputs as a partition set. Feed compact reduction partials into
+  a sort that streams to reduce. Preserve parallelism through downstream
+  stages and record owner approval for any required collapse.
+- [ ] **Audit launch variants and prove the new topology.** The non-generation
+  branch of `run_phase2_corpus.sh` still invokes the standalone financial check
+  and `ReportingSort`. Keep maintained launch paths on the same verified
+  architecture and explicitly identify historical replay paths. Compare existing
+  control outcomes and report outputs on the baseline and named expanded
+  workload, including an injected mismatch. Record readers, commit points,
+  bytes, spills, process memory and overlapping stages. Verify zero mandatory
+  reconciliation detail spills on the normal launch path before pricing it.
+- [ ] **Make the physical-pass launch gate executable.** Use the pinned command
+  path and bounded fixture receipts to check the declared pass plan before scale
+  launch. Fail the preflight on an undeclared detail reader, sort/spill, or
+  materialization or on any new physical pass without recorded explicit owner
+  approval. Include the current reconciliation path as a negative case.
+
 ## Explainer and outside communication (Track D / CCP)
 
 - [x] 2026-11-12: **One-page explainer** updated with 2026-11-12 naming standards (P1: Events to P6: Permuted, CCP1/CCP2) and staged to TDS evidence folder (`04-one-page-explainer.html`).

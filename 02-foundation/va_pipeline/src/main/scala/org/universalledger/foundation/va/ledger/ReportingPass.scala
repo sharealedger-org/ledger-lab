@@ -4,7 +4,7 @@ import java.io.{File, PrintWriter}
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
 import java.time.LocalDate
-import org.universalledger.foundation.va.corpus.StablePartyIdentity
+import org.universalledger.foundation.va.corpus.{OpaqueIdRanges, StablePartyIdentity}
 import scala.collection.mutable
 
 /** Expanded 5v: read committed financial streams once; all outputs are analytical. */
@@ -93,6 +93,16 @@ object ReportingPass {
     require(Set("indexed","presorted","expanded-il")(inputOrder),"Unknown reporting input order")
     val presorted = inputOrder == "presorted"
     val expandedLedger = inputOrder == "expanded-il"
+    val ledgerPeriodTotals = if (expandedLedger) Some(new ExpandedLedgerControlView.PeriodTotals) else None
+    val granularity = params.getOrElse("periodGranularity", "monthly")
+    require(granularity == "monthly" || (expandedLedger && granularity == "annual"),
+      "Annual reporting requires expanded-il input order")
+    val partition = params.get("ipidPartition").map { value =>
+      val count = params("ipidPartitionCount").toInt
+      val index = value.toInt
+      require(expandedLedger && index >= 0 && index < count, "Invalid reporting IPID partition")
+      new OpaqueIdRanges(count) -> index
+    }
     require(!expandedLedger || basis == "period_movements", "Expanded IL reporting requires period movements")
     val balanceHeader = if (expandedLedger) ExpandedInstrumentLedger.Header else ledgerHeader
     val reportFlow = params.getOrElse("reportFlow", "legacy")
@@ -410,6 +420,7 @@ object ReportingPass {
         }
         else if (expandedLedger && financial) new Input(f, kind, kind != "movement",
           literalCanonical = kind == "movement", maxRecordBytes = maxRecordBytes)
+        else if (partition.nonEmpty) new Input(f, kind, headerRequired = true, maxRecordBytes = maxRecordBytes)
         else if (presorted) new Input(f, kind, kind != "movement", financial)
         else indexed()
         inputs += in
@@ -436,6 +447,9 @@ object ReportingPass {
           else 0
         val id = values(idIndex)
         require(id.nonEmpty, s"Empty instrument key ${in.file}:${in.count}; use explicit unattributed sentinel")
+        partition.foreach { case (ranges, index) =>
+          require(ranges.partitionOf(id) == index, s"IPID outside reporting partition $index: $id in ${in.file}")
+        }
         in.checkVendor(id)
         val k=if(presorted && Set("movement","balance","opening")(in.kind)) reportingKey(values,in.kind) else id+"\u0000"
         if (orderedContract || presorted) {
@@ -465,7 +479,10 @@ object ReportingPass {
         } else {
           val movement = in.kind == "movement"
           val measures = if (expandedLedger && in.kind == "balance") Some(ledgerMeasures(r)) else None
-          val dimsKey = if (movement) r.slice(9, 23) else if (measures.nonEmpty) r.slice(4, 18) else r.slice(5, 19)
+          if (in.kind == "balance") ledgerPeriodTotals.foreach(_.add(r))
+          val rawDims = if (movement) r.slice(9, 23) else if (measures.nonEmpty) r.slice(4, 18) else r.slice(5, 19)
+          val dimsKey = if (movement && granularity == "annual")
+            rawDims.updated(13, fiscalYear(rawDims(13)).toString) else rawDims
           if (expandedLedger && mf.isEmpty && bf.isEmpty) {
             agencyUnattributed = current == StablePartyIdentity.opaque(
               StablePartyIdentity.AgencyUnattributedNamespace, dimsKey(3))
@@ -538,6 +555,7 @@ object ReportingPass {
         }
         row(manifest, in.kind, in.file.getPath, in.count, in.manifestBytes, hash)
       }
+      ledgerPeriodTotals.foreach(_.write(out))
       val metrics = output("extract_metrics.csv", Seq("metric", "value"))
       Seq("records_read" -> readRows, "vendors" -> vendorCount, "peak_vendor_rows" -> peakVendorRows,
         "report_flow" -> reportFlow,

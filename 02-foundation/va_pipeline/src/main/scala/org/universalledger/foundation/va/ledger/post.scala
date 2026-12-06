@@ -99,7 +99,7 @@ object post {
     //*****************************************************************************************
     //
 
-    val jrnlFileNames = getListOfFiles(VAInDataPath, "SortedJE")
+    val jrnlFileNames = getListOfFiles(VAInDataPath, "SortedJE").filter(_.getName.endsWith(".csv"))
     val jrnlFileNamesFiltered = if (filterYear.nonEmpty) {
       val shortYear = if (filterYear.length == 4) filterYear.substring(2, 4) else filterYear
       jrnlFileNames.filter(_.getName.contains(s"FY$shortYear"))
@@ -114,7 +114,7 @@ object post {
     // One-read rule: when a year's merged file is present, its 2m inputs hold the same rows; skip them.
     val jrnlFileNamesSorted = SortedJEInputs.oneRead(jrnlFileNamesSelected.sortWith(_.getName < _.getName))
     if (ExpandedInstrumentLedger.enabled(params)) {
-      ExpandedInstrumentLedger.postFreshMonthly(jrnlFileNamesSorted, new File(VAInDataPath),
+      ExpandedInstrumentLedger.postFresh(jrnlFileNamesSorted, new File(VAInDataPath),
         new File(VAOutDataPath), params, observer)
       return
     }

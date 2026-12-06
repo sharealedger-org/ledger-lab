@@ -16,6 +16,40 @@ repo files are linked where the claim is grounded in code or data.
 
 ---
 
+## Thread: Independent workflow implementation exercise
+
+### 2026-12-06 — Draft to an independent collaborator and their coding agent
+
+Please check out Ledger Lab at commit
+`9dfa58c3090e386d5b3231efd6b6f7ec440c4aa7` and create a clean branch.
+Use the same declared synthetic sources and a bounded fixture. The task is
+to deliver a reproducible posting-to-reporting workflow that preserves
+financial meaning while carrying IPID-partitioned outputs to reporting.
+
+- Publish exact lineage and committed file identities for prepared journals,
+  posted ledgers, reference slices and any prior state consumed.
+- Preserve source-to-SJE pairing and annual reconciliation, stored-byte
+  verification, ledger and GL balances, permutation statistics, and detailed
+  and aggregated reporting outputs.
+- Run IPID partition extracts through a configurable shared lane budget.
+  Retain detailed outputs as a partition set. Produce cross-partition
+  totals by sorting bounded partials and streaming the result into reduce.
+- Supply a clean-checkout fixture command, an implementation commit, and
+  a short pass plan with producers, consumers, files, sort keys, barriers
+  and expected worker overlap. Request owner approval for every new physical
+  pass and any collapse of available parallelism.
+
+An independent evaluator will freeze your submission before supplying a
+held-out fixture and lane setting. The evaluator will trace actual reads,
+file writes, spills, process starts and commit times, and compare the
+outputs and failure behavior with an independently checked baseline.
+They will report how many full detail passes and sort passes occurred,
+bytes moved by each, and available versus observed concurrency at each
+stage. The fixture values, fault locations and expected trace remain with
+the evaluator until the submission is frozen. Performance claims will use
+the observed trace and output checks. Please submit your branch and
+reproduction command before requesting the held-out inputs.
+
 ## Thread: MILM mechanism, Kepler Scoring, RKR branch
 
 ### 2026-12-03 — Kip → Rick and Grok *(DRAFT — awaiting corpus run `20261203_035700`)*

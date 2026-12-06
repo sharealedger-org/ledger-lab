@@ -16,6 +16,54 @@
 # projected. Ignores contention changes as lanes drain, and later fiscal years are larger, so treat it as an estimate.
 
 # Shared by the HTML and terminal dashboards. Use only the selected run's receipts.
+dashboard_clocks() {
+  local wall="${1:-/dev/null}" corpus="${2%/}" now="$3"
+  local synthetic="${VA_SYNTHETIC_RUN:-}" stamp start='' ready='' corpus_start='' corpus_end='' workflow_end="$3"
+  local status="${corpus%/*}/RUN_STATUS"
+  local stage='' duration
+  if [[ -n "$synthetic" && -f "$synthetic/storage_gates.csv" ]]; then
+    stamp=$(awk -F, '$1=="generate" {print $2; exit}' "$synthetic/storage_gates.csv")
+    if [[ -n "$stamp" ]]; then
+      start=$(date -j -u -f '%Y-%m-%dT%H:%M:%SZ' "$stamp" +%s 2>/dev/null ||
+        date -u -d "$stamp" +%s 2>/dev/null || true)
+    fi
+    if [[ -s "$synthetic/generated_input_sha256.txt" ]]; then
+      ready=$(command stat -f %m "$synthetic/generated_input_sha256.txt" 2>/dev/null ||
+        command stat -c %Y "$synthetic/generated_input_sha256.txt" 2>/dev/null || true)
+    fi
+  fi
+  if [[ "${VA_DASHBOARD_CORPUS:-1}" != 0 && -r "$wall" ]]; then
+    corpus_start=$(awk -F, '$1=="corpus_start" {print $2; exit}' "$wall")
+    corpus_end=$(awk -F, '$1=="corpus_end" || $1=="corpus_end_FAILED" {print $2; exit}' "$wall")
+  fi
+  if [[ "${VA_DASHBOARD_CORPUS:-1}" != 0 && "${corpus##*/}" == corpus && -f "$status" ]]; then
+    stage=$(cat "$status")
+    case "$stage" in
+      complete|failed*) workflow_end=$(command stat -f %m "$status" 2>/dev/null ||
+        command stat -c %Y "$status" 2>/dev/null || printf '%s\n' "$now") ;;
+    esac
+    local workflow_start="${start:-$corpus_start}"
+    if [[ -n "$workflow_start" ]]; then
+      printf 'Workflow elapsed\t%s\n' "$((workflow_end - workflow_start))"
+    fi
+  fi
+  if [[ -n "$start" ]]; then
+    duration=$(( ${ready:-$now} - start ))
+    printf 'Synthetic preparation and inspection\t%s\n' "$duration"
+  fi
+  if [[ -n "$ready" && -n "$corpus_start" ]] && (( corpus_start >= ready )); then
+    printf 'Corpus launch handoff\t%s\n' "$((corpus_start - ready))"
+  fi
+  if [[ -n "$corpus_start" ]]; then
+    printf 'SJE generation and posting elapsed\t%s\n' "$(( ${corpus_end:-$now} - corpus_start ))"
+  fi
+}
+
+dashboard_hms() {
+  local seconds="$1"
+  printf '%d:%02d:%02d' "$((seconds/3600))" "$((seconds/60%60))" "$((seconds%60))"
+}
+
 dashboard_synthetic() {
   local root="${VA_SYNTHETIC_RUN:-}" step id label receipt state
   [[ -n "$root" ]] || return 0
@@ -46,6 +94,134 @@ dashboard_report_root() {
   fi
 }
 
+dashboard_reporting_partitions() {
+  local report="$1" root dir id state detail sort elapsed path started ended rows bytes sort_rows sort_runs
+  root="$report"
+  [[ ! -d "$report.attempt" ]] || root="$report.attempt"
+  [[ -f "$root/reporting_partitions.tsv" ]] || return 0
+  while IFS=$'\t' read -r id dir; do
+    [[ "$id" =~ ^[0-9]+$ && "$dir" == "partitions/$id" ]] || continue
+    path="$root/$dir"
+    state=Queued; detail='—'; sort=Queued; elapsed='—'
+    if [[ -f "$path/FAILED" ]]; then
+      state=Failed
+    elif [[ -f "$path/EXTRACT_COMPLETE" ]]; then
+      state=Done
+      rows=$(sed -nE 's/^RESULT step=5v .* records_read=([0-9]+).*/\1/p' "$root/extract-$id.log" 2>/dev/null | tail -1 || true)
+      if [[ -n "$rows" ]]; then detail="$rows input rows"; fi
+    elif [[ -f "$root/FAILED" ]]; then
+      state=Stopped
+    elif [[ -f "$path/STARTED" ]]; then
+      state=Running
+    fi
+    if [[ -f "$path/STARTED" ]]; then
+      started=$(dashboard_mtime "$path/STARTED")
+      case "$state" in
+        Done) ended=$(dashboard_mtime "$path/EXTRACT_COMPLETE") ;;
+        Failed) ended=$(dashboard_mtime "$path/FAILED") ;;
+        Stopped) ended=$(dashboard_mtime "$root/FAILED") ;;
+        *) ended=$(date +%s) ;;
+      esac
+      if [[ "$started" =~ ^[0-9]+$ && "$ended" =~ ^[0-9]+$ && "$ended" -ge "$started" ]]; then
+        elapsed=$(dashboard_hms "$((ended - started))")
+      fi
+    fi
+    if [[ -f "$root/sort-$id.complete" ]]; then
+      sort=Done
+      if IFS=, read -r sort_rows bytes sort_runs < "$root/sort-$id.complete" &&
+        [[ "$sort_rows" =~ ^[0-9]+$ && "$sort_runs" =~ ^[0-9]+$ ]]; then
+        [[ "$detail" == '—' ]] && detail='' || detail+=" · "
+        detail+="$sort_rows partial rows · $sort_runs sort runs"
+      fi
+    elif [[ -f "$root/sort-$id.failed" ]]; then sort=Failed
+    elif [[ -f "$root/sort-$id.started" ]]; then
+      sort=Running
+      [[ ! -f "$root/FAILED" ]] || sort=Stopped
+    elif [[ "$state" == Done && ! -s "$path/spill_all.csv" ]]; then sort='No partials'
+    elif [[ -f "$report/REPORT_COMPLETE" ]]; then sort=Done
+    elif [[ -f "$root/FAILED" ]]; then sort=Stopped
+    elif [[ -f "$root/reduce.log" && ! -f "$root/PARTITION_SORTS_READY" ]]; then sort='Unreported'
+    fi
+    if [[ -s "$path/spill_all.csv" ]]; then
+      bytes=$(du -h "$path/spill_all.csv" | awk '{print $1}')
+      if [[ "$detail" == '—' ]]; then detail="$bytes of partials"; else detail="$detail · $bytes of partials"; fi
+    fi
+    if [[ "$state" == Running && -s "$path/vendor_temporal_cuts.csv" ]]; then
+      bytes=$(du -h "$path/vendor_temporal_cuts.csv" | awk '{print $1}')
+      [[ "$detail" == '—' ]] && detail='' || detail+=" · "
+      detail+="Temporal cuts written: $bytes"
+    fi
+    printf 'IPID partition %s\t%s\t%s\t%s\t%s\n' "$id" "$state" "$sort" "$elapsed" "$detail"
+  done < "$root/reporting_partitions.tsv"
+}
+
+dashboard_mtime() {
+  local seconds
+  if seconds=$(command stat -f %m "$1" 2>/dev/null); then printf '%s\n' "$seconds"
+  else command stat -c %Y "$1" 2>/dev/null || true
+  fi
+}
+
+dashboard_reporting_processes() {
+  local report="$1" root="$1" state elapsed='—' detail='Merges sorted partition partials' started ended rows
+  [[ ! -d "$report.attempt" ]] || root="$report.attempt"
+  if [[ -f "$root/reporting_partitions.tsv" ]]; then
+    dashboard_reporting_partitions "$report"
+  else
+    state=Queued
+    if [[ -f "$root/EXTRACT_COMPLETE" ]]; then state=Done
+    elif [[ -f "$root/FAILED" ]]; then state=Failed
+    elif [[ -f "$root/extract.log" ]]; then state=Running
+    fi
+    printf 'Extract\t%s\t—\t—\t—\n' "$state"
+    detail='Sorts and reduces extract partials'
+  fi
+  state=Queued
+  if [[ -f "$report/REPORT_COMPLETE" ]]; then state=Done
+  elif [[ -f "$root/reduce.log" ]]; then
+    state=Running
+    [[ ! -f "$root/FAILED" ]] || state=Failed
+    if [[ -f "$root/reporting_partitions.tsv" && ! -f "$root/REDUCE_MERGE_STARTED" ]]; then
+      if [[ "$state" == Failed && -f "$root/PARTITION_SORTS_READY" ]]; then state=Stopped
+      elif [[ -f "$root/PARTITION_SORTS_READY" ]]; then state=Queued
+      elif [[ "$state" == Running ]]; then state='Unreported'; detail='This run has no merge-start receipt'
+      fi
+    fi
+  elif [[ -f "$root/FAILED" ]]; then state=Stopped
+  fi
+  if [[ -f "$root/REDUCE_MERGE_STARTED" ]]; then
+    started=$(dashboard_mtime "$root/REDUCE_MERGE_STARTED")
+    case "$state" in
+      Done) ended=$(dashboard_mtime "$report/REPORT_COMPLETE") ;;
+      Failed) ended=$(dashboard_mtime "$root/FAILED") ;;
+      *) ended=$(date +%s) ;;
+    esac
+    if [[ "$started" =~ ^[0-9]+$ && "$ended" =~ ^[0-9]+$ && "$ended" -ge "$started" ]]; then
+      elapsed=$(dashboard_hms "$((ended - started))")
+    fi
+  fi
+  if [[ "$state" == Done ]]; then
+    rows=$(awk -F, '$1=="output_rows"{print $2}' "$root/reduce_metrics.csv" 2>/dev/null || true)
+    if [[ "$rows" =~ ^[0-9]+$ ]]; then detail="$rows reduced output rows"; fi
+  fi
+  if [[ -f "$root/reporting_partitions.tsv" ]]; then
+    printf 'Cross-partition reduce\t%s\t—\t%s\t%s\n' "$state" "$elapsed" "$detail"
+  else
+    printf 'Reduce\t%s\t—\t%s\t%s\n' "$state" "$elapsed" "$detail"
+  fi
+}
+
+dashboard_terminal_reporting() {
+  local root label state sort elapsed detail
+  root=$(dashboard_report_root "$1")
+  [[ -n "${VA_REPORT_RUN:-}" || -d "$root" || -d "$root.attempt" ]] || return 0
+  printf '\nReporting\n'
+  printf '  %-25s %-19s %-14s %-9s %s\n' Process Status 'Partial sort' Elapsed Details
+  while IFS=$'\t' read -r label state sort elapsed detail; do
+    printf '  %-25s %-19s %-14s %-9s %s\n' "$label" "$state" "$sort" "$elapsed" "$detail"
+  done < <(dashboard_reporting_processes "$root")
+}
+
 dashboard_lifecycle() {
   local wall="${1:-/dev/null}" markers="$2" years="$3" output="$4"
   local synthetic="${VA_SYNTHETIC_RUN:-}" aim="${VA_AIM_RUN:-}" cleanup="${VA_CLEANUP_RUN:-}"
@@ -71,7 +247,7 @@ dashboard_lifecycle() {
     if [[ "$events" == *$'\n'corpus_end || "$events" == corpus_end ]]; then state=Done; fi
     if [[ -n "$markers" ]] && compgen -G "$markers/*.fail" >/dev/null; then state=Failed; fi
     if [[ "$events" == *corpus_end_FAILED* ]]; then state=Failed; fi
-    printf 'Measured corpus\t%s\t%s\n' "$state" 'SJE generation, posting and financial controls'
+    printf 'SJE generation and posting\t%s\t%s\n' "$state" 'Includes financial controls'
 
     state=Queued
     if [[ "$events" == *views_start* ]]; then state=Running; fi
@@ -102,12 +278,18 @@ dashboard_lifecycle() {
     report=$(dashboard_report_root "$output")
     if [[ -n "${VA_REPORT_RUN:-}" || -d "$report" || -d "$report.attempt" ||
           -f "${output%/*}/RUN_STATUS" ]]; then
-      state=Queued; detail=''
-      if [[ -f "$report.attempt/extract.log" ]]; then state=Running; detail='Extract'; fi
-      if [[ -f "$report.attempt/reduce.log" ]]; then state=Running; detail='Reduce'; fi
+      state=Queued
+      if [[ -f "${report%/*}/admission.txt" && -f "${report%/*}/STATUS" ]]; then
+        case "$(cat "${report%/*}/STATUS")" in
+          recovery) state=Running ;;
+          "failed recovery "*) state=Failed ;;
+        esac
+      fi
+      if [[ -f "$report.attempt/extract.log" || -f "$report.attempt/reporting_partitions.tsv" ||
+            -f "$report.attempt/reduce.log" ]]; then state=Running; fi
       if [[ -f "$report.attempt/FAILED" ]]; then state=Failed; fi
-      if [[ -s "$report/REPORT_COMPLETE" ]]; then state=Done; detail=''; fi
-      printf 'General reporting\t%s\t%s\n' "$state" "$detail"
+      if [[ -s "$report/REPORT_COMPLETE" ]]; then state=Done; fi
+      printf 'General reporting\t%s\t\n' "$state"
     fi
   fi
 
@@ -188,7 +370,7 @@ while true; do
   YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p' "$W" 2>/dev/null); LANES="${LANES:-4}"
   CW=$(sed -nE 's/^# chain_width=([0-9]+).*/\1/p' "$W" 2>/dev/null); CW="${CW:-1}"
-  T0=$(awk -F, '$1=="corpus_start"{print $2}' "$W" 2>/dev/null); now=$(date +%s)
+  now=$(date +%s)
 
   # ── collect every year's six steps first (ST/SV per step), so the table and the projection use one snapshot ──
   yl=(); i=0
@@ -241,6 +423,9 @@ while true; do
   eta=$post_rem; (( je_fin > eta )) && eta=$je_fin
 
   clear
+  while IFS=$'\t' read -r label seconds; do
+    printf '%-36s %s\n' "$label" "$(dashboard_hms "$seconds")"
+  done < <(dashboard_clocks "$W" "$O" "$now")
   if [[ -n "${VA_SYNTHETIC_RUN:-}" ]]; then
     printf 'Synthetic preparation\n'
     while IFS=$'\t' read -r label state; do
@@ -254,13 +439,13 @@ while true; do
   done < <(dashboard_lifecycle "$W" "$M" "$YEARS" "$O")
   printf '\n'
   if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then
+    dashboard_terminal_reporting "$O"
     [[ "$N" == 0 ]] && break
     sleep "$N"
     continue
   fi
   # read parallelism config from wallclock header
-  printf '=== VA full corpus   %s   elapsed %s   corpus process: %s ===\n' "$(date '+%H:%M:%S')" \
-    "$(awk -v e=$(( now - ${T0:-$now} )) 'BEGIN{printf "%d:%02d:%02d", e/3600, (e%3600)/60, e%60}')" \
+  printf '=== VA full corpus   %s   corpus process: %s ===\n' "$(date '+%H:%M:%S')" \
     "$(pgrep -f run_full_corpus.sh >/dev/null && echo ALIVE || echo STOPPED)"
   printf '    parallelism: JE gen lanes=%s  chain width=%s  cpus=%s slots=%s\n\n' \
     "$LANES" "$CW" \
@@ -297,39 +482,6 @@ while true; do
 
   printf '\n'
 
-  # ── reporting phase — same column frame as year rows ─────────────────────────
-  # LABEL  | col-A (12)   | col-B (12)   | col-C (12)   | STATE
-  # Each reporting sub-step occupies one row in that frame.
-  # single 5v extract + 5r reduce pass over all years
-  report_dir=$(dashboard_report_root "$O")
-  attempt="$report_dir.attempt"
-
-  # overall state
-  rpt_state="-"
-  [[ -f "$attempt/extract.log"       ]] && rpt_state="extract"
-  [[ -f "$attempt/reduce.log"        ]] && rpt_state="reduce"
-  [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && rpt_state="extract done"
-  [[ -f "$report_dir/REPORT_COMPLETE"  ]] && rpt_state="DONE"
-  [[ -f "$attempt/FAILED"              ]] && rpt_state="FAILED"
-
-
-
-  # fcell <filename>  →  prints a 12-char fixed-width file-present cell
-  fcell() {
-    local short="${1%.csv}"; short="${short#aim_}"
-    [[ -f "$report_dir/$1" ]] && printf '%-12s' "✓ $short" || printf '%-12s' "- $short"
-  }
-
-
-  if [[ -d "$report_dir" ]]; then
-    printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
-    printf '| '; fcell aim_by_vendor.csv; printf '| Report artifacts\n'
-    printf '       | '; fcell aim_tuples.csv; printf '| '; fcell aim_residuals.csv
-    printf '| %-12s | Report artifacts\n' '-'
-  fi
-
-  printf -- '-------+--------------+--------------+--------------+---------------\n'
-
   # ── 5v cross-year views (non-expanded runs) ──
   stat "$L/run2_views.log" 5v; vst="$ST"
   vcell="$(cell)"; vtot=0
@@ -345,7 +497,8 @@ while true; do
   (( vtot > 0 )) && printf '       | %s%s\n' "$vdet" "   (total $(fmt_n "$vtot"))"
   echo
   case "$vst" in none) vword=waiting ;; run) vword=running ;; ok) vword=done ;; fail) vword=FAILED ;; esac
-  echo "JE gen: $nprep/$ntot   posting: $nchain/$ntot   reporting: $rpt_state   5v: $vword"
+  echo "JE gen: $nprep/$ntot   posting: $nchain/$ntot   5v: $vword"
+  dashboard_terminal_reporting "$O"
   echo "rows handled (read+written, all finished steps): $(printf '%s' "$grows" | awk '{s=$1; o=""; while (length(s)>3) {o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3)} print s o}')"
   if (( nchain == ntot )) && [[ "$vst" != none ]]; then
     case "$vst" in
