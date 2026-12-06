@@ -1,5 +1,15 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-05 — Four-configuration Paper 1 launch preflight.**
+The intended order is monthly IL, annual IL, source replay, then GL plus
+permutations. The verified FY2031–FY2044 snapshot contains 4,789,872 SJE
+legs. The discussed 200-million-leg target requires 41.75 times that volume. No
+verified larger synthetic snapshot was found. The existing queue passes
+the removed reporting `--workers` option, and expanded IL posting
+rejects annual granularity. Both guards were reproduced without starting
+engine work. The older left-wall branch serves four SJE views and still
+needs the required-answer replay contract. The queue has not launched.
+
 **2026-12-05 — FY2031–FY2044 synthetic corpus, reporting and AIM stages completed.**
 Commit `65922fb` processed 2,394,936 synthetic source records into
 4,789,872 SJE legs. All 42 annual envelope checks and 14 yearly ledger
