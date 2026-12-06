@@ -20,35 +20,35 @@ repo files are linked where the claim is grounded in code or data.
 
 ### 2026-12-06 — Draft to an independent collaborator and their coding agent
 
-Please check out Ledger Lab at commit
-`9dfa58c3090e386d5b3231efd6b6f7ec440c4aa7` and create a clean branch.
-Use the same declared synthetic sources and a bounded fixture. The task is
-to deliver a reproducible posting-to-reporting workflow that preserves
-financial meaning while carrying IPID-partitioned outputs to reporting.
+**Subject · Independent implementation exercise for Ledger Lab**
 
-- Publish exact lineage and committed file identities for prepared journals,
-  posted ledgers, reference slices and any prior state consumed.
-- Preserve source-to-SJE pairing and annual reconciliation, stored-byte
-  verification, ledger and GL balances, permutation statistics, and detailed
-  and aggregated reporting outputs.
-- Run IPID partition extracts through a configurable shared lane budget.
-  Retain detailed outputs as a partition set. Produce cross-partition
-  totals by sorting bounded partials and streaming the result into reduce.
-- Supply a clean-checkout fixture command, an implementation commit, and
-  a short pass plan with producers, consumers, files, sort keys, barriers
-  and expected worker overlap. Request owner approval for every new physical
-  pass and any collapse of available parallelism.
+Could you and your coding agent take an independent run at the monthly and
+annual Ledger Lab workflow? Start from the Thursday morning checkout,
+December 3 at 7:10 a.m. Arizona time. We will provide a checkout pinned to
+this commit.
 
-An independent evaluator will freeze your submission before supplying a
-held-out fixture and lane setting. The evaluator will trace actual reads,
-file writes, spills, process starts and commit times, and compare the
-outputs and failure behavior with an independently checked baseline.
-They will report how many full detail passes and sort passes occurred,
-bytes moved by each, and available versus observed concurrency at each
-stage. The fixture values, fault locations and expected trace remain with
-the evaluator until the submission is frozen. Performance claims will use
-the observed trace and output checks. Please submit your branch and
-reproduction command before requesting the held-out inputs.
+```bash
+git switch -c independent-ipid-reporting 46663762373c3c6823b5f7f7eea3a648b17fc74b
+```
+
+Starting with the repository's synthetic fixture, deliver monthly and annual
+Instrument Ledger runs from the same prepared journals. Produce GL balances,
+permutation statistics, detailed IPID reports and cross-IPID totals.
+Retain the committed input and output lineage. Preserve source-to-SJE,
+financial, and stored-byte controls. Make the lane budget configurable
+and show reporting progress per IPID partition.
+
+There are latent issues in the flow. Part of the exercise is to discover
+them by applying the repository's CKB objectives and verification guidance
+to the actual launch commands. Trace the producers, consumers, physical
+passes, and partition handoffs before fixing the workflow. Use the normal
+entry points and keep the financial engine in Scala.
+
+Submit the implementation commit, clean-checkout fixture command, and a
+short account of what the agent found and verified. Identify any requirement
+that needs an additional physical pass or a reduction in available
+parallelism and seek owner approval before adding it. After we freeze the
+submission, a different agent will evaluate the evidence on held-out inputs.
 
 ## Thread: MILM mechanism, Kepler Scoring, RKR branch
 
