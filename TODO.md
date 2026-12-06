@@ -62,6 +62,14 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
    The retained annual path consumes the recovered IPID journals through
    `scripts/run_annual_from_partitions.sh`, with expected checksums from the
    recovery catalog and checksum verification during posting.
+8. Restore and verify the left-wall request route before pricing it at scale.
+   Start from the same immutable synthetic sources for each request. Replay
+   the required Scala source-to-SJE, posting and reporting work on a fresh
+   request, retaining no derived state for the next request. Match all 21
+   required report outputs and financial controls on the bounded fixture.
+   Instrument the physical passes and lane overlap. Resolve scratch/output
+   capacity or verify a bounded streaming delivery contract before launch.
+   Use the same verified request route for capability fallback at the right wall.
 
 ### Reflection and independent AI-agent test
 
@@ -69,10 +77,13 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   decisions and evidence from this session. Distinguish direct observations
   from repository history and the owner's account of earlier work.
   [Reflection](tracks/D-experiment/CODEX_REFLECTIONS.md#2026-12-06-030817-azt-utc0700--correct-outputs-hid-the-execution-regressions)
-- [x] **Draft collaborator correspondence.** Pin the original launch commit
+- [x] **Draft collaborator correspondence.** Pin the Thursday morning commit
   and give an independent coding agent the functional changes, reproduction
   requirements, and submission instructions. The draft is ready for owner review.
   [Correspondence](docs/COLLABORATOR_CORRESPONDENCE.md#thread-independent-workflow-implementation-exercise)
+- [x] **Separate the reviewer scorecard.** Freeze the scoring instructions
+  in a local, disconnected evaluator bundle. Share it only after the
+  implementation submission is frozen.
 - [ ] **Prepare the evaluator-only fixture and pass oracle.** Use more IPID
   partitions than lanes, enough skew to exercise lane reassignment, and
   known control failures. Hold back the data, fault locations, and expected
@@ -100,6 +111,10 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
   authoritative admission check and reuse its bound receipt at the handoff.
   Move the standalone contract ordering/group-size scan into an existing Scala
   write or verification pass. Keep the combined coordinator awake across stages.
+  Share the cutoff evidence read and uniqueness work. Schedule source
+  assessment and cutoff exports for their actual consumers, outside
+  corpus admission. Verify the four-run sequence uses receipt and capacity
+  checks at handoff, with no repeated payload admission on immutable inputs.
 - [ ] **Review the repeated SJE reads and lane barriers.** Steps 3, 20 and 21
   each read the same yearly journal. Cross-year 5v reads the prepared journals
   again. The launcher also contains `wc -l` journal reads in the step 20 and

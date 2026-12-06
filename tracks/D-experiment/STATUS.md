@@ -1,5 +1,23 @@
 # Track D: Primary research experiment
 
+**2026-12-06 — Retained corpus comparison queued.**
+Commit `821d774` adds the receipt-based sequence and moves the corpus
+keep-awake assertion before admission. A pinned four-lane launch under
+`session-run.tmp/paper1-monthly-40000-20261205/retained-sequence-20261206/`
+waits for the running report to commit, then runs preliminary monthly
+posting, annual posting and the right-wall build on the already verified
+synthetic journals. Monthly posting must reproduce the retained ledger
+digests. Annual posting must match monthly signed movement controls.
+The old four-run driver's left-wall replay remains outside this queue.
+
+**2026-12-06 — Independent implementation exercise.**
+The [candidate brief](../../docs/COLLABORATOR_CORRESPONDENCE.md#thread-independent-workflow-implementation-exercise)
+starts at the Thursday morning commit that already records GERS-005. The
+reviewer scorecard is in a disconnected local bundle. The implementing
+agent receives the pinned checkout and functional brief. The reviewer
+receives the submitted commit, held-out inputs and scorecard after freeze.
+The exercise has not been sent or scored.
+
 **2026-12-06 — Reporting dashboard layout.**
 The top summary groups the elapsed clocks and corpus statistics in one
 card grid.
