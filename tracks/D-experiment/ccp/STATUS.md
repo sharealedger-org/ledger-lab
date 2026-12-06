@@ -1,5 +1,20 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-06 — Four-run handoff review.**
+The 49m14s generation-to-corpus handoff included 46m50s of machine sleep.
+Use one coordinator-level keep-awake assertion, one snapshot admission
+receipt and input integrity checks on each consumer's existing read. Keep
+cutoff exports and source assessment outside financial launch dependencies.
+The [audit](../../../docs/VERIFICATION_AUDIT_REGISTER.md#admission-and-handoffs-for-the-four-corpus-configurations)
+records which checks to retain, reuse or move. The four-run controller still
+needs this contract wired and timed on a fixture.
+
+The retained-snapshot sequence uses the report completion receipt and one
+admitted recovery catalog for preliminary monthly and annual posting and the
+right-wall build. It has no source regeneration, payload preflight reread or
+another reporting extract in the measured posting batch. The left-wall
+required-answer replay and right-wall request fallback remain open.
+
 **2026-12-06 — Four-configuration pass placement review.**
 The monthly rehearsal ran steps 3, 20 and 21 on the same prepared SJEs.
 The owner approved producing the GL and permutation artifacts in the posting
