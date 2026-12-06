@@ -75,10 +75,18 @@ private[ledger] object ExpandedInstrumentLedger {
                        params: Map[String, String], observer: Option[post.Observer]): Unit = {
     val granularity = params.getOrElse("periodGranularity", params.getOrElse("postGranularity", "monthly"))
     require(Set("monthly", "annual")(granularity), "Expanded IL requires monthly or annual posting")
+    val annualSegments = params.get("annualSegmentInputs").contains("true")
+    require(!annualSegments || granularity == "annual")
     require(journals.nonEmpty && journals.forall(f => SortedJEInputs.isMerged(f.getName)) &&
-      journals.map(f => SortedJEInputs.yearOf(f.getName)).distinct.size == journals.size,
+      (annualSegments || journals.map(f => SortedJEInputs.yearOf(f.getName)).distinct.size == journals.size),
       "Expanded IL requires one merged journal per fiscal year")
-    journals.foreach { journal =>
+    val yearInputs = if (annualSegments) {
+      require(journals.map(_.getCanonicalFile).distinct.size == journals.size, "Duplicate annual journal segment")
+      journals.groupBy(f => SortedJEInputs.yearOf(f.getName)).toVector.sortBy(_._1).map(_._2)
+    } else journals.map(Seq(_))
+    yearInputs.foreach { yearJournals =>
+      require(yearJournals.size <= 12, "Annual posting accepts at most twelve month segments per range")
+      val journal = yearJournals.head
       val year = "20" + SortedJEInputs.yearOf(journal.getName)
       val name = s"LDGR$year.csv"
       val target = new File(output, name).toPath
@@ -94,11 +102,18 @@ private[ledger] object ExpandedInstrumentLedger {
         val writer = new BufferedWriter(new OutputStreamWriter(
           new DigestOutputStream(Files.newOutputStream(pending), digest), StandardCharsets.UTF_8), 65536)
         val journalPath = journal.toPath
-        val journalDigest = if (Files.isRegularFile(PartitionChecksum.sidecar(journalPath)))
+        val journalDigest = if (!annualSegments && Files.isRegularFile(PartitionChecksum.sidecar(journalPath)))
           Some(new PartitionChecksum.TimedSha256) else None
-        val journalStream = Files.newInputStream(journalPath)
-        val source = Source.fromInputStream(
-          journalDigest.fold(journalStream)(digest => new DigestInputStream(journalStream, digest)), "UTF-8")
+        val (lines, source): (Iterator[String], AutoCloseable) = if (annualSegments) {
+          val spec = KeyColumns.dropRight(1).map(index => SortEngine.SortField(s"column$index", index, "CH", "A"))
+          val cursor = SortEngine.openCommittedJournalMerge(yearJournals, spec)
+          cursor -> cursor
+        } else {
+          val stream = Files.newInputStream(journalPath)
+          val input = Source.fromInputStream(
+            journalDigest.fold(stream)(digest => new DigestInputStream(stream, digest)), "UTF-8")
+          input.getLines() -> input
+        }
         var journalRows = 0L
         var ledgerRows = 0L
         var firstIpid = ""
@@ -110,7 +125,7 @@ private[ledger] object ExpandedInstrumentLedger {
         try {
           writer.write(Header.mkString(","))
           writer.newLine()
-          observer.foreach(_.opened(journal))
+          yearJournals.foreach(file => observer.foreach(_.opened(file)))
           var key = Vector.empty[String]
           var direct = new Movement
           var offset = new Movement
@@ -127,8 +142,9 @@ private[ledger] object ExpandedInstrumentLedger {
             lastIpid = key.head
             ledgerRows += 1
             observer.foreach(_.balance())
+            observer.foreach(_.periodMovement(key, movement))
           }
-          source.getLines().foreach { line =>
+          lines.foreach { line =>
             val fields = line.split(",", -1)
             require(fields.length == 39 && fields(0).nonEmpty, "Expanded IL requires canonical keyed SJEs")
             val monthlyKey = KeyColumns.map(fields)

@@ -1,5 +1,54 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-06 — Bounded monthly and AIM pilot.**
+The 2,000-component, FY2036–FY2037 launch candidate is staged with
+69,139 financial source records and PASS on 173 prepared input files.
+The 120-component expanded fixture completed eight report builds at two
+cutoffs and six request comparisons. Monthly carry-forward matched a fresh
+replay across all eight ranges and rejected a corrupt prior close.
+The fixture exercised payroll accrual and payment, tax assessment and
+settlement, the retained response path, and a fresh PO quantity fallback.
+A keyed request pruned seven ranges. Forty-six focused Scala tests passed.
+The retention forecast is about 20 GiB before margin and 40 GiB with
+margin, within roughly 57 GiB above the existing reserve. Stage three
+replicates at months 6, 12 and 24 with four lanes and eight IPID ranges.
+Only source generation and validation have run at the launch scale.
+Commit and measured launch await the owner's approval.
+
+The [pilot pass plan](../../../docs/CCP_AIM_PILOT_PASS_PLAN.md) describes the
+uncommitted producer, posting, reporting and coordinator changes for review.
+The 12-component FY2036 fixture emitted 38 monthly segments containing all
+362 original journal rows. An intra-year source replay matched the 31
+eligible segment receipts exactly. A corrupted journal segment failed
+before publication. The frozen coordinator completed all four builds at
+two cutoffs and published eight report receipts. Monthly and left-wall
+view payloads matched. Annual and right-wall view payloads matched. The
+current implementation posts period movements.
+That initial fixture preceded the expanded-domain and request checks above.
+
+Monthly and left wall can run in either order on the same admitted snapshot,
+cutoffs and report contract. The old retained queue stays held. The
+[candidate profile](../../../data/synthetic/phase2_generation_v1/ccp_aim_pilot.csv)
+uses 10,000 synthetic components across FY2036–FY2037. The
+[candidate cutoffs](../../../data/synthetic/phase2_generation_v1/ccp_aim_pilot_cutoffs.csv)
+sample months 3, 6, 12, 18 and 24. Monthly processes the intervening closes
+and both configurations produce the same report set at the selected cutoffs.
+
+Keep broad right-wall coverage and treat the existing 21 views as the
+starting inventory. Payroll and taxes broaden the source environment with
+their own events, roles and dimensions. Example AIM questions exercise the
+environment without setting its schema or report inventory. Preserve
+event-level detail, lineage and explicit links across roles so AIM can
+answer unanticipated questions. For CCP, declare the broad right-wall
+build and capture whether each request can use retained products or needs
+additional processing, including any replay.
+
+Check PO-to-payment links, multiple commitments, commitments open across
+the June fiscal close, and expenditure and revenue coverage before freezing
+the pilot. Size later populations after measuring detail bytes and elapsed
+time. Preserve old-run controls, metrics and receipts. Preserve successful
+reports and canonical inputs until their AIM use and replacement are verified.
+
 **2026-12-06 — Four-run handoff review.**
 The 49m14s generation-to-corpus handoff included 46m50s of machine sleep.
 Use one coordinator-level keep-awake assertion, one snapshot admission
@@ -14,6 +63,40 @@ admitted recovery catalog for preliminary monthly and annual posting and the
 right-wall build. It has no source regeneration, payload preflight reread or
 another reporting extract in the measured posting batch. The left-wall
 required-answer replay and right-wall request fallback remain open.
+
+The owner set the follow-up order to left wall, monthly, annual, then right
+wall. The prior reporting run published PASS for all eight IPID extracts
+and the cross-partition reduce. The waiting coordinator remains held. The
+[preliminary plan](../../../data/synthetic/phase2_generation_v1/left_wall_preliminary.csv)
+uses fiscal years as arrival steps: FY2031–FY2032 and FY2031–FY2033. The
+cutoffs match the admitted synthetic calendar. Late arrival and retroactive
+corrections move to Phase 3.
+
+The 14-year report used about 80 minutes and 77 GiB. Two later prefixes
+would exceed the current storage allowance at that run’s output density.
+The plan projection has been checked for both cutoffs and all eight IPID
+partitions. The existing partitioned report fixture published PASS with
+four lanes. This verifies the reporting wrapper, while the full replay
+remains gated: the expanded extractor requires both the journal and
+posted movement balances. Route these ordered outputs by IPID in their
+existing producer writes. The one-time recovery path adds a detail read
+and is outside this launch plan. The critical path is the slowest source
+prep and posting wave, then the cutoff-wide IPID extracts and the compact
+reduce. Start each posting lane as its required ordered inputs commit.
+
+The owner confirmed time partitions inside each IPID range. The
+[method note](../../../docs/BOB_METHOD_NOTE_CKB_EFFICIENCY.md#time-partitions-within-ipid-ranges)
+records physical pruning and shared reads for the selected output set. The
+retained catalog can select whole fiscal years today. Its yearly journal and
+IL files do not expose independent monthly segments. Reconfigure monthly
+with native monthly segments and verified prior-state handoffs. Compare
+monthly and annual posting on matching input prefixes, then repeat each
+configuration at matched workload points. Keep the build and incremental
+measurements separate and retain replicate dispersion for the canyon curves.
+
+Retired two failed payloads after checking the committed plan and manifests.
+Preserved failure evidence under the run’s `failed-attempt-cleanup-evidence`.
+The successful report and shared IPID partitions remain available.
 
 **2026-12-06 — Four-configuration pass placement review.**
 The monthly rehearsal ran steps 3, 20 and 21 on the same prepared SJEs.

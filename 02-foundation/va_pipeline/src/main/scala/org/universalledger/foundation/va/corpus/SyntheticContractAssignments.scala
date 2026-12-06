@@ -14,6 +14,7 @@ private[corpus] object SyntheticContractAssignments {
     Vector("ipid", "contract_id", "origin_marker", "origin_kind", "effective_from", "effective_to")
 
   def prepare(input: File, scratch: File, metrics: PrintWriter, chunk: Int): Unit = {
+    val pilot = PilotRangeReferences.enabled(input)
     val simulatedAgency = standardizeAndSort.loadApaReferenceData(input.getPath).agencyByName
       .getOrElse("SIMULATED AGENCY", throw new IllegalArgumentException("Missing synthetic agency reference"))
     val unassigned = StablePartyIdentity.opaque(StablePartyIdentity.AgencyUnattributedNamespace, simulatedAgency)
@@ -30,7 +31,13 @@ private[corpus] object SyntheticContractAssignments {
         val owner = if (record("family") == "REV") remitters.map(_.next(record)).getOrElse(id) else id
         val instrument = if (StablePartyIdentity.unresolved(owner)) unassigned else owner
         val date = LocalDate.parse(record("effective_date"))
-        val (kind, marker, from, to) = record("family") match {
+        val family = record("family")
+        val linkedProcurement = pilot && !StablePartyIdentity.unresolved(id) &&
+          record("generation_class") == "wholly_generated" && Set("EXP", "PO")(family)
+        val (kind, marker, from, to) = if (linkedProcurement) {
+          val year = SyntheticCalendar.fiscalYear(date)
+          ("synthetic_procurement_contract", s"FY$year", LocalDate.of(year - 1, 7, 1), LocalDate.of(year, 6, 30))
+        } else family match {
           case "EXP" =>
             // Reassigned activities have a prepared supplier ID. Zero-grain EXP uses the simulated agency.
             require(!StablePartyIdentity.unresolved(id) || record("generation_class") == "wholly_generated")
@@ -50,7 +57,7 @@ private[corpus] object SyntheticContractAssignments {
           !path.split("/", -1).contains("..") && ordinal > 0)
         row(delivery, CorpusExternalSort.key(path, f"$ordinal%020d"), path, ordinal, contract,
           record("locator"), record("event_id"), record("family"), owner, record("effective_date"),
-          record("amount"), record("posting_period"))
+          record("amount"), record("posting_period"), PilotFinancialDomains.byTag.get(record("generation_class")).fold("")(_.tag))
         assignmentCount += 1
       }
       remitters.foreach(_.requireComplete())
@@ -79,13 +86,20 @@ private[corpus] object SyntheticContractAssignments {
     Files.delete(rawFile.toPath)
     Files.delete(ordered.toPath)
     val dimensions = writer(input, "ContractDimension.csv", dimensionHeader)
+    val rangeDimensions = new PilotRangeReferences.Writers(input, "ContractDimension.csv", dimensionHeader, pilot)
     val sortedDimensions = CorpusExternalSort.openStream(byInstrument,
       new File(scratch, "contract_dimension_ipid_sorted.csv"), chunk, metrics)
     try {
-      sortedDimensions.foreach(fields => dimensions.println(csv(fields.tail)))
+      sortedDimensions.foreach { fields =>
+        dimensions.println(csv(fields.tail))
+        rangeDimensions.row(fields.tail: _*)
+      }
       sortedDimensions.finish()
     } finally {
-      try sortedDimensions.close() finally IdentityAudit.close(dimensions)
+      try sortedDimensions.close() finally {
+        IdentityAudit.close(dimensions)
+        rangeDimensions.close()
+      }
     }
     Files.delete(byInstrument.toPath)
     val orderedDelivery = new File(scratch, "contract_delivery_sorted.csv")
@@ -109,8 +123,8 @@ private[corpus] object SyntheticContractAssignments {
         nextOrdinal = 1L
       }
       require(fields(2).toLong == nextOrdinal, "Missing or duplicate source contract ordinal")
-      require(fields.size == 11, "Invalid source-control delivery width")
-      output.println(csv(fields.drop(3)))
+      require(fields.size == 12, "Invalid source-control delivery width")
+      output.println(csv(if (fields.last.isEmpty) fields.slice(3, 11) else fields.drop(3)))
       nextOrdinal += 1
     } finally closePartition()
     Files.delete(deliveryFile.toPath)

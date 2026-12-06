@@ -560,3 +560,29 @@ produces the same ratio of efficiency over naive agentic file exploration.
 *Companion documents: [the original project brief](archive/PROJECT_BRIEF_PRE_READABILITY_2026-11-15.md) (experiment design),
 [the historical enhancement plan](archive/retired_plans_2026-11-15/DATA_ENHANCEMENT_PLAN.md) (data enrichment roadmap),
 `scripts/run_pipeline.sh` (agentic interface).*
+
+### Time partitions within IPID ranges
+
+Keep the assigned opaque IPID range as the leading physical partition and
+retain explicit time segments within each range. Time belongs in partition
+metadata and financial record fields. Keep each segment in the established
+CKB key order so the reader can merge selected segments locally. Catalog the
+period basis and bounds, key order, commit status, rows, bytes and checksum
+for each segment.
+
+Before a posting or reporting process opens detail, resolve the input window
+for every selected output, including permanent products. Open the union of
+those required time segments once per IPID range. For nested windows this is
+the widest required window. Include the required opening state or lookback
+when an output depends on it. Evaluate each output at its own cutoff. Route
+detail to the owning IPID output and send compact cross-range partials to
+the reduce. A time selection must prune physical opens without giving up
+IPID parallelism or changing the reporting basis.
+
+For incremental monthly IL, consume newly committed time segments and the
+required prior state. A report can use selected historical segments or a
+valid opening snapshot and the required movements. Annual posting may read
+the same monthly input segments while producing annual state. Keep storage
+partition grain and accounting aggregation grain independent. Validate
+selected input opens, output parity and controls on the same cutoffs before
+costing the flow.

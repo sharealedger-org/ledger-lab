@@ -99,6 +99,30 @@ timing was pending at this checkpoint.
 
 ### Admission and handoffs for the four corpus configurations
 
+**Expanded CCP launch candidate.** A 120-component fixture produced all
+eight report receipts across two cutoffs. Six request comparisons passed,
+including right-wall retained reads and a fresh source fallback for PO
+quantity. A keyed query left seven ranges unopened. Monthly rolling state
+matched fresh replay for all eight closing checksums at both cutoffs.
+A corrupt prior close failed before the affected lane committed. Forty-six
+focused Scala tests passed. The generated 2,000-component two-year source
+snapshot passed the 173-file financial admission. The full measured run
+is pending owner approval.
+
+**FY2036 monthly segment pilot, fixture evidence only.** The claim is that
+the existing expanded merge can publish IPID/month segments without a
+routing scan, and that a source replay emits the same eligible canonical
+rows. The 12-component synthetic fixture delivered 362 journal rows in
+38 segments. The segmented and legacy merged journal multisets matched.
+At the May 2036 exclusive cutoff, the source replay catalog matched the
+31 eligible original segment receipts, covering 274 rows. An annual
+consumer rejected a same-size journal mutation before committing the
+affected range. Monthly and left-wall view products agreed at both tested
+cutoffs. Annual and right-wall view products also agreed at each cutoff.
+Input path, checksum timing and extraction metrics remain run-specific.
+The fixture does not establish payroll and assessment generation, IL
+carry-forward, request fallback, scale behavior, or target-runtime parity.
+
 Arizona timestamps for the retained run place the generated-input receipt
 at 00:46:27 and measured corpus start at 01:35:41. macOS power events account
 for 46m50s asleep within that 49m14s gap. The remaining 2m24s includes all

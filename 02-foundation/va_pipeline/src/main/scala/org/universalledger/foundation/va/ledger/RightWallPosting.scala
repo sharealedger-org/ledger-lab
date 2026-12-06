@@ -9,6 +9,44 @@ import scala.io.Source
 
 /** The measured GL build and the separately reported permutation diagnostic share the journal read. */
 object RightWallPosting {
+  private[ledger] def withProducts(out: File, year: String)(postJournal: post.Observer => Unit): Unit = {
+    val gl = new GLPost.Accumulator(new File(out, s"GL20$year.csv"), maxKeys = 1000000)
+    val permutation = new PermutationGenerator.Accumulator(Map("outPath" -> out.getPath,
+      "year" -> year, "permMaxGLKeys" -> "1000000", "permMaxVendors" -> "1000000", "permMergeFanIn" -> "16"))
+    var opens = 0L
+    var glNanos = 0L
+    var diagnosticNanos = 0L
+    val observer = new post.Observer {
+      override def opened(file: File): Unit = {
+        opens += 1
+        permutation.addInputBytes(file.length())
+      }
+      override def journal(columns: Array[String]): Unit = {
+        val start = System.nanoTime()
+        gl.accept(columns)
+        val boundary = System.nanoTime()
+        permutation.accept(columns)
+        glNanos += boundary - start
+        diagnosticNanos += System.nanoTime() - boundary
+      }
+      override def balance(): Unit = ()
+    }
+    try {
+      postJournal(observer)
+      require(gl.rows == permutation.rows)
+      val start = System.nanoTime()
+      gl.finish()
+      val boundary = System.nanoTime()
+      permutation.finish()
+      glNanos += boundary - start
+      diagnosticNanos += System.nanoTime() - boundary
+      val metrics = ReportingSupport.writer(out, s"right_wall_metrics_$year.csv",
+        Seq("journal_rows", "journal_opens", "gl_rows", "permutation_rows", "gl_work_nanos", "diagnostic_work_nanos"))
+      try ReportingSupport.row(metrics, gl.rows, opens, gl.size, permutation.outputRows, glNanos, diagnosticNanos)
+      finally org.universalledger.foundation.va.corpus.PhaseTwoCorpus.close(metrics)
+    } finally permutation.close()
+  }
+
   def main(args: Array[String]): Unit = {
     val params = LedgerApp.parseArgs(args)
     val year = params("year")

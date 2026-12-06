@@ -36,7 +36,7 @@ while [[ $# -gt 0 ]]; do
     --partitionPlan) partition_plan="$value" ;;
     --lanes) lanes="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
-    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
+    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView)
       case "$key" in
         --vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
         --openingFiles) value="$(to_jvm_paths "$value")" ;;

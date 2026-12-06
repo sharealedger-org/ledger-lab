@@ -9,7 +9,8 @@ import scala.util.Try
 final class SyntheticReporting(params: Map[String, String], out: File, manifest: PrintWriter) extends AutoCloseable {
   import ReportingSupport._
   val inputs = new DatedSyntheticInputs(new File(params("syntheticHistories")), manifest)
-  val asOf = LocalDate.parse(params.getOrElse("syntheticAsOf", "2014-06-30")).toString
+  val asOf = params.get("syntheticCutoffExclusive").map(value => LocalDate.parse(value).minusDays(1))
+    .getOrElse(LocalDate.parse(params.getOrElse("syntheticAsOf", "2014-06-30"))).toString
   val runDate = LocalDate.parse(params("syntheticRunDate")).toString
   val capacity = params.getOrElse("syntheticAggregateKeys", math.min(params.getOrElse("aggregateKeys", "50000").toInt, 10000).toString).toInt
   val fanIn = params.getOrElse("mergeFanIn", "16").toInt

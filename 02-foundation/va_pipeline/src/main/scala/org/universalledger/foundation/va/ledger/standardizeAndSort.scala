@@ -7,7 +7,7 @@ import java.util.Calendar
 
 import org.apache.commons.csv.{CSVFormat, CSVParser}
 
-import org.universalledger.foundation.va.corpus.{CorpusProfile, IdentityAudit, PhaseTwoCheck, SourcePairReceipts}
+import org.universalledger.foundation.va.corpus.{CorpusProfile, IdentityAudit, PhaseTwoCheck, PilotFinancialDomains, SourcePairReceipts}
 import org.universalledger.foundation.va.corpus.StablePartyIdentity
 
 import scala.collection.mutable
@@ -443,6 +443,7 @@ object standardizeAndSort {
     // Axis 2 — period granularity: "monthly" → transFiscalPeriod = "YYYY/MM" from ORDEREDDATE.
     // "annual" (default) → transFiscalPeriod = "YYYY".
     val periodGranularity = params.getOrElse("periodGranularity", "annual").toLowerCase
+    val sourceUntil = params.get("sourceUntilMonth").map(java.time.YearMonth.parse)
 
     val shortYr  = yearStr.takeRight(2)
     val quarter  = quarterStr.toInt
@@ -484,6 +485,7 @@ object standardizeAndSort {
     var sourceRows    = 0L   // records accepted into SJE rows
     var skippedRows   = 0L   // every quarantined record: reader rejects + the three field guards
     var readerRejects = 0L   // subset of skippedRows rejected by PORecordReader (structure)
+    var outsideCutoff = 0L
     var totalRows     = 0L
     var totalAmt      = BigDecimal(0)
     var jrnlID        = 0
@@ -546,7 +548,6 @@ object standardizeAndSort {
                   s" vendorId='${cols(6)}' — skipping row")
                 quarantineItem(rec, "BAD_VENDOR_ID")
               } else {
-                sourceRows += 1
                 jrnlID     += 1
                 val agency     = cols(1)
                 val ordDate    = if (cols(2).nonEmpty) cols(2) else acctDate
@@ -575,27 +576,31 @@ object standardizeAndSort {
                     dateParts(2) + "/" + f"${dateParts(0).toInt}%02d"
                   else yearStr
                 } else annualFiscalPeriod(yearStr)
+                val contract = contracts.map(_.next(rec.ordinal))
+                val eligible = sourceUntil.forall(cutoff =>
+                  MonthlyJournalSegments.month(poPeriodKey, annualFiscalPeriod(yearStr).toInt).isBefore(cutoff))
+                if (!eligible) outsideCutoff += 1
+                else {
+                  sourceRows += 1
 
-                val debitRow  = makePORow(vendorId, poNumber, jid, "1", "COMMITMENT",
-                                          agency, nigpCode, poPeriodKey, acctDate, ordDate,
-                                          amt.toString(), uomCode, price.toString(), qty.toString(),
-                                          commDesc, sourceRecord)
-                val creditRow = makePORow(vendorId, poNumber, jid, "2", "COMMITMENT",
-                                          agency, "0000", poPeriodKey, acctDate, ordDate,
-                                          (-amt).toString(), uomCode, price.toString(), qty.toString(),
-                                          "COMMITMENT_OFFSET", sourceRecord)
+                  val debitRow  = makePORow(vendorId, poNumber, jid, "1", "COMMITMENT",
+                                            agency, nigpCode, poPeriodKey, acctDate, ordDate,
+                                            amt.toString(), uomCode, price.toString(), qty.toString(),
+                                            commDesc, sourceRecord)
+                  val creditRow = makePORow(vendorId, poNumber, jid, "2", "COMMITMENT",
+                                            agency, "0000", poPeriodKey, acctDate, ordDate,
+                                            (-amt).toString(), uomCode, price.toString(), qty.toString(),
+                                            "COMMITMENT_OFFSET", sourceRecord)
 
-                totalRows += 2
-                totalAmt  += amt + (-amt)   // always 0; tracked for control assertion
-                pending = contracts match {
-                  case Some(ids) =>
-                    val contract = ids.next(rec.ordinal)
-                    val legs = assignContract(debitRow, contract) :: assignContract(creditRow, contract) :: Nil
-                    ids.verifyPair(legs, periodGranularity, sourceControls)
+                  totalRows += 2
+                  totalAmt  += amt + (-amt)   // always 0; tracked for control assertion
+                  pending = contract.fold(debitRow :: creditRow :: Nil) { id =>
+                    val legs = assignContract(debitRow, id) :: assignContract(creditRow, id) :: Nil
+                    contracts.foreach(_.verifyPair(legs, periodGranularity, sourceControls))
                     legs
-                  case None => debitRow :: creditRow :: Nil
+                  }
+                  return true
                 }
-                return true
               }
           }
         }
@@ -618,8 +623,8 @@ object standardizeAndSort {
       contracts.foreach(ids => try ids.requireComplete() finally ids.close())
       if (reader.physicalLines != reader.groupedLines)
         throw new IllegalStateException(s"[applyPO] line reconcile failed for $inFile: physical=${reader.physicalLines} grouped=${reader.groupedLines}")
-      if (reader.logicalRecords != sourceRows + skippedRows)
-        throw new IllegalStateException(s"[applyPO] record reconcile failed for $inFile: records=${reader.logicalRecords} accepted=$sourceRows quarantined=$skippedRows")
+      if (reader.logicalRecords != sourceRows + skippedRows + outsideCutoff)
+        throw new IllegalStateException(s"[applyPO] record reconcile failed for $inFile: records=${reader.logicalRecords} accepted=$sourceRows quarantined=$skippedRows outside_cutoff=$outsideCutoff")
     }
 
     if (dryRun) {
@@ -659,7 +664,8 @@ object standardizeAndSort {
 
     println(f"\nControl totals:")
     println(f"  Physical lines      : ${reader.physicalLines}%,d  (all assigned to a record: ${reader.groupedLines}%,d)")
-    println(f"  Logical records     : ${reader.logicalRecords}%,d  (= accepted + quarantined)")
+    println(f"  Logical records     : ${reader.logicalRecords}%,d  (= accepted + quarantined + outside cutoff)")
+    println(f"  Outside cutoff      : $outsideCutoff%,d")
     println(f"  PO records accepted : $sourceRows%,d")
     println(f"  Records quarantined : $skippedRows%,d  (reader rejects $readerRejects%,d; see $quarantineFile)")
     reasonCounts.foreach { case (r, n) => println(f"    $r%-20s $n%,d") }
@@ -856,6 +862,7 @@ object standardizeAndSort {
         source.close()
       }
     }.getOrElse {
+      require(!PilotFinancialDomains.byTag.contains(recType), s"Missing synthetic financial domain rule $recType")
       if (recType == "R")
         AccountingRule("R", "VA_COMPAT", "1", "VA_REVENUE_COMPAT", "REVENUE_RECEIPT", "REV+source", "0000", "zero", "zero", "CASH_CLEARING")
       else
@@ -952,16 +959,16 @@ object standardizeAndSort {
       require(line != null, s"Missing source assignment: $file")
       source = if (line.indexOf(',') < 0) Vector(line) else IdentityAudit.strict(line)
         .getOrElse(throw new IllegalArgumentException(s"Invalid source control CSV: $file"))
-      require((source.size == 1 || source.size == 8) && StablePartyIdentity.hasCommonShape(source.head),
+      require(Set(1, 8, 9)(source.size) && StablePartyIdentity.hasCommonShape(source.head),
         s"Invalid source assignment: $file")
       consumed = ordinal
       source.head
     }
 
     def verifyPair(legs: Seq[String], granularity: String, totals: Option[SourcePairReceipts.Totals]): Unit = {
-      if (source.size == 8) PhaseTwoCheck.verifyPreparedPair(source, legs, granularity)
+      if (source.size >= 8) PhaseTwoCheck.verifyPreparedPair(source, legs, granularity)
       totals.foreach { result =>
-        require(source.size == 8, s"Missing inline source controls: $file")
+        require(source.size >= 8, s"Missing inline source controls: $file")
         legs.foreach(result.accept)
       }
     }
@@ -1369,7 +1376,8 @@ object standardizeAndSort {
 
   private[ledger] def mergeOpaqueSources(payment: Seq[String], po: String, output: Path,
                                          year: String, spec: SortEngine.SortSpec,
-                                         sourceMaster: Option[String], requireAssigned: Boolean): Long = {
+                                         sourceMaster: Option[String], requireAssigned: Boolean,
+                                         monthlyRanges: Option[Int] = None): Long = {
     val fullYear = annualFiscalPeriod(year)
     val poFile = new File(po)
     val shortYear = fullYear.takeRight(2)
@@ -1385,6 +1393,8 @@ object standardizeAndSort {
     val (byOpaque, masterIds, origins) = validateIdentityCrosswalks(files)
     val nonMaster = if (requireAssigned) origins -- masterIds.values else Map.empty[String, (String, String, String)]
 
+    val segments = monthlyRanges.map(count =>
+      new MonthlyJournalSegments(directory.resolve("monthly_journal"), fullYear.toInt, count))
     val pending = Files.createTempFile(directory, output.getFileName.toString, ".tmp")
     val pendingDigest = PartitionChecksum.sidecar(pending)
     val outputDigest = PartitionChecksum.sidecar(output)
@@ -1394,11 +1404,24 @@ object standardizeAndSort {
     var pendingMaster: Option[Path] = None
     var masterPublished = false
     try {
-      val count = SortEngine.mergeSpills(payment :+ po, pending.toString, spec, row => {
+      def checkIdentity(row: String): Unit = {
         val id = row.substring(0, row.indexOf(','))
         require(byOpaque.contains(id) || (!requireAssigned && StablePartyIdentity.unresolved(id)),
           s"Journal instrument is absent from the identity crosswalks: $id")
-      }, Some(digest))
+      }
+      val count = segments match {
+        case None => SortEngine.mergeSpills(payment :+ po, pending.toString, spec, checkIdentity, Some(digest))
+        case Some(sink) =>
+          val cursor = SortEngine.openMerge(payment :+ po, spec)
+          var rows = 0L
+          try while (cursor.hasNext) {
+            val row = cursor.next()
+            checkIdentity(row)
+            sink.append(row)
+            rows += 1
+          } finally cursor.close()
+          rows
+      }
       if (masterIds.nonEmpty || nonMaster.nonEmpty) {
         val source = sourceMaster.filter(_.nonEmpty).getOrElse(resolveVmPath(""))
         require(!Files.exists(masterOutput), s"Opaque vendor master already exists: $masterOutput")
@@ -1408,9 +1431,13 @@ object standardizeAndSort {
         Files.move(file, masterOutput, StandardCopyOption.ATOMIC_MOVE)
         masterPublished = true
       }
-      Files.write(pendingDigest, (digest.hex() + "\n").getBytes(StandardCharsets.US_ASCII))
-      Files.move(pendingDigest, outputDigest, StandardCopyOption.ATOMIC_MOVE)
-      Files.move(pending, output, StandardCopyOption.ATOMIC_MOVE)
+      segments match {
+        case Some(sink) => sink.publish(count)
+        case None =>
+          Files.write(pendingDigest, (digest.hex() + "\n").getBytes(StandardCharsets.US_ASCII))
+          Files.move(pendingDigest, outputDigest, StandardCopyOption.ATOMIC_MOVE)
+          Files.move(pending, output, StandardCopyOption.ATOMIC_MOVE)
+      }
       count
     } catch {
       case scala.util.control.NonFatal(error) =>
@@ -1418,6 +1445,7 @@ object standardizeAndSort {
         if (!Files.exists(output)) Files.deleteIfExists(outputDigest)
         throw error
     } finally {
+      segments.foreach(_.abort())
       pendingMaster.foreach(Files.deleteIfExists)
       Files.deleteIfExists(pendingDigest)
       Files.deleteIfExists(pending)
@@ -1648,7 +1676,13 @@ object standardizeAndSort {
       val sourceControls = if (dryRun || parseOnly) None else pairControlTotals(params)
       val firstSourceRow = totalSourceRows
       val accountingRule = loadAccountingRule(params.get("accountingRules"), params.get("refPath"), recType)
-      val files = discoverApaFiles(inPath, yearInt, recType)
+      val domainRules = mutable.Map.empty[String, AccountingRule]
+      val sourceUntil = params.get("sourceUntilMonth").map(java.time.YearMonth.parse)
+      val fiscalYear = annualFiscalPeriod(yearStr).toInt
+      val files = discoverApaFiles(inPath, yearInt, recType).filter { case (_, _, month) =>
+        sourceUntil.forall(cutoff =>
+          java.time.YearMonth.of(fiscalYear - (if (month >= 7) 1 else 0), month).isBefore(cutoff))
+      }
 
       if (files.isEmpty) {
         println(s"  WARNING: No APA ${recType} files discovered for FY$yearInt — skipping")
@@ -1773,8 +1807,14 @@ object standardizeAndSort {
                         val contract = contracts.map(_.next(rowNum - 1L))
                         val remitter = remitters.map(ids => identity.get.preparedRemitter(ids.next(rowNum - 1L)))
                         def withContract(row: String): String = contract.fold(row)(assignContract(row, _))
+                        val family = if (recType == "R") "REV" else "EXP"
+                        val rawLabel = cols(if (recType == "R") 5 else 4)
+                        val rowRule = PilotFinancialDomains.byReference.get(family -> normalized(2)).filter(_.label == rawLabel).map { kind =>
+                          domainRules.getOrElseUpdate(kind.tag,
+                            loadAccountingRule(params.get("accountingRules"), params.get("refPath"), kind.tag))
+                        }.getOrElse(accountingRule)
                         val pairs = buildJEPairsAPA(normalized, recType, vendorMap, ref.objectClassByKey,
-                                                    accountingRule, filePeriodKey, acctDate, jrnlID, provenance)
+                                                    rowRule, filePeriodKey, acctDate, jrnlID, provenance)
                         val legs = pairs.map { case (rowStr, _, _) =>
                           val sourceName = if (recType == "E") normalized(4) else ""
                           val assigned = if (pairOutput.nonEmpty) rowStr else remitter match {
