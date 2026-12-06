@@ -88,6 +88,76 @@ driver links the retained journals and verifies their cataloged checksums
 during the ordered posting read. A separate launcher probe rejected multi-year
 expanded reporting without a partition plan before opening detail.
 
+The recovered monthly input uses eight equal-width ranges over the opaque
+IPID domain. The published catalog records 47,186,440 input rows and
+15,401,506,319 bytes across journals, ledger and partitioned references.
+Seven partitions range from 1.72 to 1.79 GiB. Partition 5 contains 2.11 GiB
+and about 18% more bytes than the mean. It has 2,824,636 SJE legs and
+1,377,784 contract rows. The first four extracts committed in 39m28s to
+40m06s. The larger partition belongs to the second wave, so its observed
+timing was pending at this checkpoint.
+
+### Admission and handoffs for the four corpus configurations
+
+Arizona timestamps for the retained run place the generated-input receipt
+at 00:46:27 and measured corpus start at 01:35:41. macOS power events account
+for 46m50s asleep within that 49m14s gap. The remaining 2m24s includes all
+awake handoff work. The available receipts do not isolate each command's
+runtime. Keep the machine awake from the sequence coordinator's entry
+through the last selected stage, including verification and handoffs.
+
+The handoff ran the same 882-file admission verifier in the outer wrapper
+and in the corpus launcher. It also ran a separate ordering and group-size
+scan of the 9.3-million-row contract reference. Admit a committed synthetic
+snapshot once and bind the immutable input, assignment, identity-map, build
+and selected years in its receipt. Reuse that receipt for consumers of that
+same immutable snapshot. Recheck it if the identity, build, or selected input
+set changes. Verify downstream journal and ledger bytes on their existing
+reads. Check contract order and collect its largest-IPID count while the
+producer writes the ordered dimension or during an already-required read.
+
+The 21m11s before the generated-input receipt is a distinct interval. Early
+and late inspections each computed annual envelopes, checked the same
+evidence identities and hashed all 987 files. They produced different
+as-of exports. These exports can share one evidence read and one uniqueness
+check per evidence file. Source assessment also rereads source lineage for
+descriptive statistics. Neither the cutoff exports nor the source
+assessment outputs are inputs to the financial corpus launcher. Schedule
+them for their actual consumers and keep one independent financial input
+admission on the launch path.
+
+The monthly and annual IL configurations can reuse the same committed
+prepared journals. The right-wall baseline can consume that same population
+at its declared boundary. Keep any event replay or maintenance work priced
+by the left- or right-wall contract inside its measured window. Across
+configurations, carry forward the pinned build, input and control receipts.
+Keep fresh output directories, configuration-specific completion controls,
+and a cheap resource and storage check. Prepare independent metadata before
+the previous run finishes. Measured runs remain separately timed on the same
+hardware. The current four-configuration driver still has an obsolete
+reporting option and does not establish this handoff contract. No
+end-to-end four-configuration handoff timing has been verified.
+
+The retained posting sequence reuses one committed recovery catalog and
+checks its identity from metadata at handoff. It waits for the running
+report's completion receipt, keeps the Mac awake across the wait and
+subsequent jobs, posts monthly and annual from the same journals, and
+checks each journal digest inside its posting read. The monthly rerun must
+match the retained ledger digests. Annual direct/offset counts and signed
+amounts must match monthly at each IPID/year partition. The right-wall
+build can follow using one journal read per year for GL and its separately
+timed permutation diagnostic. This does not price the left-wall replay or
+the right-wall report capability fallback.
+
+The retained sequence fixture used five IPID partitions, two lanes and a
+previously completed reporting receipt. Monthly posting took 8 seconds,
+annual posting 9 seconds, and the right-wall build 2 seconds. Adjacent
+stage stamps fell in the same second at receipt resolution. Monthly
+digests matched the recovered ledgers, annual controls matched monthly,
+and the combined right-wall GL and permutation output files matched the
+separately launched fixture oracles byte for byte. These are fixture
+handoff observations, not production speed estimates.
+
 ## 2026-12-05 Full synthetic snapshot pre-launch verification
 
 The generation-only launcher reused the retained annual calibration with

@@ -54,6 +54,7 @@ private[ledger] object ExpandedInstrumentLedger {
     private var nZero = 0L
 
     def sum: BigDecimal = positive + negative
+    def count: Long = nPos + nNeg + nZero
 
     def add(amount: BigDecimal, date: LocalDate): Unit = {
       if (amount.signum > 0) { positive += amount; nPos += 1 }
@@ -102,6 +103,10 @@ private[ledger] object ExpandedInstrumentLedger {
         var ledgerRows = 0L
         var firstIpid = ""
         var lastIpid = ""
+        var directRows = 0L
+        var offsetRows = 0L
+        var directTotal = BigDecimal(0, MathContext.UNLIMITED)
+        var offsetTotal = BigDecimal(0, MathContext.UNLIMITED)
         try {
           writer.write(Header.mkString(","))
           writer.newLine()
@@ -111,6 +116,10 @@ private[ledger] object ExpandedInstrumentLedger {
           var offset = new Movement
           def flush(): Unit = if (key.nonEmpty) {
             val movement = direct.sum + offset.sum
+            directRows += direct.count
+            offsetRows += offset.count
+            directTotal += direct.sum
+            offsetTotal += offset.sum
             writer.write(ReportingSupport.csv(key ++ Vector(BigDecimal(0), movement, movement) ++
               direct.fields ++ offset.fields))
             writer.newLine()
@@ -164,6 +173,9 @@ private[ledger] object ExpandedInstrumentLedger {
         Files.move(pending, target, StandardCopyOption.ATOMIC_MOVE)
         println(s"RECONCILIATION step=3 year=$year check=ledger_write_checksum hash_nanos=${digest.nanos}")
         println(s"RESULT step=3 year=$year rc=0 records_read=$journalRows records_written=$ledgerRows first_ipid=$firstIpid last_ipid=$lastIpid")
+        println(s"POSTING_CONTROL year=$year direct_rows=$directRows offset_rows=$offsetRows " +
+          s"direct_amount=${directTotal.bigDecimal.stripTrailingZeros.toPlainString} " +
+          s"offset_amount=${offsetTotal.bigDecimal.stripTrailingZeros.toPlainString}")
         println(s"RESOURCE step=3 year=$year jvm_heap_bytes=${Runtime.getRuntime.totalMemory()}")
       } finally {
         if (publishedReceipt && !Files.exists(target)) Files.deleteIfExists(receipt)

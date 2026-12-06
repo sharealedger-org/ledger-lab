@@ -231,6 +231,10 @@ export IDENTITY_MAP IL_LAYOUT
 export VA_DEFER_GENERATION_CLEANUP=1
 say() { echo "[$(date '+%F %T')] $*"; }
 
+# Hold across input admission as well as the measured section.
+CAFFEINATE=off
+if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINATE=on; fi
+
 mkdir -p "$LOGS" "$OUT_ROOT" || exit 1
 OUT_ROOT="$(cd "$OUT_ROOT" && pwd -P)" || exit 1
 LOGS="$(cd "$LOGS" && pwd -P)" || exit 1
@@ -306,9 +310,6 @@ stamp() {  # event
 echo "event,epoch_s,local_time" > "$WALL"
 printf '# generation_retention=deferred_until_after_aim\n' >> "$WALL"
 stamp corpus_start
-# Inhibit idle sleep until this process exits when caffeinate is available (used on macOS).
-CAFFEINATE=off
-if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & CAFFEINATE=on; fi
 {
   echo "# years=$YEARS lanes=$LANES periodGranularity=$GRANULARITY il_layout=$IL_LAYOUT"
   echo "# ttl_type=$TTL_TYPE vendor_master=${VENDOR_MASTER:-auto-discovery} vendor_master_rows=${VENDOR_MASTER_ROWS:-n/a}"
