@@ -38,6 +38,13 @@ class ExpandedInstrumentLedgerSpec extends AnyFunSuite {
 
       val sorted = SortEngine.sortChunk(rows, spec)
       Files.write(journal, (sorted.mkString("\n") + "\n").getBytes(UTF_8))
+      Files.write(PartitionChecksum.sidecar(journal), ("0" * 64 + "\n").getBytes(UTF_8))
+      val rejectedJournal = intercept[IllegalArgumentException](post(path, path, "31", params = params))
+      assert(rejectedJournal.getMessage.contains("Committed journal checksum mismatch"))
+      assert(!Files.exists(ledger))
+      val journalDigest = java.security.MessageDigest.getInstance("SHA-256").digest(Files.readAllBytes(journal))
+        .map(byte => f"${byte & 255}%02x").mkString
+      Files.write(PartitionChecksum.sidecar(journal), (journalDigest + "\n").getBytes(UTF_8))
       post(path, path, "31", params = params)
       val records = Files.readAllLines(ledger, UTF_8).asScala.toVector.map(_.split(",", -1).toVector)
       assert(records.tail.map(_.take(4)) == Vector(

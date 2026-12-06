@@ -117,7 +117,8 @@ file_bytes() {
 
 file_checksum() {
   local file="$1"
-  if [[ "$IL_LAYOUT" == expanded && "$(basename "$file")" =~ ^LDGR[0-9]{4}\.csv$ ]]; then
+  if [[ "$IL_LAYOUT" == expanded && "$(basename "$file")" =~ ^LDGR[0-9]{4}\.csv$ ]] ||
+      [[ "$(basename "$file")" =~ ^SortedJEFY[0-9]{2}merged\.csv$ && -f "$file.sha256" ]]; then
     local digest
     digest="$(cat "$file.sha256")"
     [[ "$digest" =~ ^[0-9a-f]{64}$ ]] || { echo "Invalid expanded ledger checksum: $file.sha256" >&2; return 1; }
@@ -163,12 +164,13 @@ append_csv_row "$RUN_MANIFEST" \
 append_partition() {
   local partition_id="$1" partition_type="$2" logical_layer="$3"
   local producer="$4" parents="$5" path="$6" rows="$7" sorted="$8" sort_spec="$9"
+  local first_key="${10:-}" last_key="${11:-}"
   [[ -f "$path" ]] || return 0
   local digest
   digest="$(file_checksum "$path")" || return 1
   append_csv_row "$PARTITION_CATALOG" "$RUN_ID" "$partition_id" "$partition_type" \
     "$logical_layer" "$producer" "$parents" "$path" "$rows" "$(file_bytes "$path")" \
-    "$digest" "$sorted" "$sort_spec" "" "" "" "" "$RUN_END_TIMESTAMP"
+    "$digest" "$sorted" "$sort_spec" "$first_key" "$last_key" "" "" "$RUN_END_TIMESTAMP"
 }
 
 result_value() {
@@ -225,14 +227,13 @@ append_process() {
       output_file="$OUT_PATH/SortedJEFY${short_year}merged.csv"
       input_partition="sje_fy${short_year}q1exp;sje_po_fy${short_year}q1"
       output_partition="sje_merged_fy${short_year}"
-      output_rows="$(file_rows "$output_file")"
       input_rows="0"
       ;;
     3)
       input_file="$OUT_PATH/SortedJEFY${short_year}q1exp.csv"
       output_file="$OUT_PATH/LDGR20${short_year}.csv"
       input_partition="sje_fy${short_year}q1exp"
-      if [[ ",$STEPS," == *,2m,* ]]; then
+      if [[ -f "$OUT_PATH/SortedJEFY${short_year}merged.csv" && ",$STEPS," != *,12,* ]]; then
         input_file="$OUT_PATH/SortedJEFY${short_year}merged.csv"
         input_partition="sje_merged_fy${short_year}"
       elif [[ ",$STEPS," == *,12,* ]]; then
@@ -240,8 +241,6 @@ append_process() {
         input_partition="generated_sje_currency_reval_fy${short_year}"
       fi
       output_partition="ledger_fy20${short_year}"
-      input_rows="$(file_rows "$input_file")"
-      output_rows="$(file_data_rows "$output_file")"
       ;;
     5v)
       # Step 5v reads SortedJE stream; produces four analytical view files
@@ -403,8 +402,27 @@ append_process() {
         "$process_id" "$input_partition" "$vpath" "$(file_data_rows "$vpath")" "" ""
     done
   elif [[ "$step" == "3" ]]; then
-    append_partition "$output_partition" "ledger_master" "03-instrument-ledger" "$process_id" \
-      "$input_partition" "$output_file" "$output_rows" "" ""
+    if [[ "$IL_LAYOUT" == expanded ]]; then
+      append_partition "$output_partition" "ledger_master" "03-instrument-ledger" "$process_id" \
+        "$input_partition" "$output_file" "$output_rows" "Y" "ExpandedIL" \
+        "$(result_value "$step_result" first_ipid)" "$(result_value "$step_result" last_ipid)"
+    else
+      append_partition "$output_partition" "ledger_master" "03-instrument-ledger" "$process_id" \
+        "$input_partition" "$output_file" "$output_rows" "" ""
+    fi
+    if [[ -s "$OUT_PATH/fused_posting_controls.csv" ]]; then
+      local aux kind file prefix count
+      for aux in gl permutation; do
+        case "$aux" in
+          gl) kind=gl_balance; file=GL20; prefix=gl_balance ;;
+          permutation) kind=permutation_table; file=PERM_TBL20; prefix=perm_tbl ;;
+        esac
+        count=$(awk -F, -v key="${aux}_rows_emitted" '{gsub(/"/, "", $1); if ($1==key) {gsub(/"/,"",$3); print $3; exit}}' "$OUT_PATH/fused_posting_controls.csv")
+        [[ "$count" =~ ^[0-9]+$ ]] || continue
+        append_partition "${prefix}_fy20$short_year" "$kind" "02-foundation" "$process_id" \
+          "$input_partition" "$OUT_PATH/$file$short_year.csv" "$count" "" ""
+      done
+    fi
   elif [[ "$step" == "20" ]]; then
     append_partition "$output_partition" "gl_balance" "02-foundation" "$process_id" \
       "$input_partition" "$output_file" "$output_rows" "" ""

@@ -1,5 +1,93 @@
 # Verification Audit Register
 
+## 2026-12-06 Monthly 40,000-component rehearsal orchestration audit
+
+In the active launch at commit `9dfa58c`, all 14 posting chains and the
+cross-year SJE views completed by 02:05:10 Arizona time. The mandatory
+`PhaseTwoCheck --mode financial --sortDelivery stream` then reread source
+lineage and merged journals. It wrote 3.3 GiB expected detail and 7.6 GiB
+actual detail, and both external-sort spill directories were present before
+reporting could start. All 42 annual envelope rows passed before those sorts.
+Evidence is in `session-run.tmp/paper1-monthly-40000-20261205/` under
+`execute.sh`, `corpus-logs/` and `corpus/financial_checks/`.
+
+The active launcher and corpus admission both invoke `verify-inputs` on the
+same 882 files. FY2031 logs also show steps 3, 20 and 21 each reading
+1,372,482 journal rows (615,323,809 input bytes per step). The separate IL
+readback matched all 14 writer checksums across 18,608,372 ledger rows. It is
+an independent stored-byte control and remains required in any pass-fusion
+proposal. The 5r aggregate sort is present in the reporting source. Its
+actual footprint on this run and the feasibility of sharing the other
+reads remain unverified at this checkpoint. The [post-run work list](../TODO.md#immediate-follow-up-after-the-current-monthly-corpus-pass-track-d)
+records the required evidence and launch gate.
+
+Step 21 spill footprint is available from the 14 yearly chain logs. It read
+19,173,882 SJE legs (8,598,641,918 bytes) and logged 69,878,704 spilled facts
+in 70 runs. Each fact is two binary longs, yielding 1,118,059,264 spill bytes
+written and the same payload read by the final merge. No intermediate merge
+levels were reported. The final output was 840 rows (91,866 bytes). The
+yearly step times total 330 seconds, including 20 seconds of reported
+reduce time. These are sums across overlapping jobs. The incremental time of
+running step 21 inside a shared posting reader remains unmeasured.
+
+General reporting uses one 5v extract process across all years, then one
+5r reducer. Commit `c41779d` removed the range-based worker branch and
+retained the single-process branch. Expanded IL reporting uses the ordered
+inputs with a Scala priority queue. Its input fan-in is not an extract
+worker count. The run attempt has one extract log, and the dashboards
+report the extract/reduce phase without a worker count.
+
+After the owner stopped serial reporting, the catalog showed 14 ledger
+files with blank order and key bounds. The corresponding 14 merged journals
+and 14 ledger digests were retained. The owner approved one ordered recovery
+read and partition write for the retained run. The recovery checks original
+row counts and digests during that read and writes range bounds and digests
+for the committed reporting inputs. The first admission attempt rejected a
+path mismatch before reading any payload. The linked FY2031 journal in the
+posting generation was the same inode as the preparation entry, so the
+recovery now verifies original file identity across those links.
+
+The bounded real-launch fixture recovered five partitions, ran two extract
+lanes, checked each ledger digest, and matched the serial cross-vendor totals
+byte for byte. The Scala fixture also checked fused posting's one source open,
+matched partitioned detailed balance and reduced totals, and rejected a
+misplaced IPID. This is fixture evidence. The full continuation uses eight
+partitions and four lanes and has a separate run status and report directory.
+
+The first payload attempt found that the retained remitter dimension was
+written in recipe order, with the second IPID lower than the first. The
+owner authorized repairing it. The recovery sorts only that bounded legacy
+reference in memory during its existing read. Generation now enumerates
+remitter dimension rows in IPID order before writing while TTL assignment
+delivery keeps its original ordinal contract. Partitioned reporting uses
+direct ordered reads for its reference slices. Vendor, contract and assignment
+writers already receive ordered input.
+
+The two-year inline control fixture in
+`session-run.tmp/inline-controls-verified.gbIez6/` processed 224 source
+records and 448 SJE legs through both monthly and annual expanded launches.
+Neither launch wrote the standalone expected or actual detail files.
+Monthly inline results for financial checks, annual envelopes and
+unattributed totals were byte-identical to the standalone checker on the
+same fixture. Changing a journal description after adapter validation
+preserved the financial totals and failed the posting fingerprint. It
+produced no inline completion receipt. The merge writer emits its digest
+during the existing merge, and the catalog uses that receipt. The fixture
+is functional evidence before the next production launch.
+
+The reporting extract now uses the same ledger-period accumulator as the
+standalone control reader and writes its control rows during the existing
+ledger read. A focused fixture matched the period-control files byte for
+byte. The standalone path remains available for corpus jobs that omit
+reporting.
+
+The retained annual fixture posted five recovered IPID/year partitions
+through two lanes and reported from the resulting annual ledgers. Its
+cross-vendor totals matched the monthly fixture byte for byte. The annual
+driver links the retained journals and verifies their cataloged checksums
+during the ordered posting read. A separate launcher probe rejected multi-year
+expanded reporting without a partition plan before opening detail.
+
 ## 2026-12-05 Full synthetic snapshot pre-launch verification
 
 The generation-only launcher reused the retained annual calibration with

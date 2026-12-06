@@ -1,5 +1,55 @@
 # Track D: Primary research experiment
 
+**2026-12-06 — Reporting dashboard layout.**
+The top summary groups the elapsed clocks and corpus statistics in one
+card grid.
+The summary shows overall reporting state. Below the collapsible SJE
+generation and posting detail, each partition shows extract status,
+elapsed time and partial-sort progress. Cross-partition reduction has
+its own row.
+
+**2026-12-06 — First follow-up after the monthly corpus pass.**
+Remove the mandatory post-posting reconciliation reread and external sort
+before the next corpus launch. Keep the source-to-SJE and annual envelope
+controls in the existing passes. The [ordered work list](../../TODO.md#immediate-follow-up-after-the-current-monthly-corpus-pass-track-d)
+also covers duplicate admission, repeated journal reads, control and reporting
+barriers, and the alternate launcher.
+The corpus launch gate in `AGENTS.md` requires a pass-plan comparison and
+fixture evidence before scale launch. Add executable enforcement during
+the post-run work.
+The owner stopped the serial reporting attempt after corpus completion.
+Reporting follow-up now calls for one extract per IPID partition on shared
+lanes and the
+[partitioned view delivery contract](../../docs/CKB_LAYER_EXECUTION_MODEL.md#views-across-ipid-partitions).
+The owner approved a one-time ordered recovery of the retained files.
+The recovery fixture ran five partitions through two lanes and produced
+byte-identical cross-vendor totals to the serial fixture. For the retained
+run, the continuation uses eight IPID partitions and four extract lanes.
+The remaining restart and annual gates are in the [checklist](../../TODO.md#reporting-restart-checklist).
+The remitter generator now writes IPID order and preserves TTL delivery
+ordinals. The recovery fixture with an unsorted legacy reference matched
+serial totals. All 36 focused tests passed. The approved recovery committed
+the retained corpus to the IPID catalog and reporting started with four
+active extracts and four queued partitions.
+Expanded annual posting passed a focused fixture with one journal open,
+annual balances, matching reports and write/read checksum controls. The
+two-year launcher fixture also passed monthly and annual with 224 source
+records and 448 SJE legs, without the standalone reconciliation detail
+files. Monthly inline controls matched the standalone fixture oracle byte
+for byte. A changed SJE description failed the posting fingerprint.
+The retained annual driver also passed on five IPID/year partitions, posting
+from the existing journals with a checksum checked during the read and
+matching the monthly fixture's cross-vendor totals. The production annual
+launch has not started. Native IPID delivery on fresh corpus runs is still
+open.
+
+**2026-12-06 — Monthly scale rehearsal launch delay diagnosed.**
+The 40,000-component rehearsal entered the measured corpus at 01:35:41
+Arizona time. Its verified synthetic inputs were ready at 00:46:27. The
+macOS power log records 46m50s asleep during the 49m14s handoff, before
+the corpus launcher's keep-awake assertion. The dashboards now label
+handoff wall time separately from measured corpus elapsed time.
+
 **2026-12-05 — Synthetic contract generation and SJE binding verified.**
 The generated source bundle includes a dated contract dimension, a
 source-locator assignment table and per-source sequential delivery files.

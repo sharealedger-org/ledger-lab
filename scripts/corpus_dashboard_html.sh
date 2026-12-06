@@ -154,69 +154,44 @@ section_years() {
 }
 
 # ── section: reporting detail (Phase 2) ───────────────────────────────────────
-section_reporting_detail() {
-  local report_dir; report_dir=$(dashboard_report_root "$O")
-  local attempt="$report_dir.attempt"
-  [[ -d "$report_dir" || -d "$attempt" ]] || return 0
-
-  # overall reporting state
-  local rstate="waiting" rsc="st-queued"
-  [[ -f "$attempt/extract.log"        ]] && { rstate="extract";       rsc="st-active"; }
-  [[ -f "$attempt/reduce.log"         ]] && { rstate="reduce";        rsc="st-active"; }
-  [[ -f "$attempt/FAILED"             ]] && { rstate="FAILED";       rsc="st-fail"; }
-  [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && { rstate="extract done"; rsc="st-prep"; }
-  [[ -f "$report_dir/REPORT_COMPLETE"  ]] && { rstate="DONE";         rsc="st-done"; }
-
-  # MILM output file checklist
-  milm_check() {
-    local f="$1" label="$2"
-    if [[ -f "$report_dir/$f" ]]; then printf '<td class="ok" style="text-align:left">✓ %s</td>' "$label"
-    else printf '<td class="dash" style="text-align:left">— %s</td>' "$label"; fi
-  }
-
-  # ── build HTML ──
-  local html=""
-
-  # Header row
-  html+='<tr class="phase-hdr"><td colspan="10">▶ GENERAL REPORTING</td></tr>'
-
-  # State + elapsed
-  html+="<tr>
-  <td class=\"yr\" colspan=\"2\">Status</td>
-  <td class=\"${rsc}\" colspan=\"4\">${rstate}</td>
-  <td colspan=\"4\"></td>
-</tr>"
-
-  # MILM output checklist — 5 files, 2 per row
-  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING ARTIFACTS (aim_*.csv)</td></tr>'
-  html+="<tr>
-  $(milm_check aim_summary.csv   'aim_summary.csv — corpus totals')
-  $(milm_check aim_by_agency.csv 'aim_by_agency.csv — per-agency')
-  $(milm_check aim_by_vendor.csv 'aim_by_vendor.csv — per-vendor')
-  $(milm_check aim_tuples.csv    'aim_tuples.csv — cell index')
-  $(milm_check aim_residuals.csv 'aim_residuals.csv — posting gaps')
-  <td colspan=\"5\"></td>
-</tr>"
-
-  printf '%s' "$html"
+status_class() {
+  case "$1" in
+    Done) printf st-done ;;
+    Running) printf st-active ;;
+    Failed) printf st-fail ;;
+    *) printf st-queued ;;
+  esac
 }
 
 section_status_rows() {
-  local label state detail class
+  local label state detail
   while IFS=$'\t' read -r label state detail; do
-    case "$state" in
-      Done) class=st-done ;;
-      Running) class=st-active ;;
-      Failed) class=st-fail ;;
-      *) class=st-queued ;;
-    esac
-    printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>%s</td></tr>\n' "$label" "$class" "$state" "$detail"
+    printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>%s</td></tr>\n' "$label" "$(status_class "$state")" "$state" "$detail"
   done
+}
+
+section_reporting_rows() {
+  local label state sort elapsed detail
+  while IFS=$'\t' read -r label state sort elapsed detail; do
+    printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td class="%s">%s</td><td>%s</td><td>%s</td></tr>\n' \
+      "$label" "$(status_class "$state")" "$state" "$(status_class "$sort")" "$sort" "$elapsed" "$detail"
+  done < <(dashboard_reporting_processes "$1")
+}
+
+stat_card() {
+  printf '<div class="card"><div class="v">%s</div><div class="l">%s</div></div>\n' "$1" "$2"
+}
+
+section_clock_cards() {
+  local label seconds
+  while IFS=$'\t' read -r label seconds; do
+    stat_card "$(dashboard_hms "$seconds")" "$label"
+  done < <(dashboard_clocks "$@")
 }
 
 # ── main render ───────────────────────────────────────────────────────────────
 render() {
-  local W M STAMP YEARS LANES GIT VM T0 NOW ELAPSED EF ALIVE AC CW
+  local W M STAMP YEARS LANES GIT VM NOW CW CLOCK_CARDS
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
   M=''
   if [[ -n "$W" ]]; then M="$L/markers_${W##*corpus_wallclock_}"; M="${M%.csv}"; fi
@@ -226,13 +201,8 @@ render() {
   CW=$(sed -nE 's/^# chain_width=([0-9]+).*/\1/p'         "${W:-/dev/null}" 2>/dev/null || true); CW="${CW:-2}"
   GIT=$(sed -nE 's/^# git=([0-9a-f]+).*/\1/p'             "${W:-/dev/null}" 2>/dev/null || true); GIT="${GIT:-?}"
   VM=$(sed -nE 's|^# vendor_master=(.+)|\1|p'             "${W:-/dev/null}" 2>/dev/null | xargs basename 2>/dev/null || true); VM="${VM:-?}"
-  T0=$(awk -F, '$1=="corpus_start"{print $2}'              "${W:-/dev/null}" 2>/dev/null || true)
   NOW=$(date +%s)
-  ELAPSED=$(( NOW - ${T0:-$NOW} ))
-  EF=$(printf '%d:%02d:%02d' $(( ELAPSED/3600 )) $(( (ELAPSED%3600)/60 )) $(( ELAPSED%60 )))
-  local pid; pid=$(pgrep -f run_full_corpus.sh 2>/dev/null | head -1 || true)
-  ALIVE=$( [[ -n "$pid" ]] && kill -0 "$pid" 2>/dev/null && echo "RUNNING" || echo "STOPPED" )
-  AC=$([[ "$ALIVE" == RUNNING ]] && echo "run" || echo "stopped")
+  CLOCK_CARDS=$(section_clock_cards "$W" "$O" "$NOW")
   local corpus_hidden=''
   if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then corpus_hidden=' hidden'; fi
   local synthetic_open=''
@@ -246,8 +216,7 @@ render() {
     if [[ -n "$M" && -f "$M/chain_$y.ok" ]]; then NC=$((NC + 1)); fi
   done
 
-  # Reporting detail
-  local RPT_DETAIL; RPT_DETAIL=$(section_reporting_detail)
+  local report_dir; report_dir=$(dashboard_report_root "$O")
 
   # 5v / simple views
   stat_step "$L/run2_views.log" 5v
@@ -352,16 +321,19 @@ render() {
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 body{font-family:-apple-system,"Segoe UI",system-ui,sans-serif;font-size:11px;line-height:1.45;background:#fff;color:#1f2328;padding:10px 14px}
-h1{font-size:12px;font-weight:600;margin-bottom:2px}
-.meta{color:#57606a;font-size:10px;margin-bottom:8px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:15px;font-weight:650}
+.overview-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:16px;margin-bottom:6px}
+.meta{color:#57606a;font-size:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .meta b{color:#1f2328}
-.run{color:#2563eb;font-weight:700}
-.stopped{color:#b91c1c;font-weight:700}
 h2{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#57606a;border-bottom:1px solid #e5e7eb;padding-bottom:2px;margin:10px 0 4px}
-.cards{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
-.card{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:4px;padding:4px 8px;min-width:70px}
-.card .v{font-size:13px;font-weight:700;color:#3b82d4}
-.card .l{font-size:9px;color:#57606a}
+.cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:6px}
+@media(min-width:1500px){.cards{grid-template-columns:repeat(12,minmax(0,1fr))}}
+@media(max-width:720px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:390px){.cards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.card{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:4px;padding:4px 7px}
+.card .v{font-size:14px;font-variant-numeric:tabular-nums;font-weight:700;color:#2563eb}
+.card .l{font-size:9px;color:#57606a;line-height:1.2}
+.projection{font-size:10px;color:#57606a;margin-bottom:5px}
 .year-summary{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:4px;padding:6px 10px;font-size:10px;color:#15803d;font-weight:600;margin-bottom:8px}
 table{border-collapse:collapse;width:100%;font-size:10px}
 th{text-align:center;font-weight:600;padding:2px 4px;background:#f7f8fa;border:1px solid #e5e7eb;color:#57606a;font-size:9px;white-space:nowrap}
@@ -389,7 +361,35 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
 </style>
 </head>
 <body>
-<h1>VA Corpus Workflow</h1>
+<header class="overview-header">
+  <h1>VA Corpus Workflow</h1>
+  <div class="meta">
+    <span>Updated <b>$(date '+%H:%M:%S %Z')</b></span>
+    $(if [[ -z "$corpus_hidden" ]]; then
+      printf '<span>Run <code>%s</code></span><span>Build <code>%s</code></span>\n' "$STAMP" "$GIT"
+      printf '<span>SJE lanes <b>%s</b> · Posting lanes <b>%s</b></span>\n' "$LANES" "$CW"
+      if [[ -n "$VM" && "$VM" != '?' ]]; then printf '<span>Vendor master <code>%s</code></span>\n' "$VM"; fi
+    fi)
+  </div>
+</header>
+$(if [[ -n "$CLOCK_CARDS" || -z "$corpus_hidden" ]]; then
+  printf '<section class="cards" aria-label="Run statistics">\n'
+  if [[ -n "$CLOCK_CARDS" ]]; then printf '%s\n' "$CLOCK_CARDS"; fi
+  if [[ -z "$corpus_hidden" ]]; then
+    stat_card "$NP/$NT" 'SJE generation'
+    stat_card "$NC/$NT" 'Posting'
+    stat_card "$OUT_SIZE" 'Corpus output'
+    stat_card "$DISK_FREE" 'Disk free'
+    stat_card "$LOAD" 'System load'
+    stat_card "$RETRIES" 'Retries'
+    stat_card "$FAIL_MARKERS" 'Failures'
+    stat_card "$GROWS_FMT" 'Step rows read + written'
+  fi
+  printf '</section>\n'
+fi)
+$(if [[ -z "$corpus_hidden" && "$NC" -lt "$NT" ]]; then
+  printf '<p class="projection"><b>%s:</b> %s</p>\n' "$PROJ_LABEL" "$PROJ_VAL"
+fi)
 <table>
 <thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Progress</th></tr></thead>
 <tbody>
@@ -403,32 +403,8 @@ $(if [[ -n "${VA_SYNTHETIC_RUN:-}" ]]; then
   printf '</tbody></table></details>\n'
 fi)
 
-<div${corpus_hidden}>
-<h2>Corpus detail &mdash; <code>${STAMP}</code></h2>
-<div class="meta">
-  <span>Snapped <b>$(date '+%H:%M:%S %Z')</b></span>
-  <span>Elapsed <b>${EF}</b></span>
-  <span>Process <b class="${AC}">${ALIVE}</b></span>
-  <span>Build <code>${GIT}</code></span>
-  <span>VendorMaster <code>${VM}</code></span>
-  <span>Lanes <b>${LANES}</b> · Chain <b>${CW}</b></span>
-  <span style="color:#9ca3af;font-size:9px">auto-refresh 30s</span>
-</div>
-
-<div class="cards">
-  <div class="card"><div class="v">${NP}/${NT}</div><div class="l">JE gen</div></div>
-  <div class="card"><div class="v">${NC}/${NT}</div><div class="l">Chain</div></div>
-  <div class="card"><div class="v">${OUT_SIZE}</div><div class="l">Output</div></div>
-  <div class="card"><div class="v">${DISK_FREE}</div><div class="l">Disk free</div></div>
-  <div class="card"><div class="v">${LOAD}</div><div class="l">Load</div></div>
-  <div class="card"><div class="v">${RETRIES}</div><div class="l">Retries</div></div>
-  <div class="card"><div class="v">${FAIL_MARKERS}</div><div class="l">Fails</div></div>
-</div>
-<div style="font-size:10px;color:#57606a;margin-bottom:6px">
-  <b>${PROJ_LABEL}:</b> ${PROJ_VAL} &nbsp;·&nbsp;
-  rows handled (read+written, finished steps): <b>${GROWS_FMT}</b>
-</div>
-
+<details id="sje-detail"${corpus_hidden}>
+<summary>SJE generation and posting &mdash; <code>${STAMP}</code></summary>
 <table>
 <thead>
 <tr>
@@ -448,8 +424,6 @@ fi)
 
 ${YEAR_ROWS}
 
-${RPT_DETAIL}
-
 <tr class="phase-hdr"><td colspan="10">▶ CROSS-YEAR SJE VIEWS — starts after all years finish preparation</td></tr>
 <tr>
   <td class="yr">Views (5v)</td>
@@ -459,7 +433,17 @@ ${RPT_DETAIL}
 </tr>
 </tbody>
 </table>
-</div>
+</details>
+
+$(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" ]]; then
+  printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'
+  if [[ -f "$report_dir/reporting_partitions.tsv" || -f "$report_dir.attempt/reporting_partitions.tsv" ]]; then
+    printf '<caption>Partial sorts start after all extracts commit. The cross-partition reduce consumes their sorted runs.</caption>\n'
+  fi
+  printf '<thead><tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col">Partial sort</th><th scope="col">Elapsed</th><th scope="col">Details</th></tr></thead><tbody>\n'
+  section_reporting_rows "$report_dir"
+  printf '</tbody></table></section>\n'
+fi)
 
 <h2>Refresh / Monitor</h2>
 <div class="cmd"># Re-generate this file (or use --watch for auto-loop)
@@ -473,6 +457,15 @@ bash scripts/open_run_windows.sh 15
 kill -0 \$(pgrep -f run_full_corpus.sh) 2>/dev/null &amp;&amp; echo running || echo stopped</div>
 
 <footer>Made with IBM Bob &mdash; <code>scripts/corpus_dashboard_html.sh</code> &rarr; <code>corpus_dashboard.html</code> &mdash; see <code>docs/CORPUS_DASHBOARD.md</code> to extend</footer>
+<script>
+const sjeDetail = document.getElementById("sje-detail");
+try {
+  const key = "ledger-lab-sje-detail-open";
+  const stored = sessionStorage.getItem(key);
+  if (stored !== null) sjeDetail.open = stored === "true";
+  sjeDetail.addEventListener("toggle", () => sessionStorage.setItem(key, String(sjeDetail.open)));
+} catch (_) {}
+</script>
 </body>
 </html>
 HTML

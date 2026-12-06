@@ -97,9 +97,12 @@ class PhaseTwoCorpusSpec extends AnyFunSuite {
     val vendors = scala.collection.mutable.Set.empty[String]
     ConnectedViewsCheck.scan(new File(out,"VendorMaster.csv"))(r=>vendors+=r("instID"))
     val remitters = scala.collection.mutable.Map.empty[String,Map[String,String]]
+    var previousRemitter = ""
     ConnectedViewsCheck.scan(new File(out,"RemitterDimension.csv")) { r=>
       val id = r("remitter_id")
       assert(StablePartyIdentity.hasCommonShape(id))
+      assert(previousRemitter < id)
+      previousRemitter = id
       assert(remitters.put(id,r).isEmpty)
       assert(SyntheticRevenuePrep.remitterClass(r("reference_source_label")).contains(r("remitter_class")))
       assert(vendors(id) == (r("identity_origin")=="shared_fictional_supplier"))

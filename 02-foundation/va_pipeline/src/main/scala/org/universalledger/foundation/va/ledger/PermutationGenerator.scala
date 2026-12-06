@@ -375,6 +375,8 @@ object PermutationGenerator {
     private var closed=false
     private var finished=false
     def rows:Long=totalRead
+    private var writtenRows = 0L
+    def outputRows: Long = writtenRows
     def addInputBytes(bytes:Long):Unit={require(!finished && bytes>=0);totalInputBytes+=bytes}
     def accept(cols:Array[String]):Unit={
       require(!finished && !closed)
@@ -512,6 +514,7 @@ object PermutationGenerator {
       } finally pw.close()
 
       val glKeys   = glIndex.size.toLong
+      writtenRows = glKeys
       val outBytes = outFile.length()
       val elapsedS = ((System.currentTimeMillis() - t0) / 1000).max(1)
       val peakRss  = Runtime.getRuntime.totalMemory()

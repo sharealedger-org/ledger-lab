@@ -79,7 +79,7 @@ class ReportingPassSpec extends AnyFunSuite {
         pair("0000000001", "0014/07", "-30", "EXP1", "PAYMENT", "C1"))
         .map(_.replace("2013/07/31", "2013-07-31"))
       write(journal, SortEngine.sortChunk(rows, ExpandedInstrumentLedger.sortSpec(spec, base)))
-      ExpandedInstrumentLedger.postFreshMonthly(Seq(journal.toFile), input.toFile, input.toFile, base, None)
+      ExpandedInstrumentLedger.postFresh(Seq(journal.toFile), input.toFile, input.toFile, base, None)
       val contracts = root.resolve("ipid-contracts.csv")
       val header = "ipid,contract_id,effective_from,effective_to"
       val contractRows = Seq("0000000001,C1,2013-07-01,2014-06-30", "0000000002,C2,2013-07-01,2014-06-30")
@@ -87,6 +87,10 @@ class ReportingPassSpec extends AnyFunSuite {
       val options = base - "vendorMaster" ++ Map("inPaths" -> input.toString, "inputOrder" -> "expanded-il",
         "contractDimensions" -> contracts.toString, "maxIndexedBlocks" -> "1")
       val reported = run(root, options, "expanded-report")
+      val standalone = root.resolve("standalone-ledger-controls")
+      ExpandedLedgerControlView(Map("inPaths" -> input.toString, "outPath" -> standalone.toString))
+      assert(Files.readAllBytes(reported.resolve("ledger_period_controls.csv"))
+        .sameElements(Files.readAllBytes(standalone.resolve("ledger_period_controls.csv"))))
       val balance = table(reported.resolve("aim_balances.csv")).head
       assert(balance("feature_version") == "expanded_il_direction_sums_v1")
       assert(BigDecimal(balance("debit_amount")) == 70 && BigDecimal(balance("offset_amount")) == -70)
@@ -106,6 +110,94 @@ class ReportingPassSpec extends AnyFunSuite {
       val error = intercept[IllegalArgumentException] { CKBViews(options + ("outPath" -> failed.toString)) }
       assert(error.getMessage.contains("Expanded ledger checksum mismatch"))
       assert(!Files.exists(failed.resolve("EXTRACT_COMPLETE")))
+    }
+  }
+  test("IPID extracts reconcile in place and reduce the same cross-partition totals") {
+    withFixture { (root, base) =>
+      val ids = Vector("v" + "1" + "0" * 35, "v" + "8" + "0" * 35)
+      val rows = ids.zipWithIndex.map { case (id, index) =>
+        pair(id, "0014/07", (100 + index).toString, "EXP1", "PAYMENT")
+          .map(_.replace("2013/07/31", "2013-07-31"))
+      }
+      def posted(name: String, records: Seq[String], fused: Boolean = false): Map[String, String] = {
+        val input = Files.createDirectory(root.resolve(name))
+        val journal = input.resolve("SortedJEFY14merged.csv")
+        val params = base - "vendorMaster" - "contractDimensions" ++ Map("ilLayout" -> "expanded", "inputOrder" -> "expanded-il",
+          "inPaths" -> input.toString)
+        write(journal, SortEngine.sortChunk(records, ExpandedInstrumentLedger.sortSpec(spec, params)))
+        if (fused) {
+          val result = FusedPosting.run(input.toFile, input.toFile, "14", params)
+          assert(result.sourceOpens == 1 && result.journalRows == records.size)
+          assert(Files.isRegularFile(input.resolve("GL2014.csv")))
+          assert(Files.isRegularFile(input.resolve("PERM_TBL2014.csv")))
+        } else {
+          ExpandedInstrumentLedger.postFresh(Seq(journal.toFile), input.toFile, input.toFile, params, None)
+        }
+        params
+      }
+      val baseline = run(root, posted("whole", rows.flatten), "whole-report")
+      val extracts = rows.zipWithIndex.map { case (records, index) =>
+        val dir = root.resolve(s"partition-$index")
+        val options = posted(s"input-$index", records, fused = true) ++ Map("outPath" -> dir.toString,
+          "ipidPartition" -> index.toString, "ipidPartitionCount" -> "2")
+        CKBViews(options)
+        assert(table(dir.resolve("ledger_checksum_controls.csv")).forall(_("status") == "PASS"))
+        val error = intercept[IllegalArgumentException] {
+          CKBViews(options ++ Map("outPath" -> root.resolve(s"wrong-$index").toString,
+            "ipidPartition" -> (1 - index).toString))
+        }
+        assert(error.getMessage.contains("IPID outside reporting partition"))
+        dir
+      }
+      val reduced = Files.createDirectory(root.resolve("combined"))
+      ReportingReduce(Map("outPath" -> reduced.toString, "extractPaths" -> extracts.mkString(","),
+        "sortLanes" -> "2"))
+      assert(extracts.indices.forall(i => Files.isRegularFile(reduced.resolve(s"sort-$i.started")) &&
+        Files.isRegularFile(reduced.resolve(s"sort-$i.complete"))))
+      assert(Files.isRegularFile(reduced.resolve("REDUCE_MERGE_STARTED")))
+      assert(table(reduced.resolve("cross_vendor_totals.csv")) == table(baseline.resolve("cross_vendor_totals.csv")))
+      assert(extracts.flatMap(p => table(p.resolve("aim_balances.csv"))).toSet ==
+        table(baseline.resolve("aim_balances.csv")).toSet)
+    }
+  }
+  test("expanded annual posting and reporting use the ordered monthly journal without resorting") {
+    withFixture { (root, base) =>
+      val input = Files.createDirectory(root.resolve("annual-input"))
+      val journal = input.resolve("SortedJEFY31merged.csv")
+      val controlInput = Files.createDirectory(root.resolve("annual-control"))
+      write(controlInput.resolve("config.csv"), Seq("key,value", "seed,annual-test", "components,2",
+        "firstYear,2031", "lastYear,2031", "expenseCents,6250", "receiptCents,1200", "commitmentCents,1200"))
+      val id = "v" + "1" * 36
+      def family(period: String, amount: String, account: String, event: String, system: String): Seq[String] =
+        pair(id, period, amount, account, event).map { value =>
+          val fields = value.replace("2013/07/31", "2030-07-31").split(",", -1)
+          fields(6) = system
+          fields.mkString(",")
+        }
+      val rows = family("0031/07", "100", "EXP1", "PAYMENT", "Payment Sys") ++
+        family("0031/08", "25", "EXP1", "PAYMENT", "Payment Sys") ++
+        family("0031/07", "24", "REV1", "REVENUE_RECEIPT", "Revenue Sys") ++
+        family("2030/07", "24", "PO1", "COMMITMENT", "PO Sys")
+      val params = base - "vendorMaster" - "contractDimensions" ++ Map(
+        "inPaths" -> input.toString, "inputOrder" -> "expanded-il",
+        "ilLayout" -> "expanded", "periodGranularity" -> "annual",
+        "syntheticControlInput" -> controlInput.toString)
+      write(journal, SortEngine.sortChunk(rows, ExpandedInstrumentLedger.sortSpec(spec, params)))
+      val posted = FusedPosting.run(input.toFile, input.toFile, "31", params)
+      assert(posted.sourceOpens == 1 && posted.journalRows == 8 && posted.ledgerRows == 6)
+      val ledger = table(input.resolve("LDGR2031.csv"))
+      assert(ledger.map(_("ldgrLedgerPeriod")).distinct == Vector("2031"))
+      assert(table(input.resolve("generation_balance_controls.csv")).map(_("status")) == Vector.fill(3)("PASS"))
+      val reported = run(root, params, "annual-report")
+      assert(table(reported.resolve("reconciliation.csv")).forall(_("status") == "PASS"))
+      assert(table(reported.resolve("ledger_checksum_controls.csv")).forall(_("status") == "PASS"))
+      assert(table(reported.resolve("cross_vendor_totals.csv")).exists(r =>
+        r("fiscal_year") == "2031" && r("account") == "EXP1" && BigDecimal(r("amount")) == 125))
+      val incorrect = new org.universalledger.foundation.va.corpus.GenerationEnvelopeControl(controlInput.toFile, 2031)
+      rows.drop(2).foreach(row => incorrect.accept(row.split(",", -1)))
+      val rejected = Files.createDirectory(root.resolve("bad-envelope"))
+      intercept[IllegalArgumentException](incorrect.finish(rejected.toFile))
+      assert(table(rejected.resolve("generation_balance_controls.csv")).count(_("status") == "FAIL") == 1)
     }
   }
   test("canonical quotes remain literal through actual posting and indexed reporting") {

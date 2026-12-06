@@ -30,15 +30,26 @@ For a generation-only, AIM-only or cleanup-only dashboard, also set `VA_DASHBOAR
 
 ## Stage receipts
 
+The browser shows elapsed times and corpus statistics together in the top
+summary cards. The SJE detail contains the fiscal-year grid.
+Elapsed times use wall-clock timestamps. Synthetic preparation runs
+from generation start to the verified-input receipt. The corpus launch handoff
+runs from that receipt to `corpus_start` and includes any waiting or machine
+sleep. The measured corpus clock uses the corpus start and end events. For a
+combined run, workflow elapsed spans generation through the final run status.
+
 | Stage | Evidence |
 |---|---|
 | Synthetic generation | A separate panel shows source generation, early and late inspections, source assessment, and the verified input receipt. |
 | Measured corpus | `corpus_wallclock_<stamp>.csv` and its matching `markers_<stamp>` record run status. The fiscal-year grid keeps each APA, PO, merge, posting, GL, and permutation cell visible after completion. |
 | Cross-year reporting | The corpus wall-clock record tracks the SJE view pass. It can start after all years finish preparation, while posting is still in progress. |
-| General reporting | `VA_REPORT_RUN` selects the published report and its attempt directory. Combined launches can infer the sibling `report` directory from their corpus output path. |
+| General reporting | `VA_REPORT_RUN` selects the published report and its attempt directory. The overview shows the overall state. The section below the collapsible SJE detail shows one row per IPID extract, with elapsed time and its partial-sort state. Cross-partition reduction has its own row and starts after the partial sorts finish. Combined launches can infer the sibling `report` directory from their corpus output path. |
 | Expanded ledger checksums | Expanded monthly runs display the number of fiscal years with a committed `IL_CONTROLS/FY<yy>/REPORT_COMPLETE`. Each check follows its own year's posting commit. |
 | Source financial controls | Corpus wall-clock events record final reconciliation to the generated inputs when that check runs. |
 | AIM | `STATUS` shows progress for the selected AIM driver. Report files named `aim_*.csv` are listed as artifacts when present. |
 | Post-AIM cleanup | The selected cleanup evidence directory records active application and `CLEANUP_COMPLETE`. A preview has no completion receipt. |
 
 The status reader checks stage failure receipts where the producer emits them. Runtime projections apply to corpus SJE generation and posting. Synthetic generation, AIM and cleanup keep their own timing.
+
+The browser dashboard keeps the SJE generation and posting grid in a
+collapsible section. The reporting rows stay visible when that grid is closed.

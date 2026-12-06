@@ -245,9 +245,15 @@ object SortEngine {
     mergeSpills(spillPaths, outPath, spec, _ => ())
 
   private[ledger] def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec,
-                                  validate: String => Unit): Long = {
+                                  validate: String => Unit, digest: Option[PartitionChecksum.TimedSha256] = None): Long = {
     new File(outPath).getParentFile match { case d if d != null => d.mkdirs(); case _ => }
-    val pw = new PrintWriter(new BufferedWriter(new FileWriter(outPath), 1024 * 1024))
+    val writer = digest match {
+      case Some(value) => new java.io.OutputStreamWriter(
+        new java.security.DigestOutputStream(new java.io.FileOutputStream(outPath), value),
+        java.nio.charset.StandardCharsets.UTF_8)
+      case None => new FileWriter(outPath)
+    }
+    val pw = new PrintWriter(new BufferedWriter(writer, 1024 * 1024))
     var rowsWritten = 0L
     try {
       val cursor = openMerge(spillPaths, spec)

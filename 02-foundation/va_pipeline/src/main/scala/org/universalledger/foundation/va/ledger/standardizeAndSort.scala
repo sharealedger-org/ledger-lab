@@ -7,7 +7,7 @@ import java.util.Calendar
 
 import org.apache.commons.csv.{CSVFormat, CSVParser}
 
-import org.universalledger.foundation.va.corpus.CorpusProfile
+import org.universalledger.foundation.va.corpus.{CorpusProfile, IdentityAudit, PhaseTwoCheck, SourcePairReceipts}
 import org.universalledger.foundation.va.corpus.StablePartyIdentity
 
 import scala.collection.mutable
@@ -492,6 +492,7 @@ object standardizeAndSort {
     // not from quote parity (see PORecordReader). Nothing is dropped without a row in the quarantine file.
     val reader = new PORecordReader(new java.io.FileInputStream(inF))
     val contracts = contractIds(params, "VAPOData/" + inF.getName)
+    val sourceControls = pairControlTotals(params)
     val quarantineFile = outPath.stripSuffix("/") + "/POQuarantineFY" + shortYr + ".csv"
     val qWriter = new BufferedWriter(new java.io.OutputStreamWriter(new java.io.FileOutputStream(quarantineFile), StandardCharsets.UTF_8))
     qWriter.write(CorpusProfile.csvLine(CorpusProfile.QuarantineHeader))
@@ -589,7 +590,9 @@ object standardizeAndSort {
                 pending = contracts match {
                   case Some(ids) =>
                     val contract = ids.next(rec.ordinal)
-                    assignContract(debitRow, contract) :: assignContract(creditRow, contract) :: Nil
+                    val legs = assignContract(debitRow, contract) :: assignContract(creditRow, contract) :: Nil
+                    ids.verifyPair(legs, periodGranularity, sourceControls)
+                    legs
                   case None => debitRow :: creditRow :: Nil
                 }
                 return true
@@ -646,6 +649,7 @@ object standardizeAndSort {
     }
     new File(tmpDir).delete()
     reconcile()
+    sourceControls.foreach(_.write(new File(outPath), "PO", sourceRows))
     identity.foreach(_.write(identityPath))
 
     val elapsedS = ((System.currentTimeMillis() - t0) / 1000).max(1)
@@ -938,15 +942,28 @@ object standardizeAndSort {
     catch { case _: NumberFormatException => raw }
 
   private final class SourceAssignmentIds(file: File) extends AutoCloseable {
-    private val reader = Files.newBufferedReader(file.toPath, StandardCharsets.US_ASCII)
+    private val reader = Files.newBufferedReader(file.toPath, StandardCharsets.UTF_8)
     private var consumed = 0L
+    private var source = Vector.empty[String]
 
     def next(ordinal: Long): String = {
       require(ordinal == consumed + 1, s"Source assignment record out of sequence: $file")
-      val id = reader.readLine()
-      require(id != null && StablePartyIdentity.hasCommonShape(id), s"Missing or invalid source assignment: $file")
+      val line = reader.readLine()
+      require(line != null, s"Missing source assignment: $file")
+      source = if (line.indexOf(',') < 0) Vector(line) else IdentityAudit.strict(line)
+        .getOrElse(throw new IllegalArgumentException(s"Invalid source control CSV: $file"))
+      require((source.size == 1 || source.size == 8) && StablePartyIdentity.hasCommonShape(source.head),
+        s"Invalid source assignment: $file")
       consumed = ordinal
-      id
+      source.head
+    }
+
+    def verifyPair(legs: Seq[String], granularity: String, totals: Option[SourcePairReceipts.Totals]): Unit = {
+      if (source.size == 8) PhaseTwoCheck.verifyPreparedPair(source, legs, granularity)
+      totals.foreach { result =>
+        require(source.size == 8, s"Missing inline source controls: $file")
+        legs.foreach(result.accept)
+      }
     }
 
     def requireComplete(): Unit =
@@ -957,6 +974,11 @@ object standardizeAndSort {
 
   private def contractIds(params: Map[String, String], relativePath: String): Option[SourceAssignmentIds] =
     params.get("contractInputs").map(root => new SourceAssignmentIds(new File(root, relativePath + ".ids")))
+
+  private def pairControlTotals(params: Map[String, String]): Option[SourcePairReceipts.Totals] =
+    params.get("contractInputs").map(new File(_).getAbsoluteFile.getParentFile)
+      .filter(root => new File(root, SourcePairReceipts.Ready).isFile)
+      .map(_ => new SourcePairReceipts.Totals)
 
   private def assignContract(row: String, contract: String): String = {
     val first = row.indexOf(',')
@@ -1364,6 +1386,10 @@ object standardizeAndSort {
     val nonMaster = if (requireAssigned) origins -- masterIds.values else Map.empty[String, (String, String, String)]
 
     val pending = Files.createTempFile(directory, output.getFileName.toString, ".tmp")
+    val pendingDigest = PartitionChecksum.sidecar(pending)
+    val outputDigest = PartitionChecksum.sidecar(output)
+    require(!Files.exists(outputDigest), s"Merged checksum already exists: $outputDigest")
+    val digest = new PartitionChecksum.TimedSha256
     val masterOutput = directory.resolve(s"VendorMasterFY$fullYear.csv")
     var pendingMaster: Option[Path] = None
     var masterPublished = false
@@ -1372,7 +1398,7 @@ object standardizeAndSort {
         val id = row.substring(0, row.indexOf(','))
         require(byOpaque.contains(id) || (!requireAssigned && StablePartyIdentity.unresolved(id)),
           s"Journal instrument is absent from the identity crosswalks: $id")
-      })
+      }, Some(digest))
       if (masterIds.nonEmpty || nonMaster.nonEmpty) {
         val source = sourceMaster.filter(_.nonEmpty).getOrElse(resolveVmPath(""))
         require(!Files.exists(masterOutput), s"Opaque vendor master already exists: $masterOutput")
@@ -1382,14 +1408,18 @@ object standardizeAndSort {
         Files.move(file, masterOutput, StandardCopyOption.ATOMIC_MOVE)
         masterPublished = true
       }
+      Files.write(pendingDigest, (digest.hex() + "\n").getBytes(StandardCharsets.US_ASCII))
+      Files.move(pendingDigest, outputDigest, StandardCopyOption.ATOMIC_MOVE)
       Files.move(pending, output, StandardCopyOption.ATOMIC_MOVE)
       count
     } catch {
       case scala.util.control.NonFatal(error) =>
         if (masterPublished) Files.deleteIfExists(masterOutput)
+        if (!Files.exists(output)) Files.deleteIfExists(outputDigest)
         throw error
     } finally {
       pendingMaster.foreach(Files.deleteIfExists)
+      Files.deleteIfExists(pendingDigest)
       Files.deleteIfExists(pending)
     }
   }
@@ -1615,6 +1645,8 @@ object standardizeAndSort {
     var totalUnresolved  = 0L
 
     for (recType <- recTypes) {
+      val sourceControls = if (dryRun || parseOnly) None else pairControlTotals(params)
+      val firstSourceRow = totalSourceRows
       val accountingRule = loadAccountingRule(params.get("accountingRules"), params.get("refPath"), recType)
       val files = discoverApaFiles(inPath, yearInt, recType)
 
@@ -1743,15 +1775,19 @@ object standardizeAndSort {
                         def withContract(row: String): String = contract.fold(row)(assignContract(row, _))
                         val pairs = buildJEPairsAPA(normalized, recType, vendorMap, ref.objectClassByKey,
                                                     accountingRule, filePeriodKey, acctDate, jrnlID, provenance)
+                        val legs = pairs.map { case (rowStr, _, _) =>
+                          val sourceName = if (recType == "E") normalized(4) else ""
+                          val assigned = if (pairOutput.nonEmpty) rowStr else remitter match {
+                            case Some(id) => id + rowStr.substring(rowStr.indexOf(','))
+                            case None => identity.fold(rowStr)(_.rekey(rowStr, normalized(0), assignAgency, recType == "R", sourceName))
+                          }
+                          withContract(assigned)
+                        }.toVector
+                        contracts.foreach(_.verifyPair(legs, periodGranularity, sourceControls))
                         pairOutput match {
-                          case Some(emit) => emit(pairs.map(p=>withContract(p._1)).toVector);sjeRows+=pairs.size
-                          case None => for ((rowStr, _, _) <- pairs) {
-                            val sourceName = if (recType == "E") normalized(4) else ""
-                            val assigned = remitter match {
-                              case Some(id) => id + rowStr.substring(rowStr.indexOf(','))
-                              case None => identity.fold(rowStr)(_.rekey(rowStr, normalized(0), assignAgency, recType == "R", sourceName))
-                            }
-                            chunk += withContract(assigned)
+                          case Some(emit) => emit(legs);sjeRows+=legs.size
+                          case None => for (leg <- legs) {
+                            chunk += leg
                             sjeRows += 1
                             if (chunk.size >= chunkSize) flushChunk()
                           }
@@ -1829,6 +1865,8 @@ object standardizeAndSort {
         }
       }
 
+      sourceControls.foreach(_.write(new File(outPath), if (recType == "E") "EXP" else "REV",
+        totalSourceRows - firstSourceRow))
       if (recType == "E") {
         val elapsedS  = ((System.currentTimeMillis() - t0) / 1000).max(1)
         val inBytes   = files.foldLeft(0L) { case (acc, (f, _, _)) => acc + f.length() }

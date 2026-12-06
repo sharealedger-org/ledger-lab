@@ -391,6 +391,44 @@ Applied here: step `5v` runs once, in the final period's pass, over every period
 partition. Steps `3`, `20` and `21` stay per-period.
 
 
+## Views Across IPID Partitions
+
+Run extracts independently on the committed IPID partitions. Keep each IPID
+group intact within the extract that owns it.
+
+- **Detailed views retain partitioned delivery.** Each extract commits its
+  detailed view output. Publish the committed files as a set that downstream
+  processes can consume in parallel or merge in order as their contract
+  requires.
+- **Reduced views stream from sort into reduce.** Each extract commits the
+  partial results needed for reduction. The sort consumes the committed
+  partial outputs together, orders them by the reduction key, and streams
+  the ordered records into the reducer. Preserve parallel runs or independent
+  reduction partitions wherever the key contract permits.
+
+The reporting launcher accepts `--partitionPlan` and `--lanes`. The plan has
+one tab-separated line per range, with no header. The six fields are the
+zero-based range ID, comma-separated committed fiscal-year input directories,
+vendor master, contract dimension, remitter dimension and synthetic
+assignment path. Use `-` for an absent reference and absolute paths for
+inputs. Ranges use the existing opaque-ID range contract and IDs run from
+zero through the number of ranges minus one. Each extract checks membership
+on read. Detailed outputs remain under `partitions/<range>/` and the final
+cross-IPID totals are at the report root.
+
+For the retained annual comparison, `scripts/run_annual_from_partitions.sh`
+consumes the committed reporting recovery catalog. It schedules IPID/year
+posting jobs through the declared lanes, verifies each journal digest during
+its posting read, and commits a fresh annual ledger partition set with a
+reporting plan. Run reporting on that plan with `--periodGranularity annual`.
+Multi-year expanded reporting requires a partition plan unless the owner
+explicitly approves the `--allowSerial true` override.
+
+Any collapse of available partition parallelism requires explicit owner
+approval under the [agent rule](../AGENTS.md#preserve-parallelism-through-the-flow).
+Every new physical pass is subject to the separate
+[launch gate](../AGENTS.md#corpus-launch-gate-account-for-physical-passes).
+
 ## Reference Joins and the Hash-Map Boundary
 
 A CKB process often needs to resolve an attribute from a reference table — for example, resolving

@@ -1,5 +1,19 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-06 — Four-configuration pass placement review.**
+The monthly rehearsal ran steps 3, 20 and 21 on the same prepared SJEs.
+The owner approved producing the GL and permutation artifacts in the posting
+run and excluding reads for those auxiliary outputs from CCP costing.
+Produce both outputs through the existing posting read. A second SJE scan
+for either output is outside the agreed design. Preserve observed workflow
+timing and verify the reduce reads only the statistical partials.
+The four-configuration driver already places GL and permutations in the
+right-wall branch. The
+[post-run work list](../../../TODO.md#immediate-follow-up-after-the-current-monthly-corpus-pass-track-d)
+records the measurement boundary, the step 21 diagnostic,
+and same-snapshot artifact checks for downstream consumers. The current
+driver still needs the launch fixes below before it can verify this split.
+
 **2026-12-05 — Four-configuration Paper 1 launch preflight.**
 The intended order is monthly IL, annual IL, source replay, then GL plus
 permutations. The verified FY2031–FY2044 snapshot contains 4,789,872 SJE

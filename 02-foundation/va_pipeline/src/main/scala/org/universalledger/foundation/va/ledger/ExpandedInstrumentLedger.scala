@@ -4,7 +4,7 @@ import java.io.{BufferedWriter, File, OutputStreamWriter}
 import java.math.MathContext
 import java.nio.charset.StandardCharsets
 import java.nio.file.{Files, StandardCopyOption}
-import java.security.DigestOutputStream
+import java.security.{DigestInputStream, DigestOutputStream}
 import java.time.LocalDate
 import org.universalledger.foundation.va.corpus.PhaseTwoBaselineNormalize
 import scala.io.Source
@@ -70,10 +70,10 @@ private[ledger] object ExpandedInstrumentLedger {
       min.fold("")(_.toString), max.fold("")(_.toString), squares, first.fold("")(_.toString), last.fold("")(_.toString))
   }
 
-  def postFreshMonthly(journals: Seq[File], input: File, output: File,
+  def postFresh(journals: Seq[File], input: File, output: File,
                        params: Map[String, String], observer: Option[post.Observer]): Unit = {
-    require(params.getOrElse("periodGranularity", params.getOrElse("postGranularity", "monthly")) == "monthly",
-      "Expanded IL currently accepts monthly posting")
+    val granularity = params.getOrElse("periodGranularity", params.getOrElse("postGranularity", "monthly"))
+    require(Set("monthly", "annual")(granularity), "Expanded IL requires monthly or annual posting")
     require(journals.nonEmpty && journals.forall(f => SortedJEInputs.isMerged(f.getName)) &&
       journals.map(f => SortedJEInputs.yearOf(f.getName)).distinct.size == journals.size,
       "Expanded IL requires one merged journal per fiscal year")
@@ -83,7 +83,7 @@ private[ledger] object ExpandedInstrumentLedger {
       val target = new File(output, name).toPath
       val receipt = PartitionChecksum.sidecar(target)
       require(!Files.exists(new File(input, name).toPath) && !Files.exists(target),
-        "Expanded monthly posting requires a fresh ledger until opening input is wired")
+        "Expanded posting requires a fresh ledger until opening input is wired")
       require(!Files.exists(receipt), s"Checksum receipt already exists: $receipt")
       val pending = Files.createTempFile(output.toPath, name, ".tmp")
       val pendingReceipt = PartitionChecksum.sidecar(pending)
@@ -92,9 +92,16 @@ private[ledger] object ExpandedInstrumentLedger {
       try {
         val writer = new BufferedWriter(new OutputStreamWriter(
           new DigestOutputStream(Files.newOutputStream(pending), digest), StandardCharsets.UTF_8), 65536)
-        val source = Source.fromFile(journal, "UTF-8")
+        val journalPath = journal.toPath
+        val journalDigest = if (Files.isRegularFile(PartitionChecksum.sidecar(journalPath)))
+          Some(new PartitionChecksum.TimedSha256) else None
+        val journalStream = Files.newInputStream(journalPath)
+        val source = Source.fromInputStream(
+          journalDigest.fold(journalStream)(digest => new DigestInputStream(journalStream, digest)), "UTF-8")
         var journalRows = 0L
         var ledgerRows = 0L
+        var firstIpid = ""
+        var lastIpid = ""
         try {
           writer.write(Header.mkString(","))
           writer.newLine()
@@ -107,13 +114,22 @@ private[ledger] object ExpandedInstrumentLedger {
             writer.write(ReportingSupport.csv(key ++ Vector(BigDecimal(0), movement, movement) ++
               direct.fields ++ offset.fields))
             writer.newLine()
+            if (ledgerRows == 0) firstIpid = key.head
+            lastIpid = key.head
             ledgerRows += 1
             observer.foreach(_.balance())
           }
           source.getLines().foreach { line =>
             val fields = line.split(",", -1)
             require(fields.length == 39 && fields(0).nonEmpty, "Expanded IL requires canonical keyed SJEs")
-            val nextKey = KeyColumns.map(fields)
+            val monthlyKey = KeyColumns.map(fields)
+            // Period is the last key field. Projecting it to the file's fiscal year
+            // preserves the order of every other key field and needs no new sort.
+            val nextKey = if (granularity == "annual") {
+              require(ReportingSupport.fiscalYear(fields(22)).toString == year,
+                s"Journal period is outside FY$year at row ${journalRows + 1}")
+              monthlyKey.updated(monthlyKey.size - 1, year)
+            } else monthlyKey
             if (nextKey != key) {
               val firstDifference = key.indices.find(i => key(i) != nextKey(i))
               require(firstDifference.forall(i => key(i).compareTo(nextKey(i)) < 0),
@@ -138,12 +154,16 @@ private[ledger] object ExpandedInstrumentLedger {
         } finally {
           try source.close() finally writer.close()
         }
+        journalDigest.foreach { observed =>
+          require(observed.hex() == PartitionChecksum.expected(journalPath),
+            s"Committed journal checksum mismatch: $journal")
+        }
         Files.write(pendingReceipt, (digest.hex() + "\n").getBytes(StandardCharsets.US_ASCII))
         Files.move(pendingReceipt, receipt, StandardCopyOption.ATOMIC_MOVE)
         publishedReceipt = true
         Files.move(pending, target, StandardCopyOption.ATOMIC_MOVE)
         println(s"RECONCILIATION step=3 year=$year check=ledger_write_checksum hash_nanos=${digest.nanos}")
-        println(s"RESULT step=3 year=$year rc=0 records_read=$journalRows records_written=$ledgerRows")
+        println(s"RESULT step=3 year=$year rc=0 records_read=$journalRows records_written=$ledgerRows first_ipid=$firstIpid last_ipid=$lastIpid")
         println(s"RESOURCE step=3 year=$year jvm_heap_bytes=${Runtime.getRuntime.totalMemory()}")
       } finally {
         if (publishedReceipt && !Files.exists(target)) Files.deleteIfExists(receipt)

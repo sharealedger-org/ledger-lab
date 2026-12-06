@@ -138,6 +138,8 @@ TTL_TYPE="E"
 VENDOR_MASTER=""
 IDENTITY_MODE="legacy"
 IL_LAYOUT="legacy"
+FUSED_POSTING=false
+SYNTHETIC_CONTROL_INPUT=""
 AGENCY_UNATTRIBUTED="false"
 IDENTITY_MAP=""
 
@@ -162,6 +164,8 @@ while [[ $# -gt 0 ]]; do
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
     --identityMode) IDENTITY_MODE="$2"; shift 2 ;;
     --ilLayout) IL_LAYOUT="$2"; shift 2 ;;
+    --fusedPosting) FUSED_POSTING=true; shift ;;
+    --syntheticControlInput) SYNTHETIC_CONTROL_INPUT="$2"; shift 2 ;;
     --agencyUnattributed) AGENCY_UNATTRIBUTED="true"; shift ;;
     --identityMap) IDENTITY_MAP="$2"; shift 2 ;;
     -h|--help)     grep '^#' "$0" | sed 's/^# \{0,2\}//'; exit 0 ;;
@@ -173,12 +177,13 @@ case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1
 case "$IDENTITY_MODE" in legacy|opaque) ;; *) echo "--identityMode must be legacy or opaque" >&2; exit 1 ;; esac
 case "$IL_LAYOUT" in legacy|expanded) ;; *) echo "--ilLayout must be legacy or expanded" >&2; exit 1 ;; esac
 if [[ "$IL_LAYOUT" == expanded ]]; then
-  [[ "$PERIOD_GRANULARITY" == monthly ]] || { echo "Expanded IL requires monthly periods" >&2; exit 1; }
+  [[ "$PERIOD_GRANULARITY" == monthly || "$PERIOD_GRANULARITY" == annual ]] ||
+    { echo "Expanded IL requires monthly or annual periods" >&2; exit 1; }
   case "$STEPS" in
     ttl,2p,2m|ttl,2p,2m,3,20)
       [[ "$IDENTITY_MODE" == opaque ]] || { echo "Expanded preparation requires opaque identities" >&2; exit 1; }
       ;;
-    3,20,21)
+    3|3,20,21)
       [[ "$SEED_FROM_COMMITTED" == Y ]] || { echo "Expanded posting requires --seedFromCommitted" >&2; exit 1; }
       ;;
     5v) ;;
@@ -577,7 +582,6 @@ run_step() {
                       "$OUT_PATH/SortedJEFY${year}_"*"PO.csv"; do
         [[ -f "$sje_file" ]] || continue
         input_bytes=$((input_bytes + $(count_file_bytes "$sje_file")))
-        records_read=$((records_read + $(count_file_rows "$sje_file")))
       done
       ;;
     3)
@@ -586,7 +590,6 @@ run_step() {
       records_read=0
       input_bytes=0
       while IFS= read -r sje_file; do
-        records_read=$((records_read + $(count_file_rows "$sje_file")))
         input_bytes=$((input_bytes + $(count_file_bytes "$sje_file")))
       done < <(oneread_sje_files "$year")
       ;;
@@ -595,7 +598,6 @@ run_step() {
       input_file="$OUT_PATH/SortedJEFY${year}merged.csv"
       [[ -f "$input_file" ]] || input_file="$OUT_PATH/SortedJEFY${year}q${quarter_number}exp.csv"
       output_file="$OUT_PATH/view_monthly_order_volume.csv"
-      records_read=$(count_file_rows "$input_file")
       ;;
     20)
       # GLPost: accumulates account-keyed balances from all SortedJEFY*.csv files
@@ -605,7 +607,6 @@ run_step() {
       input_bytes=0
       records_read=0
       while IFS= read -r sje_file; do
-        records_read=$((records_read + $(count_file_rows "$sje_file")))
         input_bytes=$((input_bytes + $(count_file_bytes "$sje_file")))
       done < <(oneread_sje_files "$year")
       ;;
@@ -617,7 +618,6 @@ run_step() {
       input_bytes=0
       records_read=0
       while IFS= read -r sje_file; do
-        records_read=$((records_read + $(count_file_rows "$sje_file")))
         input_bytes=$((input_bytes + $(count_file_bytes "$sje_file")))
       done < <(oneread_sje_files "$year")
       ;;
@@ -675,8 +675,12 @@ run_step() {
     [[ -n "$ref_arg" ]] && jvm_ref_arg=" --refPath $(cygpath -m "${ref_arg#* --refPath }")"
   fi
 
-  local period_arg=" --periodGranularity $PERIOD_GRANULARITY --ilLayout $IL_LAYOUT"
+  local period_arg=" --periodGranularity $PERIOD_GRANULARITY --ilLayout $IL_LAYOUT --fusedPosting $FUSED_POSTING"
   local jvm_identity_map=""
+  local jvm_synthetic_control_input=""
+  if [[ "$step" == 3 && -n "$SYNTHETIC_CONTROL_INPUT" ]]; then
+    jvm_synthetic_control_input="$(to_jvm_path "$SYNTHETIC_CONTROL_INPUT")"
+  fi
   local jvm_contract_inputs=""
   local jvm_remitter_inputs=""
   if [[ "$step" == "ttl" || "$step" == "2p" || "$step" == "2m" ]]; then
@@ -724,6 +728,7 @@ run_step() {
     read -r -a engine_args <<< "$run_args"
     [[ -z "$jvm_view_paths" ]] || engine_args+=(--inPaths "$jvm_view_paths")
     [[ -z "$jvm_identity_map" ]] || engine_args+=(--identityMap "$jvm_identity_map")
+    [[ -z "$jvm_synthetic_control_input" ]] || engine_args+=(--syntheticControlInput "$jvm_synthetic_control_input")
     [[ -z "$jvm_contract_inputs" ]] || engine_args+=(--contractInputs "$jvm_contract_inputs")
     [[ -z "$jvm_remitter_inputs" ]] || engine_args+=(--remitterInputs "$jvm_remitter_inputs")
     engine_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
@@ -732,6 +737,7 @@ run_step() {
   else
     [[ -z "$jvm_view_paths" ]] || run_args+=" --inPaths \"$jvm_view_paths\""
     [[ -z "$jvm_identity_map" ]] || run_args+=" --identityMap \"$jvm_identity_map\""
+    [[ -z "$jvm_synthetic_control_input" ]] || run_args+=" --syntheticControlInput \"$jvm_synthetic_control_input\""
     [[ -z "$jvm_contract_inputs" ]] || run_args+=" --contractInputs \"$jvm_contract_inputs\""
     [[ -z "$jvm_remitter_inputs" ]] || run_args+=" --remitterInputs \"$jvm_remitter_inputs\""
     engine_command=(sbt -batch "run $run_args")
@@ -865,21 +871,17 @@ run_step() {
       fi
       ;;
     2m)
-      records_written=$(count_file_rows "$output_file")
       result_line_2m=$(echo "$out" | grep -E "RESULT step=2m " | tail -1 || true)
-      if [[ -z "$records_written" || "$records_written" == "?" || "$records_written" == "0" ]]; then
-        records_written=$(printf '%s\n' "$result_line_2m" | sed -nE 's/.*records_written=([0-9]+).*/\1/p' | tail -1)
-        [[ -n "$records_written" ]] || records_written="?"
-      fi
+      records_read=$(printf '%s\n' "$result_line_2m" | sed -nE 's/.*records_read=([0-9]+).*/\1/p')
+      records_written=$(printf '%s\n' "$result_line_2m" | sed -nE 's/.*records_written=([0-9]+).*/\1/p')
+      records_read="${records_read:-?}"; records_written="${records_written:-?}"
       ;;
     3)
-      records_written=$(count_data_rows "$output_file")
-      if [[ "$records_read" == "0" || "$records_read" == "?" ]]; then
-        records_read=$(echo "$out" | grep -i "Journal Records Read:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
-      fi
-      if [[ "$records_written" == "0" || "$records_written" == "?" ]]; then
-        records_written=$(echo "$out" | grep -i "Ledger Records Written:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
-      fi
+      result_line_3=$(printf '%s\n' "$out" | sed -n '/^RESULT step=3 /p' | tail -1)
+      records_read=$(printf '%s\n' "$result_line_3" | sed -nE 's/.*records_read=([0-9]+).*/\1/p')
+      records_written=$(printf '%s\n' "$result_line_3" | sed -nE 's/.*records_written=([0-9]+).*/\1/p')
+      [[ -n "$records_read" ]] || records_read=$(echo "$out" | grep -i "Journal Records Read:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
+      [[ -n "$records_written" ]] || records_written=$(echo "$out" | grep -i "Ledger Records Written:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
       ;;
     5v)
       # Step 5v writes four view files; capture per-view row counts from the RESULT line
@@ -896,20 +898,16 @@ run_step() {
     20)
       # GLPost: extract records_read and records_written from RESULT line
       result_line_20=$(echo "$out" | grep -E "RESULT step=20 " | tail -1 || true)
-      records_written=$(count_data_rows "$output_file")
-      if [[ -z "$records_written" || "$records_written" == "0" ]]; then
-        records_written=$(printf '%s\n' "$result_line_20" | sed -nE 's/.*records_written=([0-9]+).*/\1/p' | tail -1)
-        [[ -n "$records_written" ]] || records_written="?"
-      fi
+      records_read=$(printf '%s\n' "$result_line_20" | sed -nE 's/.*records_read=([0-9]+).*/\1/p')
+      records_written=$(printf '%s\n' "$result_line_20" | sed -nE 's/.*records_written=([0-9]+).*/\1/p')
+      records_read="${records_read:-?}"; records_written="${records_written:-?}"
       ;;
     21)
       # PermutationGenerator: extract records_read and records_written from RESULT line
       result_line_21=$(echo "$out" | grep -E "RESULT step=21 " | tail -1 || true)
-      records_written=$(count_data_rows "$output_file")
-      if [[ -z "$records_written" || "$records_written" == "0" ]]; then
-        records_written=$(printf '%s\n' "$result_line_21" | sed -nE 's/.*records_written=([0-9]+).*/\1/p' | tail -1)
-        [[ -n "$records_written" ]] || records_written="?"
-      fi
+      records_read=$(printf '%s\n' "$result_line_21" | sed -nE 's/.*records_read=([0-9]+).*/\1/p')
+      records_written=$(printf '%s\n' "$result_line_21" | sed -nE 's/.*records_written=([0-9]+).*/\1/p')
+      records_read="${records_read:-?}"; records_written="${records_written:-?}"
       ;;
     6)
       records_written=$(count_data_rows "$output_file")
@@ -934,6 +932,11 @@ run_step() {
 
   # Structured result line — readable by agents and humans
   local result_line="RESULT step=$step year=$year quarter=$quarter elapsed_s=$elapsed rc=$rc records_read=$records_read records_written=$records_written input_bytes=$input_bytes output_bytes=$output_file_bytes outPath_bytes=$out_bytes"
+  if [[ "$step" == 3 && "$IL_LAYOUT" == expanded ]]; then
+    local ipid_bounds
+    ipid_bounds=$(printf '%s\n' "$result_line_3" | sed -nE 's/.* (first_ipid=[^ ]* last_ipid=[^ ]*).*/\1/p')
+    result_line+=" $ipid_bounds"
+  fi
   if [[ "$step" == "2p" ]]; then
     for field in records_accepted skipped_quarantine reader_rejects physical_lines; do
       local value

@@ -111,11 +111,17 @@ if [[ "${1:-}" == "--worker" ]]; then
       done
       if any_failure; then say "chain FY20$y: a lane failed; not started"; exit 255; fi
       stamp "chain_start_fy$y"
-      say "=== FY20$y chain start (3,20,21) ==="
+      chain_steps=3,20,21
+      chain_options=()
+      if [[ "$IL_LAYOUT" == expanded ]]; then
+        chain_steps=3
+        chain_options=(--fusedPosting --syntheticControlInput "$ROOT")
+      fi
+      say "=== FY20$y chain start ($chain_steps) ==="
       bash "$SCRIPT_DIR/with_job_slot.sh" "chain_fy$y" bash scripts/run_pipeline.sh \
         --inPath "$ROOT/VARawFiles" --outPath "$OUT_ROOT/FY$y" --seedFromCommitted \
-        --years "$y" --steps 3,20,21 --curve CCP1 \
-        --config "fullcorpus-run2-chain-fy$y" --periodGranularity "$GRANULARITY" --ilLayout "$IL_LAYOUT" \
+        --years "$y" --steps "$chain_steps" --curve CCP1 \
+        --config "fullcorpus-run2-chain-fy$y" --periodGranularity "$GRANULARITY" --ilLayout "$IL_LAYOUT" "${chain_options[@]+"${chain_options[@]}"}" \
         > "$LOGS/run2_chain_fy$y.log" 2>&1
       rc=$?
       stamp "chain_end_fy$y"
@@ -147,6 +153,7 @@ TTL_TYPE="E"
 VENDOR_MASTER=""
 IDENTITY_MAP=""
 GENERATED_INPUT_RECEIPT=""
+ALLOW_LEGACY_RECONCILIATION=0
 EVIDENCE_OUT=""
 OUT_ROOT=""
 OPEN_DASHBOARD=1
@@ -163,6 +170,7 @@ while [[ $# -gt 0 ]]; do
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
     --identityMap) IDENTITY_MAP="$2"; shift 2 ;;
     --generatedInputReceipt) GENERATED_INPUT_RECEIPT="$2"; shift 2 ;;
+    --allowLegacyReconciliation) ALLOW_LEGACY_RECONCILIATION=1; shift ;;
     --evidenceOut) EVIDENCE_OUT="$2"; shift 2 ;;
     --outRoot) OUT_ROOT="$2"; shift 2 ;;
     --noDashboard) OPEN_DASHBOARD=0; shift ;;
@@ -175,8 +183,10 @@ OUT_ROOT="${OUT_ROOT:-$ROOT/output_full}"
 case "$IL_LAYOUT" in
   legacy) ;;
   expanded)
-    [[ "$GRANULARITY" == monthly && -n "$IDENTITY_MAP" && -n "$GENERATED_INPUT_RECEIPT" ]] ||
-      { echo "Expanded IL requires monthly periods and verified synthetic identity inputs." >&2; exit 1; }
+    [[ -n "$IDENTITY_MAP" && -n "$GENERATED_INPUT_RECEIPT" ]] ||
+      { echo "Expanded IL requires verified synthetic identity inputs." >&2; exit 1; }
+    [[ -f "$ROOT/SOURCE_PAIR_CONTROL_READY" || "$ALLOW_LEGACY_RECONCILIATION" == 1 ]] ||
+      { echo "Expanded inputs lack inline source controls. The standalone reconciliation requires explicit owner approval and --allowLegacyReconciliation." >&2; exit 1; }
     ;;
   *) echo "--ilLayout must be legacy or expanded" >&2; exit 1 ;;
 esac
@@ -187,7 +197,7 @@ esac
 # annual IL: year N's closing balance seeds year N+1's opening balance via LDGR_OPENING.
 #   Years must be posted in order → chainWidth = 2 (conservative default; explicit override allowed).
 if [[ -z "$CHAIN_WIDTH" ]]; then
-  if [[ "$GRANULARITY" == "monthly" ]]; then
+  if [[ "$GRANULARITY" == "monthly" || "$IL_LAYOUT" == expanded ]]; then
     CHAIN_WIDTH=$LANES
   else
     CHAIN_WIDTH=2
@@ -251,7 +261,8 @@ if [[ -n "$IDENTITY_MAP" || -n "$GENERATED_INPUT_RECEIPT" ]]; then
       END { if (NR != 2 || manifest != 1 || assignments != 1) exit 1 }
     ' "$GENERATED_INPUT_RECEIPT" || { echo "Expected generation and assignment hashes in the receipt." >&2; exit 1; }
     shasum -a 256 -c "$GENERATED_INPUT_RECEIPT" || exit 1
-    shasum -a 256 manifest.csv synthetic_assignments.csv "$IDENTITY_MAP" || exit 1
+    cat "$GENERATED_INPUT_RECEIPT" || exit 1
+    shasum -a 256 "$IDENTITY_MAP" || exit 1
     cd "$REPO/02-foundation/va_pipeline" || exit 1
     if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
       java -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.corpus.PhaseTwoCheck \
@@ -403,12 +414,14 @@ if [[ -n "$IDENTITY_MAP" ]]; then
   stamp synthetic_financial_checks_start
   if ! (
     cd "$REPO/02-foundation/va_pipeline" || exit 1
-    args=(--mode financial --input "$ROOT" --output "$OUT_ROOT" --out "$OUT_ROOT/financial_checks" \
+    check_mode=financial
+    if [[ "$IL_LAYOUT" == expanded && -f "$ROOT/SOURCE_PAIR_CONTROL_READY" ]]; then check_mode=inline-financial; fi
+    args=(--mode "$check_mode" --input "$ROOT" --output "$OUT_ROOT" --out "$OUT_ROOT/financial_checks" \
       --periodGranularity "$GRANULARITY" --sortDelivery stream --agencyUnattributed true)
     if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
       java -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.corpus.PhaseTwoCheck "${args[@]}"
     else
-      sbt -batch "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --mode financial --input \"$ROOT\" --output \"$OUT_ROOT\" --out \"$OUT_ROOT/financial_checks\" --periodGranularity $GRANULARITY --sortDelivery stream --agencyUnattributed true"
+      sbt -batch "runMain org.universalledger.foundation.va.corpus.PhaseTwoCheck --mode $check_mode --input \"$ROOT\" --output \"$OUT_ROOT\" --out \"$OUT_ROOT/financial_checks\" --periodGranularity $GRANULARITY --sortDelivery stream --agencyUnattributed true"
     fi
   ) > "$LOGS/synthetic_financial_checks.log" 2>&1; then
     stamp corpus_end_FAILED

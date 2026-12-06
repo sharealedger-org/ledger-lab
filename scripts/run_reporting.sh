@@ -7,10 +7,14 @@
 # --maxIndexedBlocks N --maxRecordBytes N --maxReferenceBytes N --maxInputs N
 # --balanceBasis period_movements|opening_plus_movements --openingFiles FILE[,FILE]
 # --inputOrder indexed|presorted|expanded-il
+# --partitionPlan FILE --lanes N (instead of --inPaths)
+# TSV without a header: range ID, yearly input directories (comma separated),
+# vendor master, contracts, remitters, assignments. Use - for an absent reference.
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
 out=""; inputs=""; options=""; fan_in=16; direct_options=()
+partition_plan=""; lanes=4; allow_serial=0; input_order=""; partition_inputs=(); vendors=(); contracts=(); remitters=(); assignments=()
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
 absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
 to_jvm_path() {
@@ -28,18 +32,44 @@ while [[ $# -gt 0 ]]; do
   case "$key" in
     --outPath) out="$value" ;;
     --inPaths) inputs="$value" ;;
+    --allowSerial) [[ "$value" == true ]] || exit 1; allow_serial=1 ;;
+    --partitionPlan) partition_plan="$value" ;;
+    --lanes) lanes="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
-    --inputOrder|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
+    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys)
       case "$key" in
         --vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
         --openingFiles) value="$(to_jvm_paths "$value")" ;;
       esac
+      if [[ "$key" == --inputOrder ]]; then input_order="$value"; fi
       direct_options+=("$key" "$value")
       options+=" $key $(quote "$value")" ;;
     *) echo "Unknown option: $key" >&2; exit 1 ;;
   esac
 done
-[[ -n "$out" && -n "$inputs" ]] && absolute "$out" || { echo "Absolute new outPath and committed inPaths required" >&2; exit 1; }
+[[ -n "$out" ]] && absolute "$out" || { echo "Absolute new outPath required" >&2; exit 1; }
+[[ "$lanes" =~ ^[1-9][0-9]{0,2}$ ]] || exit 1
+if [[ -n "$partition_plan" ]]; then
+  [[ -z "$inputs" && -f "$partition_plan" ]] || { echo "Use either --partitionPlan or --inPaths" >&2; exit 1; }
+  for option in "${direct_options[@]+"${direct_options[@]}"}"; do
+    case "$option" in
+      --inputOrder|--vendorMaster|--contractDimensions|--remitterDimensions|--syntheticAssignments|--openingFiles)
+        echo "Partition input options come from --partitionPlan" >&2; exit 1 ;;
+    esac
+  done
+  while IFS=$'\t' read -r id paths vendor contract remitter assignment extra; do
+    [[ "$id" == "${#partition_inputs[@]}" && -n "$paths" && -n "$assignment" && -z "$extra" ]] ||
+      { echo "Expected contiguous zero-based partition IDs and six TSV columns" >&2; exit 1; }
+    for path in "$vendor" "$contract" "$remitter" "$assignment"; do
+      [[ "$path" == - ]] || { absolute "$path" && [[ -f "$path" ]]; } ||
+        { echo "Missing partition reference $path" >&2; exit 1; }
+    done
+    partition_inputs+=("$paths"); vendors+=("$vendor"); contracts+=("$contract")
+    remitters+=("$remitter"); assignments+=("$assignment")
+    inputs+="${inputs:+,}$paths"
+  done < "$partition_plan"
+fi
+[[ -n "$inputs" ]] || { echo "Committed reporting inputs are required" >&2; exit 1; }
 [[ "$fan_in" =~ ^[0-9]+$ ]] && (( fan_in >= 2 && fan_in <= 128 )) || exit 1
 case "${VA_WINDOWS_RESOURCE_METRICS:-0}" in 0|1) ;; *) echo "Invalid VA_WINDOWS_RESOURCE_METRICS" >&2; exit 1 ;; esac
 if [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" == 1 ]]; then
@@ -48,6 +78,10 @@ if [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" == 1 ]]; then
 fi
 [[ ! -e "$out" && ! -e "$out.attempt" ]] || { echo "Output/attempt exists; choose a new path" >&2; exit 1; }
 IFS=, read -ra input_dirs <<< "$inputs"
+if [[ -z "$partition_plan" && "$input_order" == expanded-il ]] && (( ${#input_dirs[@]} > 1 && ! allow_serial )); then
+  echo "Multi-year expanded reporting requires a committed --partitionPlan. Use --allowSerial true only with explicit owner approval." >&2
+  exit 1
+fi
 for path in "${input_dirs[@]}"; do
   absolute "$path" && [[ -d "$path" ]] || { echo "Missing absolute input directory: $path" >&2; exit 1; }
   [[ -s "$path/metrics/run_manifest.csv" ]] || { echo "Input is not a committed pipeline output: $path" >&2; exit 1; }
@@ -101,6 +135,7 @@ record_stage() {
 }
 run_stage() {
   local stage="$1" command="$2"; shift 2
+  local rc=0
   local -a engine=(sbt -batch "$command")
   if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
     engine=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
@@ -108,24 +143,91 @@ run_stage() {
     engine+=(org.universalledger.foundation.va.ledger.LedgerApp "$@")
   fi
   local start=$SECONDS
+  if [[ "$stage" == extract-* ]]; then
+    engine=(bash -c ': > "$1"; shift; exec "$@"' _ "$attempt/partitions/${stage#extract-}/STARTED" "${engine[@]}")
+  fi
   engine=(bash "$repo/scripts/with_job_slot.sh" "reporting_$stage" "${engine[@]}")
   if [[ "$(uname -s)" == Darwin ]] && /usr/bin/time -l /usr/bin/true >/dev/null 2>&1; then
-    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l "${engine[@]}") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -l "${engine[@]}") > "$attempt/$stage.log" 2>&1 || rc=$?
   elif /usr/bin/time --version >/dev/null 2>&1; then
-    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -v "${engine[@]}") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -v "${engine[@]}") > "$attempt/$stage.log" 2>&1 || rc=$?
   elif /usr/bin/time -p /usr/bin/true >/dev/null 2>&1; then
-    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -p "${engine[@]}") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && /usr/bin/time -p "${engine[@]}") > "$attempt/$stage.log" 2>&1 || rc=$?
   else
-    (cd "$repo/02-foundation/va_pipeline" && "${engine[@]}") > "$attempt/$stage.log" 2>&1
+    (cd "$repo/02-foundation/va_pipeline" && "${engine[@]}") > "$attempt/$stage.log" 2>&1 || rc=$?
   fi
-  record_stage "$stage" "$((SECONDS-start))"
+  record_stage "$stage" "$((SECONDS-start))" || return 1
+  return "$rc"
 }
 jvm_inputs="$(to_jvm_paths "$inputs")"; jvm_attempt="$(to_jvm_path "$attempt")"
+if [[ -n "$partition_plan" ]]; then
+  count="${#partition_inputs[@]}"
+  mkdir "$attempt/partitions"
+  for ((i=0; i<count; i++)); do
+    mkdir "$attempt/partitions/$i"
+    printf '%s\tpartitions/%s\n' "$i" "$i"
+  done > "$attempt/reporting_partitions.tsv.tmp"
+  mv "$attempt/reporting_partitions.tsv.tmp" "$attempt/reporting_partitions.tsv"
+  cp "$partition_plan" "$attempt/ipid_input_plan.tsv"
+  printf 'lanes=%s\npartitions=%s\n' "$lanes" "$count" >> "$attempt/run_config.txt"
+  extract_partition() {
+    local id="$1" dir="$attempt/partitions/$1" paths dest arg value
+    local -a refs=()
+    local ref_options=""
+    paths="$(to_jvm_paths "${partition_inputs[$id]}")"
+    dest="$(to_jvm_path "$dir")"
+    for arg in vendorMaster contractDimensions remitterDimensions syntheticAssignments; do
+      case "$arg" in
+        vendorMaster) value="${vendors[$id]}" ;;
+        contractDimensions) value="${contracts[$id]}" ;;
+        remitterDimensions) value="${remitters[$id]}" ;;
+        syntheticAssignments) value="${assignments[$id]}" ;;
+      esac
+      [[ "$value" != - ]] || continue
+      value="$(to_jvm_path "$value")"
+      refs+=("--$arg" "$value")
+      ref_options+=" --$arg $(quote "$value")"
+    done
+    if run_stage "extract-$id" "run --step 5v --reportProfile expanded --inputOrder expanded-il --ipidPartition $id --ipidPartitionCount $count --inPaths $(quote "$paths") --outPath $(quote "$dest") --mergeFanIn $fan_in$options$ref_options" \
+      --step 5v --reportProfile expanded --inputOrder expanded-il --ipidPartition "$id" --ipidPartitionCount "$count" \
+      --inPaths "$paths" --outPath "$dest" --mergeFanIn "$fan_in" \
+      "${direct_options[@]+"${direct_options[@]}"}" "${refs[@]+"${refs[@]}"}" && [[ -s "$dir/EXTRACT_COMPLETE" ]]; then
+      return 0
+    fi
+    : > "$dir/FAILED"
+    return 1
+  }
+  next=0; rc=0; extracts=""
+  while (( next<count || ${#active[@]}>0 )); do
+    still_running=()
+    for pid in "${active[@]+"${active[@]}"}"; do
+      if kill -0 "$pid" 2>/dev/null; then
+        still_running+=("$pid")
+      else
+        wait "$pid" || rc=1
+      fi
+    done
+    active=("${still_running[@]+"${still_running[@]}"}")
+    while (( rc==0 && next<count && ${#active[@]}<lanes )); do
+      extract_partition "$next" &
+      active+=("$!")
+      extracts+="${extracts:+,}$attempt/partitions/$next"
+      next=$((next+1))
+    done
+    (( ${#active[@]}>0 )) || break
+    sleep 0.2
+  done
+  (( rc==0 )) || exit "$rc"
+  extracts="$(to_jvm_paths "$extracts")"
+  run_stage reduce "run --step 5r --outPath $(quote "$jvm_attempt") --extractPaths $(quote "$extracts") --sortLanes $lanes --mergeFanIn $fan_in" \
+    --step 5r --outPath "$jvm_attempt" --extractPaths "$extracts" --sortLanes "$lanes" --mergeFanIn "$fan_in"
+else
 run_stage extract "run --step 5v --reportProfile expanded --inPaths $(quote "$jvm_inputs") --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in$options" \
   --step 5v --reportProfile expanded --inPaths "$jvm_inputs" --outPath "$jvm_attempt" --mergeFanIn "$fan_in" "${direct_options[@]}"
 [[ -s "$attempt/EXTRACT_COMPLETE" ]] || exit 1
 run_stage reduce "run --step 5r --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in" \
   --step 5r --outPath "$jvm_attempt" --mergeFanIn "$fan_in"
+fi
 [[ -s "$attempt/REPORT_COMPLETE" ]] || exit 1
 printf 'process_name,pid,wall_seconds,cpu_user_seconds,cpu_system_seconds,peak_working_set_bytes\n' > "$attempt/process_metrics.csv"
 for path in "$attempt"/metric-*.csv; do [[ -f "$path" ]] || continue; cat "$path" >> "$attempt/process_metrics.csv"; rm "$path"; done
