@@ -1,5 +1,12 @@
 # Track D / AIM: AI and financial exploration
 
+**2026-12-05 — AIM stage completed on the 14-year synthetic run.**
+AIM1 emitted evidence for all 14 fiscal years. AIM4 executed against
+168 months and missed its threshold with one available commodity class.
+AIM3 observed only returning vendors and was recorded as unevaluable.
+The three-model comparison was outside this run. Evidence is in
+`session-run.tmp/full-synthetic-expanded-20261205/aim/`.
+
 **2026-12-05 — Pre-launch AIM cohort check found no valid holdout.**
 The committed two-year report matched all 42 party-year feature rows
 across the movement, balance and combined tables. Eight commitment

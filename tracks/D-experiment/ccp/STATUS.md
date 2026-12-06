@@ -1,5 +1,21 @@
 # Track D / CCP: Cost and capability measurements
 
+**2026-12-05 — FY2031–FY2044 synthetic corpus, reporting and AIM stages completed.**
+Commit `65922fb` processed 2,394,936 synthetic source records into
+4,789,872 SJE legs. All 42 annual envelope checks and 14 yearly ledger
+checksum controls passed. The corpus took 18m 16s. General reporting
+verified the same 4,648,370 ledger rows and published with zero
+reconciliation failures after a 21m 01s extract and 1s reduce.
+AIM1 ran in all years. AIM4 missed its threshold and AIM3 had one
+observed outcome class. Cleanup was deferred. This is the 10,000-component
+synthetic workload, below the historical hundreds-of-millions SJE scale.
+
+**2026-12-05 — Dashboard keeps fiscal-year steps visible after posting.**
+Synthetic preparation uses a separate receipt panel. The corpus grid
+keeps the six SJE and posting cells for each year. General reporting
+has its own stage status, sourced from its actual output directory.
+Both layouts were checked against the live FY2031–FY2044 run.
+
 **2026-12-05 — Documented the CKB break-scoped reference join.**
 The layer execution model records when to combine an ordered reference
 merge with an in-group lookup, how to resolve dated versions, and how
