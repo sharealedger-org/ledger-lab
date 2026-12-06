@@ -34,6 +34,7 @@ object post {
     def opened(file:File):Unit=()
     def journal(columns:Array[String]):Unit
     def balance():Unit
+    def periodMovement(key:Vector[String], amount:BigDecimal):Unit=()
   }
   def ldgrKey(r: Ledger): String =
     r.ldgrIPID + "\u0000" +

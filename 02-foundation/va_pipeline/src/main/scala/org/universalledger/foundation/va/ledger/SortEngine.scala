@@ -191,7 +191,8 @@ object SortEngine {
     path
   }
 
-  final class MergeCursor private[SortEngine](spillPaths: Seq[String], spec: SortSpec)
+  final class MergeCursor private[SortEngine](spillPaths: Seq[String], spec: SortSpec,
+                                              openReader: String => BufferedReader)
       extends Iterator[String] with AutoCloseable {
     private val readers = mutable.ArrayBuffer[BufferedReader]()
     private var closed = false
@@ -209,7 +210,7 @@ object SortEngine {
 
     private var initialized = false
     try {
-      spillPaths.foreach(p => readers += new BufferedReader(new FileReader(p)))
+      spillPaths.foreach(p => readers += openReader(p))
       readers.indices.foreach(advance)
       initialized = true
     } finally {
@@ -238,7 +239,22 @@ object SortEngine {
   }
 
   def openMerge(spillPaths: Seq[String], spec: SortSpec): MergeCursor =
-    new MergeCursor(spillPaths, spec)
+    new MergeCursor(spillPaths, spec, p => new BufferedReader(new FileReader(p)))
+
+  private[ledger] def openCommittedJournalMerge(files: Seq[File], spec: SortSpec): MergeCursor =
+    new MergeCursor(files.map(_.getPath), spec, name => {
+      val path = new File(name).toPath
+      val expected = PartitionChecksum.expected(path)
+      val digest = new PartitionChecksum.TimedSha256
+      val stream = new java.security.DigestInputStream(java.nio.file.Files.newInputStream(path), digest)
+      new BufferedReader(new java.io.InputStreamReader(stream, java.nio.charset.StandardCharsets.UTF_8)) {
+        override def readLine(): String = {
+          val line = super.readLine()
+          if (line == null) require(digest.hex() == expected, s"Committed journal checksum mismatch: $path")
+          line
+        }
+      }
+    })
 
   // One row per spill remains resident; callers bound the number of open runs.
   def mergeSpills(spillPaths: Seq[String], outPath: String, spec: SortSpec): Long =

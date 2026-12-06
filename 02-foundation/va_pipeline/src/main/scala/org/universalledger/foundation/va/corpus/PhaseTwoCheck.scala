@@ -78,9 +78,9 @@ object PhaseTwoCheck {
 
   /** The adapter already has the independent source sidecar and both legs before sorting. */
   private[va] def verifyPreparedPair(contractAndSource: Vector[String], legs: Seq[String], granularity: String): Unit = {
-    require(contractAndSource.size == 8 && legs.size == 2, "Invalid prepared source or SJE pair width")
-    val source = contractAndSource.tail
-    val expected = Vector("") ++ source ++ Vector(contractAndSource.head)
+    require(Set(8, 9)(contractAndSource.size) && legs.size == 2, "Invalid prepared source or SJE pair width")
+    val source = contractAndSource.slice(1, 8)
+    val expected = Vector("") ++ source ++ Vector(contractAndSource.head) ++ contractAndSource.drop(8)
     val output = legs.iterator.map { line =>
       val row = line.split(",", -1)
       require(row.length == 39, "Prepared control requires a canonical SJE")
@@ -95,24 +95,28 @@ object PhaseTwoCheck {
     var pairs=0L;var previous=""
     def decode(s:String,prefix:String):String={require(s.startsWith(prefix));new String(java.util.Base64.getUrlDecoder.decode(s.substring(prefix.length)),"UTF-8")}
     while(expected.hasNext){
-      val r=expected.next();require(r.size==8 || (agencyUnattributed && r.size==9),"Expected control record width")
+      val r=expected.next();require(r.size==8 || (agencyUnattributed && Set(9, 10)(r.size)),"Expected control record width")
       require(r(1)!=previous,"Duplicate expected locator");previous=r(1)
       var amount=BigDecimal(0);var sides=Set.empty[String]
       var pairIdentity: Option[String] = None
       (0 until 2).foreach{_=>
         require(actual.hasNext,"Missing SJE leg")
-        val v=actual.next();require(v.size==(if(agencyUnattributed)12 else 11)+(r.size-8),"Actual control record width")
+        val v=actual.next();require(v.size==(if(agencyUnattributed)12 else 11)+(if(r.size>8)1 else 0),"Actual control record width")
         val expectedId=if(agencyUnattributed && StablePartyIdentity.unresolved(r(4)))
           StablePartyIdentity.opaque(StablePartyIdentity.AgencyUnattributedNamespace,v(11)) else r(4)
         require(v(1)==r(1) && v(2)==expectedId && pairIdentity.forall(_==v(2)),"SJE source/identity mismatch")
-        if(r.size==9)require(v(12)==r(8),"SJE contract assignment mismatch")
+        if(r.size>8)require(v(12)==r(8),"SJE contract assignment mismatch")
         pairIdentity=Some(v(2))
         val side=v(5);require(Set("D","O")(side) && !sides(side),"Expected canonical debit/offset sides");sides+=side
         val money=BigDecimal(v(4));require(money==(if(side=="D")BigDecimal(r(6)) else -BigDecimal(r(6))));amount+=money
         val formatter=if(r(3)=="PO")poDate else apaDate
         require(LocalDate.parse(v(3),formatter).toString==r(5),"SJE date mismatch")
         require(v(10)==expectedPeriod(r(7),granularity),"SJE posting period mismatch")
-        val rule=sourceRules(r(3))
+        val rule = r.lift(9).map { tag =>
+          val kind = PilotFinancialDomains.byTag(tag)
+          require(kind.family == r(3), "Pilot source event does not match its declared adapter")
+          kind.ruleSet -> kind.ruleId
+        }.getOrElse(sourceRules(r(3)))
         require(v(7)==rule._1 && v(8)==rule._2 && decode(v(9),"RULE1:")=="1","Rule/version mismatch")
         if(r(3)!="REV")require(decode(v(6),"DOC1:")==r(2),"Source document mismatch")
       }
@@ -152,7 +156,9 @@ object PhaseTwoCheck {
             "Contract assignment out of source-lineage order")
           assignment(1)
         }
-        row(ep,(fields++contract.toVector):_*);expected+=1
+        val domain = PilotFinancialDomains.byTag.get(r("generation_class")).map(_.tag)
+        require(domain.isEmpty || contract.nonEmpty, "Pilot source rules require prepared contracts")
+        row(ep,(fields++contract.toVector++domain.toVector):_*);expected+=1
       }
       assignments.foreach(in=>require(in.next().isEmpty,"Unexpected additional contract assignments"))
       remitters.foreach(_.requireComplete())
@@ -254,17 +260,21 @@ object PhaseTwoCheck {
   def verifyFinancialInputs(input: File): Unit = {
     require(new File(input, "GENERATION_COMPLETE").isFile, "Synthetic generation is incomplete")
     val withContracts = new File(input, "contract_inputs").isDirectory
+    val configFile = new File(input, "config.csv")
+    val pilotDomains = configFile.isFile && PhaseTwoCorpus.config(configFile).pilotFinancialDomains
     val remitterReady = SyntheticRemitterAssignments.Ready
     val withRemitters = new File(input, remitterReady).isFile
     val required = Set("VendorMaster.csv", "VAAccountingRules.csv", "aRefAgencyCSV.txt", "aRefFundCSV.txt",
       "aRefObjectCSV.txt", "aRefProgramCSV.txt", "aRefSourceCSV.txt", "synthetic_assignments.csv", "source_lineage.csv") ++
       (if (withContracts) Set("contract_assignments.csv", "ContractDimension.csv") else Set.empty[String]) ++
       (if (withRemitters) Set(remitterReady, "RemitterDimension.csv", "remitter_assignments.csv") else Set.empty[String]) ++
+      (if (pilotDomains) Set("EmployeePaymentParty.csv", "range_references.tsv") else Set.empty[String]) ++
       (if (new File(input, SourcePairReceipts.Ready).isFile) Set(SourcePairReceipts.Ready) else Set.empty[String])
     require(!withRemitters || withContracts, "Remitter posting requires prepared contracts")
     val rawDirectories = Vector("VARawFiles", "VAPOData") ++
       (if (withContracts) Vector("contract_inputs") else Vector.empty[String]) ++
-      (if (withRemitters) Vector("remitter_inputs") else Vector.empty[String])
+      (if (withRemitters) Vector("remitter_inputs") else Vector.empty[String]) ++
+      (if (pilotDomains) Vector("range_references") else Vector.empty[String])
     val raw = rawDirectories.flatMap { name =>
       val root = new File(input, name).toPath
       val walk = java.nio.file.Files.walk(root)

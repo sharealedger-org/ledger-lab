@@ -56,9 +56,11 @@ private[corpus] object SyntheticRemitterAssignments {
 private[corpus] final class SyntheticRemitterAssignments(out: File, config: PhaseTwoCorpus.Config) {
   import SyntheticRemitterAssignments._
 
-  private val dimension = writer(out, "RemitterDimension.csv",
-    Vector("remitter_id", "remitter_class", "reference_source_label", "identity_origin",
-      "effective_from", "effective_to", "assignment_version"))
+  private val dimensionHeader = Vector("remitter_id", "remitter_class", "reference_source_label", "identity_origin",
+    "effective_from", "effective_to", "assignment_version")
+  private val dimension = writer(out, "RemitterDimension.csv", dimensionHeader)
+  private val rangeDimensions = new PilotRangeReferences.Writers(out, "RemitterDimension.csv",
+    dimensionHeader, config.pilotFinancialDomains)
   try {
     val from = LocalDate.of(config.first - 1, 7, 1)
     val to = LocalDate.of(config.last, 6, 30)
@@ -69,8 +71,12 @@ private[corpus] final class SyntheticRemitterAssignments(out: File, config: Phas
       val remitterClass = SyntheticRevenuePrep.remitterClass(label).get
       val origin = if (sharedSupplier(index)) "shared_fictional_supplier" else "fictional_remitter"
       row(dimension, id, remitterClass, label, origin, from, to, Version)
+      rangeDimensions.row(id, remitterClass, label, origin, from, to, Version)
     }
-  } finally IdentityAudit.close(dimension)
+  } finally {
+    IdentityAudit.close(dimension)
+    rangeDimensions.close()
+  }
 
   private val assignments = writer(out, "remitter_assignments.csv", AssignmentHeader)
 

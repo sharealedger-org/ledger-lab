@@ -386,15 +386,20 @@ object LedgerApp {
       }
     }
 
+    val monthlyRanges = params.get("monthlyJournalPartitions").map(_.toInt)
+    require(monthlyRanges.isEmpty || (params.get("periodGranularity").contains("monthly") &&
+      params.get("ilLayout").contains("expanded") && standardizeAndSort.readIdentityMode(params)),
+      "Monthly journal partitions require opaque expanded monthly input")
     val rowsWritten = if (standardizeAndSort.readIdentityMode(params)) {
       require(!params.contains("payment") && !params.contains("po"),
         "Opaque merge requires the fiscal-year partitions and crosswalks in outPath")
       standardizeAndSort.mergeOpaqueSources(paymentFiles, poFile, new java.io.File(mergedFile).toPath,
-        yearStr, sortSpec, params.get("vendormaster"), params.get("agencyUnattributed").contains("true"))
+        yearStr, sortSpec, params.get("vendormaster"), params.get("agencyUnattributed").contains("true"), monthlyRanges)
     } else SortEngine.mergeSpills(paymentFiles :+ poFile, mergedFile, sortSpec)
 
     val elapsedS  = ((System.currentTimeMillis() - t0) / 1000).max(1)
-    val outBytes  = new java.io.File(mergedFile).length()
+    val outBytes = if (monthlyRanges.isEmpty) new java.io.File(mergedFile).length()
+      else MonthlyJournalSegments.totalBytes(outDir.toPath.resolve("monthly_journal"))
     val peakRss   = Runtime.getRuntime.totalMemory()
 
     println(f"\n  Merged rows written: $rowsWritten%,d")

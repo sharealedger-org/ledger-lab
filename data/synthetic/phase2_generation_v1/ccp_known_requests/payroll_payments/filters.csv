@@ -1,0 +1,4 @@
+column,value
+event,PAYROLL_PAYMENT
+direction,D
+source_currency,USD

@@ -63,13 +63,16 @@ Seeded 2026-11-11 from the handoff entries. On the same day the handoff was trim
    `scripts/run_annual_from_partitions.sh`, with expected checksums from the
    recovery catalog and checksum verification during posting.
 8. Restore and verify the left-wall request route before pricing it at scale.
-   Start from the same immutable synthetic sources for each request. Replay
-   the required Scala source-to-SJE, posting and reporting work on a fresh
-   request, retaining no derived state for the next request. Match all 21
-   required report outputs and financial controls on the bounded fixture.
-   Instrument the physical passes and lane overlap. Resolve scratch/output
-   capacity or verify a bounded streaming delivery contract before launch.
-   Use the same verified request route for capability fallback at the right wall.
+   Use the verified monthly outputs as the reference at each cutoff. Produce
+   the entire required report set together in one reporting pass per cutoff.
+   Use fiscal years as arrival steps for the preliminary trial. Replay
+   FY2031–FY2032 and then FY2031–FY2033. Phase 3 owns late arrivals and
+   retroactive corrections. Derive the matching monthly IL report from
+   committed IPID partitions through the same cutoff. Validate time-keyed
+   movement and balance controls from eligible monthly rows. Recompute
+   horizon-sensitive totals and features at the cutoff. Verify all 21
+   required reports, physical passes, lane overlap and scratch capacity.
+   Use the verified replay route for right-wall capability fallback.
 
 ### Reflection and independent AI-agent test
 

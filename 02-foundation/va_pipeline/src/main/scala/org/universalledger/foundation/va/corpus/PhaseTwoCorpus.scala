@@ -13,7 +13,7 @@ object PhaseTwoCorpus {
   import ReportingSupport._
   import CorpusExternalSort.key
   val DefaultPopulation="phase2-fictional-population-v1"
-  case class Config(seed: String, components: Int, first: Int, last: Int, expense: Long, receipt: Long, commitment: Long,variable:Boolean=false,population:String=DefaultPopulation) {
+  case class Config(seed: String, components: Int, first: Int, last: Int, expense: Long, receipt: Long, commitment: Long,variable:Boolean=false,population:String=DefaultPopulation,pilotFinancialDomains:Boolean=false) {
     require(seed.matches("[A-Za-z0-9_-]{1,64}") && components >= 2 && components <= 100000)
     require(population.matches("[A-Za-z0-9_-]{1,64}"))
     require(first >= 2031 && last <= 2044 && first <= last)
@@ -24,9 +24,9 @@ object PhaseTwoCorpus {
     val data = mutable.Map[String,String]()
     val n = ConnectedViewsCheck.scan(file) { r => require(r.keySet == Set("key","value") && !data.contains(r("key"))); data(r("key"))=r("value") }
     val required=Set("seed","components","firstYear","lastYear","expenseCents","receiptCents","commitmentCents")
-    require(n>=7 && n<=9 && required.subsetOf(data.keySet.toSet) && data.keySet.subsetOf(required++Set("variability","population")))
+    require(n>=7 && n<=10 && required.subsetOf(data.keySet.toSet) && data.keySet.subsetOf(required++Set("variability","population","pilotFinancialDomains")))
     require(data.get("variability").forall(_==ComponentVariability.Version))
-    Config(data("seed"),data("components").toInt,data("firstYear").toInt,data("lastYear").toInt,data("expenseCents").toLong,data("receiptCents").toLong,data("commitmentCents").toLong,data.contains("variability"),data.getOrElse("population",DefaultPopulation))
+    Config(data("seed"),data("components").toInt,data("firstYear").toInt,data("lastYear").toInt,data("expenseCents").toLong,data("receiptCents").toLong,data("commitmentCents").toLong,data.contains("variability"),data.getOrElse("population",DefaultPopulation),data.get("pilotFinancialDomains").exists(_.toBoolean))
   }
   def close(p: PrintWriter): Unit = IdentityAudit.close(p)
   private[corpus] def id(seed: String, parts: Any*): String = "N" + MessageDigest.getInstance("SHA-256").digest((seed+"|"+parts.mkString("|")).getBytes("UTF-8")).take(16).map(b=>f"${b & 255}%02x").mkString
@@ -59,10 +59,23 @@ object PhaseTwoCorpus {
     }
     val registry=new File(gen,"registry.csv"); val rp=new PrintWriter(registry,"UTF-8")
     val vendors=(c.components+1)/2
+    if (c.pilotFinancialDomains) {
+      val roles = writer(out, "EmployeePaymentParty.csv", Seq("ipid", "employee_role_id"))
+      try {
+        (1 to c.components).filter(_ % 5 == 1).map { i =>
+          PilotFinancialDomains.employeeParty(c, i) -> employee(c, i)
+        }.sortBy(_._1).foreach { case (party, role) => row(roles, party, role) }
+      }
+      finally close(roles)
+    }
     try {
       (1 to vendors).foreach { i=> row(rp,key(f"V$i%08d"),f"V$i%08d","VENDOR",vendor(c,i),vendorName(c,i),f"SIM_I${(i-1)%32+1}%06d") }
       row(rp,key("MISSING"),"MISSING","VENDOR","0000000000","Fictional Unresolved Supplier","")
       (1 to c.components).foreach { i=> row(rp,key(f"E$i%08d"),f"E$i%08d","EMP",employee(c,i),"Fictional Officer "+employee(c,i).takeRight(12),"") }
+      if (c.pilotFinancialDomains) (1 to c.components).filter(_ % 5 == 1).foreach { i =>
+        val party = PilotFinancialDomains.employeeParty(c, i)
+        row(rp, key(f"P$i%08d"), f"P$i%08d", "VENDOR", party, "Fictional Payroll Party " + party, f"SIM_I${(i-1)%32+1}%06d")
+      }
       row(rp,key("RECEIPTS"),"RECEIPTS","REV","R_AGENCY_SUMMARY","Fictional Receipts","")
     } finally close(rp)
     val raw=new File(gen,"instructions.csv"); val p=new PrintWriter(raw,"UTF-8")
@@ -79,17 +92,19 @@ object PhaseTwoCorpus {
       Vector("EXP"->budgets.component(fy,"EXP",i),"REV"->budgets.component(fy,"REV",i),"PO"->budgets.component(fy,"PO",i),"EMP"->0L).foreach { case(family,total)=>
         var used=0L
         val events=ComponentVariability.events(c,i,fy,family,total)
+        val domainEvents=PilotFinancialDomains.kindsFor(c,i,family,events)
         events.foreach { e=>
           val slot=e.slot;val day=e.day
           val event=eventId(c,i,fy,family,slot)
-          val source=family match { case "REV"=>"RECEIPTS"; case "EMP"=>definition(5); case "EXP" if i%20==0=>"MISSING"; case _=>definition(4) }
-          val amount=e.cents; used+=amount
+          val domain=domainEvents.get(slot)
+          val source=family match { case "REV"=>"RECEIPTS"; case "EMP"=>definition(5); case "EXP" if domain.nonEmpty=>f"P$i%08d"; case "EXP" if i%20==0=>"MISSING"; case _=>definition(4) }
+          val amount=domain.fold(e.cents)(_._2); used+=amount
           val available=e.available
           // Cross-process references are deliberately absent for disconnected profiles.
           val background=(family=="EMP" && slot==1) || (family=="REV" && i%10==0)
           val visible=if(i%3==0 && !background)id(c.seed,"business",i,fy) else ""
           val instruction=Vector(key(source,day.toString,event),source,event,day,available,family,amount,visible,
-            if(background)id(c.seed,"background",i,fy,family) else context,fy,"101","201","301","wholly_generated","",day.getMonthValue)
+            if(background)id(c.seed,"background",i,fy,family) else context,fy,"101","201","301",domain.fold("wholly_generated")(_._1.tag),"",day.getMonthValue)
           row(p,(if(family=="REV")instruction :+ remitter else instruction):_*)
           row(ip,key(event),event)
           expectedAll+=1;if(family!="EMP")expectedFinancial+=1
@@ -132,10 +147,12 @@ object PhaseTwoCorpus {
     PhaseTwoLifecycle.generate(out,c,budgets,Some(entityKeysSorted))
     TreasurySourceCase.generate(out,c,budgets)
     copyReferences(base,histories,out,c)
+    if (c.pilotFinancialDomains) PilotFinancialDomains.appendReferences(out)
     ReassignedReferences.augment(entity,out,gen,metrics,chunk)
     Files.write(new File(out,SyntheticRemitterAssignments.Ready).toPath,
       (SyntheticRemitterAssignments.Version+"\n").getBytes("UTF-8"))
     SyntheticContractAssignments.prepare(out,gen,metrics,chunk)
+    if (c.pilotFinancialDomains) PilotRangeReferences.writePlan(out)
     provenance(base,out)
     close(metrics)
     // Sorted boundaries are retained for first review; no unbounded registry state.
@@ -151,7 +168,7 @@ object PhaseTwoCorpus {
   private def provenance(base:File,out:File):Unit={
     val repo=base.getCanonicalFile.getParentFile.getParentFile.getParentFile
     val source="02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/"
-    val paths=Vector("PhaseTwoCorpus.scala","PhaseTwoLifecycle.scala","PhaseTwoCheck.scala","PhaseTwoSchemas.scala","PhaseTwoCalibration.scala","CorpusExternalSort.scala","StablePartyIdentity.scala","SyntheticCalendar.scala","ComponentVariability.scala","ReassignedActivity.scala","ReassignedRouting.scala","ReassignedReferences.scala","ReassignedEligibility.scala","TreasurySourceCase.scala","CorpusSourceAssessment.scala","SyntheticRemitterAssignments.scala","SyntheticRevenuePrep.scala","SyntheticContractAssignments.scala").map(source+_) ++
+    val paths=Vector("PhaseTwoCorpus.scala","PhaseTwoLifecycle.scala","PhaseTwoCheck.scala","PhaseTwoSchemas.scala","PhaseTwoCalibration.scala","CorpusExternalSort.scala","StablePartyIdentity.scala","SyntheticCalendar.scala","ComponentVariability.scala","ReassignedActivity.scala","ReassignedRouting.scala","ReassignedReferences.scala","ReassignedEligibility.scala","TreasurySourceCase.scala","CorpusSourceAssessment.scala","SyntheticRemitterAssignments.scala","SyntheticRevenuePrep.scala","SyntheticContractAssignments.scala","PilotFinancialDomains.scala","PilotRangeReferences.scala").map(source+_) ++
       Vector("scripts/run_phase2_corpus.sh","docs/PHASE_TWO_GENERATOR_CONTRACT_V1.md","docs/PHASE_TWO_CALIBRATION_MAP_V1.md","docs/PHASE_TWO_CORPUS_SPEC_V1.md","docs/PHASE_TWO_EXECUTION_PLAN.md",
       "data/test_evidence/report_sorted_v3_20261116/README.md","data/test_evidence/report_sorted_v3_20261116/report_profile.csv","data/test_evidence/report_sorted_v3_20261116/extract_metrics.csv","data/test_evidence/report_sorted_v3_20261116/sort_manifest.csv")
     paths.foreach {p=>val f=new File(repo,p);require(f.isFile && f.length()<=4*1024*1024,s"Missing bounded preparation source $p");val d=new File(out,"preparation/"+p);d.getParentFile.mkdirs();Files.copy(f.toPath,d.toPath)}
@@ -198,14 +215,15 @@ object PhaseTwoCorpus {
       val postingDay=LocalDate.of(fy.toInt-(if(postingMonth>=7)1 else 0),postingMonth,1)
       val month=postingDay.format(DateTimeFormatter.ofPattern("MMM",java.util.Locale.US))
       val date=day.format(DateTimeFormatter.ofPattern("MM-dd-yy"))
+      val domain=PilotFinancialDomains.byTag.get(r(17))
       val local=if(family=="REV")"A1" else if(family=="EMP")id(c.population,"responsibility-local",r(2)) else "L"+r(2)
       if(family=="EMP")SyntheticCalendar.row(employees,event,local,day,r(7),r(10),"responsible")
       else {
         val (path,ordinal)=family match {
           case "EXP"=> val path=s"VARawFiles/FY $fy Expenditure/Expenditures $month ${postingDay.getYear}.csv"
-            (path,source(path,expH,Vector(if(r(17)=="reassigned_activity")ReassignedReferences.name("agency",r(14))else"SIMULATED AGENCY",amount,if(r(17)=="reassigned_activity")ReassignedReferences.name("fund",r(15))else"SIMULATED FUND","FICTIONAL",if(r(17)=="reassigned_activity")ReassignedReferences.name("object",r(16))else"SIMULATED OBJECT, SERVICES","SIMULATED PROGRAM",r(3),event,date)))
+            (path,source(path,expH,Vector(if(r(17)=="reassigned_activity")ReassignedReferences.name("agency",r(14))else"SIMULATED AGENCY",amount,if(r(17)=="reassigned_activity")ReassignedReferences.name("fund",r(15))else"SIMULATED FUND","FICTIONAL",if(r(17)=="reassigned_activity")ReassignedReferences.name("object",r(16))else domain.fold("SIMULATED OBJECT, SERVICES")(_.label),"SIMULATED PROGRAM",r(3),event,date)))
           case "REV"=> val path=s"VARawFiles/FY $fy Revenue/Revenues $month ${day.getYear}.csv"
-            (path,source(path,revH,Vector("SIMULATED AGENCY",amount,"SIMULATED FUND","FICTIONAL","SIMULATED","SIMULATED RECEIPTS",date)))
+            (path,source(path,revH,Vector("SIMULATED AGENCY",amount,"SIMULATED FUND","FICTIONAL","SIMULATED",domain.fold("SIMULATED RECEIPTS")(_.label),date)))
           case "PO"=> val path=s"VAPOData/VA_opendata_FY$fy.txt"
             (path,source(path,poH,Vector(event,"SIMULATED AGENCY",day.format(DateTimeFormatter.ofPattern("MM/dd/yyyy")),"Fictional services","1",amount,r(2),r(3),"Shared fictional address","Fictional City","VA","00000","fiction@example.invalid","06000","Fictional services","EA","each","",""),true))
         }
@@ -217,13 +235,21 @@ object PhaseTwoCorpus {
       }
       row(truth,event,r(11),family,r(2))
     }finally {files.values.foreach(x=>close(x._1));close(lineage);close(evidence);close(employees);close(truth);remitters.close()}
-    val master=writer(out,"VendorMaster.csv",Seq("instID","instHolderName","instEffectDate","instEffectEndDate","instSizeTier","instGeoRegion","instContractType","instPaymentChannel","instCounterpartySector","instExposureType","instFXCurrency"))
-    val assignments=writer(out,"synthetic_assignments.csv",Seq("vendor_id","template_instrument_id"))
+    val masterHeader=Seq("instID","instHolderName","instEffectDate","instEffectEndDate","instSizeTier","instGeoRegion","instContractType","instPaymentChannel","instCounterpartySector","instExposureType","instFXCurrency")
+    val assignmentHeader=Seq("vendor_id","template_instrument_id")
+    val master=writer(out,"VendorMaster.csv",masterHeader)
+    val assignments=writer(out,"synthetic_assignments.csv",assignmentHeader)
+    val rangeMaster = new PilotRangeReferences.Writers(out,"VendorMaster.csv",masterHeader,c.pilotFinancialDomains)
+    val rangeAssignments = new PilotRangeReferences.Writers(out,"synthetic_assignments.csv",assignmentHeader,c.pilotFinancialDomains)
     try scanRaw(registry){r=>if(r(2)=="VENDOR" && r(3)!="0000000000"){
-      row(master,r(3),r(4),s"${c.first-1}-01-01",s"${c.first+1}-05-31","SMALL","VA","CONTRACTED","ACH","COMMERCIAL","SERVICE","USD")
-      row(master,r(3),r(4),s"${c.first+1}-06-01","9999-99-99","LARGE","VA","CONTRACTED","ACH","COMMERCIAL","SERVICE","USD")
+      val payroll = c.pilotFinancialDomains && r(1).startsWith("P")
+      val (role, sector, exposure) = if (payroll) ("PAYROLL","HOUSEHOLD","EMPLOYMENT") else ("CONTRACTED","COMMERCIAL","SERVICE")
+      val first = Seq(r(3),r(4),s"${c.first-1}-01-01",s"${c.first+1}-05-31","SMALL","VA",role,"ACH",sector,exposure,"USD")
+      val last = Seq(r(3),r(4),s"${c.first+1}-06-01","9999-99-99","LARGE","VA",role,"ACH",sector,exposure,"USD")
+      Seq(first,last).foreach { fields => row(master,fields:_*);rangeMaster.row(fields:_*) }
       row(assignments,r(3),r(5))
-    }}finally {close(master);close(assignments)}
+      rangeAssignments.row(r(3),r(5))
+    }}finally {close(master);close(assignments);rangeMaster.close();rangeAssignments.close()}
   }
   private def copyReferences(base:File,histories:File,out:File,c:Config):Unit={
     Vector("aRefAgencyCSV.txt","aRefFundCSV.txt","aRefObjectCSV.txt","aRefProgramCSV.txt","aRefSourceCSV.txt","VAAccountingRules.csv").foreach { n=>Files.copy(new File(base,n).toPath,new File(out,n).toPath) }

@@ -135,6 +135,12 @@ object ReportingPass {
       Seq("path", "rows", "expected_sha256", "observed_sha256", "read_hash_nanos", "status"))) else None
     val common = Seq("vendor_id") ++ dimensionNames
     val movementOut = output("movement_history.csv", common ++ Seq("amount", "rows"))
+    val movementSources = if (params.get("movementSourceView").contains("true"))
+      Some(output("movement_source_detail.csv", Seq("ipid", "contract_id", "commitment_id",
+        "journal_id", "journal_line", "event", "source_system", "agency", "fund", "project",
+        "account", "posting_period", "transaction_date", "source_currency", "signed_amount",
+        "direction", "rule_set", "rule", "source_locator", "rule_version_ref")))
+    else None
     val balanceOut = output("balance_history.csv", common ++ Seq("amount", "rows", "opening_amount"))
     val recon = output("reconciliation.csv", common ++ Seq("basis", "movement", "opening", "balance", "delta", "status", "movement_rows", "balance_rows"))
     val coverage = output("coverage.csv", Seq("vendor_id", "fiscal_year", "dimension", "key", "status"))
@@ -492,6 +498,10 @@ object ReportingPass {
           require(measures.nonEmpty || Set("D", "O")(flag), s"Invalid direction $flag")
           val event = if (movement) r(5) else if (measures.nonEmpty) r(3) else "POSTED"
           val record = Financial(current, dimsKey, amount, flag, event, r(1), in, h.ordinal, r)
+          if (movement) movementSources.foreach { target =>
+            row(target, current, r(1), r(2), r(3), r(4), event, r(6), r(12), r(13), r(14),
+              r(16), rawDims(13), r(24), r(18), amount, flag, r(29), r(30), r(35), r(34))
+          }
           synthetic.foreach { s =>
             if (reportFlow == "ckb" && !syntheticReady) {
               val assignments = dims.filter(_.kind == "synthetic_assignment")
@@ -546,6 +556,8 @@ object ReportingPass {
       }
       inputs.foreach { in =>
         val hash = in.hash
+        if (expandedLedger && in.kind == "movement" && Files.isRegularFile(PartitionChecksum.sidecar(in.file.toPath)))
+          require(hash == PartitionChecksum.expected(in.file.toPath), s"Committed journal checksum mismatch: ${in.file}")
         if (in.kind == "balance") ledgerChecksums.foreach { checksums =>
           val expected = PartitionChecksum.expected(in.file.toPath)
           val matches = hash == expected

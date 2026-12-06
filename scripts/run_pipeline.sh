@@ -138,6 +138,8 @@ TTL_TYPE="E"
 VENDOR_MASTER=""
 IDENTITY_MODE="legacy"
 IL_LAYOUT="legacy"
+MONTHLY_JOURNAL_PARTITIONS=""
+SOURCE_UNTIL_MONTH=""
 FUSED_POSTING=false
 SYNTHETIC_CONTROL_INPUT=""
 AGENCY_UNATTRIBUTED="false"
@@ -164,6 +166,8 @@ while [[ $# -gt 0 ]]; do
     --vendorMaster) VENDOR_MASTER="$2"; shift 2 ;;
     --identityMode) IDENTITY_MODE="$2"; shift 2 ;;
     --ilLayout) IL_LAYOUT="$2"; shift 2 ;;
+    --monthlyJournalPartitions) MONTHLY_JOURNAL_PARTITIONS="$2"; shift 2 ;;
+    --sourceUntilMonth) SOURCE_UNTIL_MONTH="$2"; shift 2 ;;
     --fusedPosting) FUSED_POSTING=true; shift ;;
     --syntheticControlInput) SYNTHETIC_CONTROL_INPUT="$2"; shift 2 ;;
     --agencyUnattributed) AGENCY_UNATTRIBUTED="true"; shift ;;
@@ -176,6 +180,16 @@ done
 case "$TTL_TYPE" in E|R|B) ;; *) echo "--ttlType must be E, R, or B" >&2; exit 1 ;; esac
 case "$IDENTITY_MODE" in legacy|opaque) ;; *) echo "--identityMode must be legacy or opaque" >&2; exit 1 ;; esac
 case "$IL_LAYOUT" in legacy|expanded) ;; *) echo "--ilLayout must be legacy or expanded" >&2; exit 1 ;; esac
+if [[ -n "$MONTHLY_JOURNAL_PARTITIONS" ]]; then
+  [[ "$MONTHLY_JOURNAL_PARTITIONS" =~ ^[1-9][0-9]?$ &&
+     "$MONTHLY_JOURNAL_PARTITIONS" -le 64 && "$IL_LAYOUT" == expanded &&
+     "$IDENTITY_MODE" == opaque && "$PERIOD_GRANULARITY" == monthly && "$STEPS" == ttl,2p,2m ]] ||
+    { echo "Monthly journal partitions require 1–64 ranges and opaque expanded monthly preparation." >&2; exit 1; }
+fi
+if [[ -n "$SOURCE_UNTIL_MONTH" ]]; then
+  [[ -n "$MONTHLY_JOURNAL_PARTITIONS" && "$SOURCE_UNTIL_MONTH" =~ ^20[0-9]{2}-(0[1-9]|1[0-2])$ ]] ||
+    { echo "Source replay cutoff requires monthly journal partitions and a YYYY-MM boundary." >&2; exit 1; }
+fi
 if [[ "$IL_LAYOUT" == expanded ]]; then
   [[ "$PERIOD_GRANULARITY" == monthly || "$PERIOD_GRANULARITY" == annual ]] ||
     { echo "Expanded IL requires monthly or annual periods" >&2; exit 1; }
@@ -561,7 +575,9 @@ run_step() {
     2p)
       input_file="$(resolve_po_dir "$year")/VA_opendata_FY20${year}.txt"
       output_file="$OUT_PATH/SortedJEFY${year}q${quarter_number}PO.csv"
-      records_read=$(count_data_rows "$input_file")
+      if [[ -z "$MONTHLY_JOURNAL_PARTITIONS" ]]; then
+        records_read=$(count_data_rows "$input_file")
+      fi
       ;;
     2m)
       # Input: all payment SortedJE files (monthly or quarterly) + PO file
@@ -676,6 +692,12 @@ run_step() {
   fi
 
   local period_arg=" --periodGranularity $PERIOD_GRANULARITY --ilLayout $IL_LAYOUT --fusedPosting $FUSED_POSTING"
+  if [[ "$step" == "2m" && -n "$MONTHLY_JOURNAL_PARTITIONS" ]]; then
+    period_arg+=" --monthlyJournalPartitions $MONTHLY_JOURNAL_PARTITIONS"
+  fi
+  if [[ ( "$step" == "ttl" || "$step" == "2p" ) && -n "$SOURCE_UNTIL_MONTH" ]]; then
+    period_arg+=" --sourceUntilMonth $SOURCE_UNTIL_MONTH"
+  fi
   local jvm_identity_map=""
   local jvm_synthetic_control_input=""
   if [[ "$step" == 3 && -n "$SYNTHETIC_CONTROL_INPUT" ]]; then
@@ -859,7 +881,9 @@ run_step() {
       fi
       ;;
     2p)
-      records_written=$(count_file_rows "$output_file")
+      if [[ -z "$MONTHLY_JOURNAL_PARTITIONS" ]]; then
+        records_written=$(count_file_rows "$output_file")
+      fi
       result_line_2p=$(echo "$out" | grep -E "RESULT step=2p " | tail -1 || true)
       # records_read is the engine's logical PO record count (physical lines can span several lines).
       engine_2p_read=$(printf '%s\n' "$result_line_2p" | sed -nE 's/.*records_read=([0-9]+).*/\1/p' | tail -1)
@@ -923,7 +947,9 @@ run_step() {
       records_written=$(echo "$out" | grep -i "Records Written:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
       ;;
   esac
-  if [[ "$step" != "ttl" ]]; then
+  if [[ "$step" == "2m" && -n "$MONTHLY_JOURNAL_PARTITIONS" ]]; then
+    output_file_bytes=$(printf '%s\n' "$result_line_2m" | sed -nE 's/.*output_bytes=([0-9]+).*/\1/p')
+  elif [[ "$step" != "ttl" ]]; then
     output_file_bytes=$(count_file_bytes "$output_file")
   fi
 
