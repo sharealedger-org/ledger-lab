@@ -16,10 +16,40 @@
 # projected. Ignores contention changes as lanes drain, and later fiscal years are larger, so treat it as an estimate.
 
 # Shared by the HTML and terminal dashboards. Use only the selected run's receipts.
+dashboard_synthetic() {
+  local root="${VA_SYNTHETIC_RUN:-}" step id label receipt state
+  [[ -n "$root" ]] || return 0
+  step=$(cat "$root/STATUS" 2>/dev/null || true)
+  while IFS='|' read -r id label receipt; do
+    state=Queued
+    if [[ "$step" == "$id" ]]; then state=Running; fi
+    if [[ -s "$root/$receipt" ]]; then state=Done; fi
+    if [[ -f "$root/FAILED" && "$step" == "$id" ]]; then state=Failed; fi
+    printf '%s\t%s\n' "$label" "$state"
+  done <<'STAGES'
+generate|Generate source inputs|inputs/GENERATION_COMPLETE
+early_inspection|Early source inspection|early/SOURCE_INSPECTION_COMPLETE
+later_inspection|Later source inspection|later/SOURCE_INSPECTION_COMPLETE
+source_assessment|Source assessment|source_assessment/SOURCE_ASSESSMENT_COMPLETE
+generated|Publish input receipt|generated_input_sha256.txt
+STAGES
+}
+
+dashboard_report_root() {
+  local corpus="${1%/}"
+  if [[ -n "${VA_REPORT_RUN:-}" ]]; then
+    printf '%s\n' "$VA_REPORT_RUN"
+  elif [[ "${corpus##*/}" == corpus && -f "${corpus%/*}/RUN_STATUS" ]]; then
+    printf '%s/report\n' "${corpus%/*}"
+  else
+    printf '%s/REPORT\n' "$corpus"
+  fi
+}
+
 dashboard_lifecycle() {
   local wall="${1:-/dev/null}" markers="$2" years="$3" output="$4"
   local synthetic="${VA_SYNTHETIC_RUN:-}" aim="${VA_AIM_RUN:-}" cleanup="${VA_CLEANUP_RUN:-}"
-  local state detail step events='' year count=0 total=0
+  local state detail step events='' year report count=0 total=0
   if [[ -n "$synthetic" ]]; then
     state=Queued; detail=''
     step=$(cat "$synthetic/STATUS" 2>/dev/null || true)
@@ -68,6 +98,16 @@ dashboard_lifecycle() {
         state=Failed
       fi
       printf 'Source financial controls\t%s\t%s\n' "$state" 'Reconciliation to generated inputs'
+    fi
+    report=$(dashboard_report_root "$output")
+    if [[ -n "${VA_REPORT_RUN:-}" || -d "$report" || -d "$report.attempt" ||
+          -f "${output%/*}/RUN_STATUS" ]]; then
+      state=Queued; detail=''
+      if [[ -f "$report.attempt/extract.log" ]]; then state=Running; detail='Extract'; fi
+      if [[ -f "$report.attempt/reduce.log" ]]; then state=Running; detail='Reduce'; fi
+      if [[ -f "$report.attempt/FAILED" ]]; then state=Failed; fi
+      if [[ -s "$report/REPORT_COMPLETE" ]]; then state=Done; detail=''; fi
+      printf 'General reporting\t%s\t%s\n' "$state" "$detail"
     fi
   fi
 
@@ -201,6 +241,13 @@ while true; do
   eta=$post_rem; (( je_fin > eta )) && eta=$je_fin
 
   clear
+  if [[ -n "${VA_SYNTHETIC_RUN:-}" ]]; then
+    printf 'Synthetic preparation\n'
+    while IFS=$'\t' read -r label state; do
+      printf '  %-27s %s\n' "$label" "$state"
+    done < <(dashboard_synthetic)
+    printf '\n'
+  fi
   printf 'Run stages\n'
   while IFS=$'\t' read -r label state detail; do
     printf '  %-27s %-8s %s\n' "$label" "$state" "$detail"
@@ -220,35 +267,7 @@ while true; do
     "$(sed -nE 's/^# .* cpus=([0-9]+) .*/\1/p' "$W" 2>/dev/null || echo '?')" \
     "$(sed -nE 's/^# .* shared_slots=([0-9]+).*/\1/p' "$W" 2>/dev/null || echo '?')"
 
-  # compound timing helpers: sum seconds across a range of step indices
-  # Vocabulary matches individual step cells:
-  #   done    → "Ns ok"   (total elapsed seconds across all sub-steps)
-  #   running → "RUN M:SS"
-  #   failed  → "FAILED"
-  #   waiting → "-"
-  compound_cell() {   # j start end
-    local j=$1 k_start=$2 k_end=$3
-    local tot=0 any_run=0 any_ok=0 any_fail=0 any_none=0
-    for (( k=k_start; k<=k_end; k++ )); do
-      local st="${SS[j*6+k]}" sv="${SSV[j*6+k]}"
-      case "$st" in
-        ok)   tot=$(( tot + sv )); any_ok=1 ;;
-        run)  tot=$(( tot + sv )); any_run=1 ;;
-        fail) any_fail=1 ;;
-        none) any_none=1 ;;
-      esac
-    done
-    if   (( any_fail )); then printf '%-12s' 'FAILED'
-    elif (( any_run  )); then printf '%-12s' "RUN $(fmt_ms $tot)"
-    elif (( any_ok && !any_none )); then printf '%-12s' "${tot}s ok"
-    else printf '%-12s' '-'
-    fi
-  }
-
-  # ── Phase 1: year grid (while chains still running) ──────────────────────────
-  # ── Phase 2: collapsed summary (once all chains done) ────────────────────────
-  printf '%-6s | %-12s | %-12s | %s\n' YEAR 'SJE gen' 'Post' 'STATE'
-  printf -- '-------+--------------+--------------+---------------\n'
+  printf '%-6s | %-11s %-11s %-11s | %-11s %-11s %-11s | %s\n' YEAR 'APA ttl' 'PO 2p' 'Merge 2m' 'Post 3' 'GL 20' 'Perm 21' STATE
   nprep=0; nchain=0; grows=0
   for (( j=0; j<ntot; j++ )); do
     y="${yl[j]}"; rtot=0
@@ -262,68 +281,47 @@ while true; do
     [[ -f "$L/run2_prep_fy$y.log" ]] && state="SJE gen"
     [[ -f "$M/prep_$y.ok" ]] && { state="SJEs done"; nprep=$((nprep+1)); }
     [[ -f "$L/run2_chain_fy$y.log" ]] && state="Posting"
-    [[ "${SS[j*6+5]}" == ok ]] && { state="posted"; nchain=$((nchain+1)); }
-    [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" ]] && state="FAILED"
+    [[ -f "$M/chain_$y.ok" ]] && { state="posted"; nchain=$((nchain+1)); }
+    [[ -f "$M/prep_$y.fail" || -f "$M/chain_$y.fail" || -f "$M/il_controls_$y.fail" ]] && state="FAILED"
 
-
-    # In phase 2 (all chains done), suppress year rows — just track counters
-    if (( nchain == ntot && ntot > 0 )); then
-      grows=$(( grows + rtot ))
-      continue
-    fi
 
     printf 'FY20%s | ' "$y"
-    compound_cell $j 0 2   # SJE gen: ttl+2p+2m
-    printf '| '
-    compound_cell $j 3 5   # Post: 3+20+21
+    for k in 0 1 2 3 4 5; do
+      [[ "$k" != 3 ]] || printf '| '
+      ST="${SS[j*6+k]}"; SV="${SSV[j*6+k]}"
+      printf '%-12s' "$(cell)"
+    done
     printf '| %s\n' "$state"
     grows=$(( grows + rtot ))
   done
 
-  # Phase 2: replace year grid with one-line summary
-  if (( nchain == ntot && ntot > 0 )); then
-    printf 'ALL %d | SJE gen %-4s | Posting %-4s | all years posted\n' \
-      "$ntot" "✓" "✓"
-  fi
-  printf -- '-------+--------------+--------------+---------------\n'
+  printf '\n'
 
   # ── reporting phase — same column frame as year rows ─────────────────────────
   # LABEL  | col-A (12)   | col-B (12)   | col-C (12)   | STATE
   # Each reporting sub-step occupies one row in that frame.
   # single 5v extract + 5r reduce pass over all years
-  attempt="$O/REPORT.attempt"
-  vs=$(awk -F, '$1=="views_start"{print $2}' "$W" 2>/dev/null || true)
-  rpt_elapsed=""; [[ -n "$vs" ]] && { re=$(( now - vs )); rpt_elapsed="$(fmt_ms "$re")"; }
+  report_dir=$(dashboard_report_root "$O")
+  attempt="$report_dir.attempt"
 
   # overall state
   rpt_state="-"
   [[ -f "$attempt/extract.log"       ]] && rpt_state="extract"
   [[ -f "$attempt/reduce.log"        ]] && rpt_state="reduce"
-  [[ -f "$O/REPORT/EXTRACT_COMPLETE" ]] && rpt_state="extract done"
-  [[ -f "$O/REPORT/REPORT_COMPLETE"  ]] && rpt_state="DONE"
-  [[ -f "$M/views.fail"              ]] && rpt_state="FAILED"
+  [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && rpt_state="extract done"
+  [[ -f "$report_dir/REPORT_COMPLETE"  ]] && rpt_state="DONE"
+  [[ -f "$attempt/FAILED"              ]] && rpt_state="FAILED"
 
-  # scell <log-basename>  →  prints a 12-char fixed-width timing cell
-  # "-" not started  |  "RUN M:SS" running  |  "Ns ok" done
-  scell() {
-    local log="$attempt/$1.log"
-    if [[ ! -f "$log" ]]; then printf '%-12s' '-'; return; fi
-    local secs; secs=$(awk '/real/{printf "%.0f",$1}' "$log" 2>/dev/null || true)
-    if [[ -z "$secs" ]]; then
-      local mt; mt=$(stat -f '%m' "$log" 2>/dev/null || date +%s)
-      printf '%-12s' "RUN $(fmt_ms $(( now - mt )))"
-    else printf '%-12s' "${secs}s ok"; fi
-  }
 
 
   # fcell <filename>  →  prints a 12-char fixed-width file-present cell
   fcell() {
     local short="${1%.csv}"; short="${short#aim_}"
-    [[ -f "$O/REPORT/$1" ]] && printf '%-12s' "✓ $short" || printf '%-12s' "- $short"
+    [[ -f "$report_dir/$1" ]] && printf '%-12s' "✓ $short" || printf '%-12s' "- $short"
   }
 
 
-  if [[ -d "$O/REPORT" ]]; then
+  if [[ -d "$report_dir" ]]; then
     printf '       | '; fcell aim_summary.csv; printf '| '; fcell aim_by_agency.csv
     printf '| '; fcell aim_by_vendor.csv; printf '| Report artifacts\n'
     printf '       | '; fcell aim_tuples.csv; printf '| '; fcell aim_residuals.csv
@@ -351,8 +349,8 @@ while true; do
   echo "rows handled (read+written, all finished steps): $(printf '%s' "$grows" | awk '{s=$1; o=""; while (length(s)>3) {o="," substr(s,length(s)-2) o; s=substr(s,1,length(s)-3)} print s o}')"
   if (( nchain == ntot )) && [[ "$vst" != none ]]; then
     case "$vst" in
-      run) echo "projection: all years posted; reporting running" ;;
-      ok)  echo "projection: all years posted; reporting done" ;;
+      run) echo "projection: all years posted; cross-year SJE views running" ;;
+      ok)  echo "projection: all years posted; cross-year SJE views done" ;;
       *)   echo "projection: all years posted; 5v $vst" ;;
     esac
   elif (( known == 0 )); then

@@ -17,6 +17,7 @@ Set the directories to the outputs of the selected jobs before opening the dashb
 export VA_SYNTHETIC_RUN=/path/to/generation-run
 export VA_LOGS=/path/to/corpus-logs
 export VA_OUT=/path/to/corpus-output
+export VA_REPORT_RUN=/path/to/report-output
 export VA_AIM_RUN=/path/to/aim-output
 export VA_CLEANUP_RUN=/path/to/cleanup-evidence
 
@@ -31,9 +32,10 @@ For a generation-only, AIM-only or cleanup-only dashboard, also set `VA_DASHBOAR
 
 | Stage | Evidence |
 |---|---|
-| Synthetic generation | `STATUS` tracks generation and inspection. The generation-only driver's `generated_input_sha256.txt` marks verified inputs ready. |
-| Measured corpus | `corpus_wallclock_<stamp>.csv` and its matching `markers_<stamp>` record run status. The detail table shows SJE generation and posting per fiscal year. |
+| Synthetic generation | A separate panel shows source generation, early and late inspections, source assessment, and the verified input receipt. |
+| Measured corpus | `corpus_wallclock_<stamp>.csv` and its matching `markers_<stamp>` record run status. The fiscal-year grid keeps each APA, PO, merge, posting, GL, and permutation cell visible after completion. |
 | Cross-year reporting | The corpus wall-clock record tracks the SJE view pass. It can start after all years finish preparation, while posting is still in progress. |
+| General reporting | `VA_REPORT_RUN` selects the published report and its attempt directory. Combined launches can infer the sibling `report` directory from their corpus output path. |
 | Expanded ledger checksums | Expanded monthly runs display the number of fiscal years with a committed `IL_CONTROLS/FY<yy>/REPORT_COMPLETE`. Each check follows its own year's posting commit. |
 | Source financial controls | Corpus wall-clock events record final reconciliation to the generated inputs when that check runs. |
 | AIM | `STATUS` shows progress for the selected AIM driver. Report files named `aim_*.csv` are listed as artifacts when present. |

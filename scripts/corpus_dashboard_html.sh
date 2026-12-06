@@ -14,7 +14,7 @@
 #   bash scripts/dashboard_full_corpus.sh
 #
 # The workflow overview uses the same receipt reader as the terminal.
-# Corpus detail shows fiscal-year steps until every chain commits.
+# Corpus detail keeps the fiscal-year steps visible after they commit.
 #
 # corpus_dashboard.html is .gitignored (generated output).
 
@@ -95,7 +95,7 @@ check_td() {  # path label
   else printf '<td class="dash">— %s</td>' "$2"; fi
 }
 
-# ── section: per-year table (Phase 1) ────────────────────────────────────────
+# ── section: per-year table ─────────────────────────────────────────────────
 # Columns: Year | ttl | 2p | 2m | Post(3) | GL(20) | Perm(21) | State | Exp months
 # Rows sub-row: row counts (same 7 step columns)
 section_years() {
@@ -155,21 +155,15 @@ section_years() {
 
 # ── section: reporting detail (Phase 2) ───────────────────────────────────────
 section_reporting_detail() {
-  local W="$1"
-  local now; now=$(date +%s)
-  local report_dir="$O/REPORT"
-  local attempt="$O/REPORT.attempt"
+  local report_dir; report_dir=$(dashboard_report_root "$O")
+  local attempt="$report_dir.attempt"
   [[ -d "$report_dir" || -d "$attempt" ]] || return 0
-  local vlog="$L/run2_views.log"
-
-  # elapsed from views_start
-  local vs; vs=$(awk -F, '$1=="views_start"{print $2}' "${W:-/dev/null}" 2>/dev/null || true)
-  local elapsed_str="—"
-  if [[ -n "$vs" ]]; then elapsed_str="$(fmt_ms $(( now - vs )))"; fi
 
   # overall reporting state
   local rstate="waiting" rsc="st-queued"
-  [[ -f "$vlog"                       ]] && { rstate="running";      rsc="st-active"; }
+  [[ -f "$attempt/extract.log"        ]] && { rstate="extract";       rsc="st-active"; }
+  [[ -f "$attempt/reduce.log"         ]] && { rstate="reduce";        rsc="st-active"; }
+  [[ -f "$attempt/FAILED"             ]] && { rstate="FAILED";       rsc="st-fail"; }
   [[ -f "$report_dir/EXTRACT_COMPLETE" ]] && { rstate="extract done"; rsc="st-prep"; }
   [[ -f "$report_dir/REPORT_COMPLETE"  ]] && { rstate="DONE";         rsc="st-done"; }
 
@@ -184,14 +178,13 @@ section_reporting_detail() {
   local html=""
 
   # Header row
-  html+='<tr class="phase-hdr"><td colspan="10">▶ REPORTING — global (single 5v pass over all years)</td></tr>'
+  html+='<tr class="phase-hdr"><td colspan="10">▶ GENERAL REPORTING</td></tr>'
 
   # State + elapsed
   html+="<tr>
   <td class=\"yr\" colspan=\"2\">Status</td>
   <td class=\"${rsc}\" colspan=\"4\">${rstate}</td>
-  <td colspan=\"2\">elapsed: ${elapsed_str}</td>
-  <td colspan=\"2\"></td>
+  <td colspan=\"4\"></td>
 </tr>"
 
   # MILM output checklist — 5 files, 2 per row
@@ -208,7 +201,7 @@ section_reporting_detail() {
   printf '%s' "$html"
 }
 
-section_lifecycle() {
+section_status_rows() {
   local label state detail class
   while IFS=$'\t' read -r label state detail; do
     case "$state" in
@@ -218,7 +211,7 @@ section_lifecycle() {
       *) class=st-queued ;;
     esac
     printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>%s</td></tr>\n' "$label" "$class" "$state" "$detail"
-  done < <(dashboard_lifecycle "$@")
+  done
 }
 
 # ── main render ───────────────────────────────────────────────────────────────
@@ -242,6 +235,8 @@ render() {
   AC=$([[ "$ALIVE" == RUNNING ]] && echo "run" || echo "stopped")
   local corpus_hidden=''
   if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then corpus_hidden=' hidden'; fi
+  local synthetic_open=''
+  if [[ -n "$corpus_hidden" ]]; then synthetic_open=open; fi
 
   local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
   local NP=0 NC=0 NT=0 y
@@ -251,17 +246,8 @@ render() {
     if [[ -n "$M" && -f "$M/chain_$y.ok" ]]; then NC=$((NC + 1)); fi
   done
 
-  # Phase flip: collapse year grid once all chains are done
-  local phase2=0; (( NC >= NT && NT > 0 )) && phase2=1
-
-  # Year summary card for phase 2
-  local year_summary=""
-  if (( phase2 )); then
-    year_summary="All ${NT} years: JE gen ✓  Posting ✓"
-  fi
-
   # Reporting detail
-  local RPT_DETAIL; RPT_DETAIL=$(section_reporting_detail "$W")
+  local RPT_DETAIL; RPT_DETAIL=$(section_reporting_detail)
 
   # 5v / simple views
   stat_step "$L/run2_views.log" 5v
@@ -407,9 +393,15 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
 <table>
 <thead><tr><th scope="col">Stage</th><th scope="col">Status</th><th scope="col">Progress</th></tr></thead>
 <tbody>
-$(section_lifecycle "$W" "$M" "$YEARS" "$O")
+$(dashboard_lifecycle "$W" "$M" "$YEARS" "$O" | section_status_rows)
 </tbody>
 </table>
+
+$(if [[ -n "${VA_SYNTHETIC_RUN:-}" ]]; then
+  printf '<details %s><summary>Synthetic preparation detail</summary><table><tbody>\n' "${synthetic_open}"
+  dashboard_synthetic | section_status_rows
+  printf '</tbody></table></details>\n'
+fi)
 
 <div${corpus_hidden}>
 <h2>Corpus detail &mdash; <code>${STAMP}</code></h2>
@@ -437,17 +429,11 @@ $(section_lifecycle "$W" "$M" "$YEARS" "$O")
   rows handled (read+written, finished steps): <b>${GROWS_FMT}</b>
 </div>
 
-$(if (( phase2 )); then
-  printf '<div class="year-summary">%s</div>\n' "$year_summary"
-fi)
-
 <table>
 <thead>
-$(if (( ! phase2 )); then
-cat <<'HDR'
 <tr>
   <th>Year</th>
-  <th colspan="3">— JE GENERATION —</th>
+  <th colspan="3">— SJE GENERATION —</th>
   <th colspan="3">— POSTING —</th>
   <th>State</th><th>Exp months</th>
 </tr>
@@ -457,14 +443,10 @@ cat <<'HDR'
   <th>Post (3)</th><th>GL Bal (20)</th><th>Perm (21)</th>
   <th></th><th></th>
 </tr>
-HDR
-fi)
 </thead>
 <tbody>
 
-$(if (( ! phase2 )); then
-  printf '%s\n' "$YEAR_ROWS"
-fi)
+${YEAR_ROWS}
 
 ${RPT_DETAIL}
 
