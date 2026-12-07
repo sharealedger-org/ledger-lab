@@ -18,12 +18,14 @@ lanes=${11:?concurrent lanes}
 known_requests=${12:-}
 held_back_requests=${13:-}
 capacity_forecast=${CCP_PILOT_FORECAST_KIB:-0}
+month_end=${CCP_PILOT_MONTH_END:-0}
+reuse_preparation=${CCP_COMMITTED_PREPARATION_RUN:-}
 : "${VA_PIPELINE_CLASSPATH:?Pinned compiled Scala classpath required}"
 [[ "$inputs" == /* && "$out" == /* && -s "$inputs/GENERATION_COMPLETE" && -s "$identity" &&
    "$first" =~ ^20[0-9]{2}$ && "$last" =~ ^20[0-9]{2}$ && "$first" -le "$last" &&
    "$repeats" =~ ^[1-9][0-9]?$ && "$lanes" =~ ^[1-9][0-9]?$ && "$lanes" -le 16 &&
    "$ranges" =~ ^[1-9][0-9]?$ && "$ranges" -le 64 &&
-   "$capacity_forecast" =~ ^[0-9]+$ ]]
+   "$capacity_forecast" =~ ^[0-9]+$ && "$month_end" =~ ^[01]$ ]]
 available=$(df -Pk "$(dirname "$out")" | awk 'NR==2{print $4}')
 (( available >= 41943040 + capacity_forecast )) ||
   { echo "Disk forecast plus the 40 GiB reserve exceeds free space" >&2; exit 1; }
@@ -126,6 +128,11 @@ report_window() {
   bash "$script_dir/run_monthly_cutoff_reporting.sh" "$output" "$inputs" "$first_month" "$cutoff" \
     "$lanes" "$range_refs" "$@"
 }
+month_end_window() {
+  local mode="$1" output="$2"
+  shift 2
+  bash "$script_dir/run_ccp_month_end.sh" "$mode" "$output" "$first_month" "$cutoff" "$ranges" "$lanes" "$@"
+}
 request_window() {
   bash "$script_dir/run_ccp_request.sh" "$1" "$2" "$ranges" "$lanes" "$3" \
     "$first_month" "$cutoff" "${4:-}" "${5:-source_replay}"
@@ -138,7 +145,19 @@ request_value() {
 configuration=shared
 replicate=0
 cutoff="$last_month"
-timed journal_preparation prepare "$out/prepared" ""
+if [[ -n "$reuse_preparation" ]]; then
+  [[ "$(cat "$reuse_preparation/STATUS")" == builds_and_requests_complete ]]
+  cmp "$reuse_preparation/snapshot.sha256" "$receipt"
+  catalogs=""
+  for ((fy=first;fy<=last;fy++)); do
+    catalog="$reuse_preparation/prepared/FY${fy#20}/monthly_journal"
+    [[ -s "$catalog/partitions.csv" ]]
+    catalogs+="${catalogs:+,}$catalog"
+  done
+  printf '%s\n' "$catalogs" > "$out/REUSED_PREPARATION"
+else
+  timed journal_preparation prepare "$out/prepared" ""
+fi
 shared_catalogs="$catalogs"
 for ((replicate=1;replicate<=repeats;replicate++)); do
   previous="$first_month"
@@ -155,6 +174,9 @@ for ((replicate=1;replicate<=repeats;replicate++)); do
     batches+=("$point/monthly")
     previous_batch="$point/monthly"
     timed reporting report_window "$point/monthly-report" "${batches[@]}"
+    if (( month_end )); then
+      timed month_end_delivery month_end_window publish "$point/monthly-month-end" "${batches[@]}"
+    fi
 
     configuration=left_wall
     timed source_replay prepare "$point/replay-prepared" "$cutoff"
@@ -165,15 +187,30 @@ for ((replicate=1;replicate<=repeats;replicate++)); do
     done
     printf 'PASS\n' > "$point/CLOSE_PARITY_COMPLETE"
     timed reporting report_window "$point/left-wall-report" "$point/left-wall"
+    if (( month_end )); then
+      timed month_end_delivery month_end_window publish "$point/left-wall-month-end" "$point/left-wall"
+    fi
 
     configuration=annual
     catalogs="$shared_catalogs"
     timed posting post_window "$point/annual" "$first_month" annual
     timed reporting report_window "$point/annual-report" --annual "$point/annual"
+    if (( month_end )); then
+      timed month_end_reconstruction_and_delivery month_end_window reconstruct "$point/annual-month-end" "$shared_catalogs"
+    fi
 
     configuration=right_wall
     timed build post_window "$point/right-wall" "$first_month" annual true
+    if (( month_end )); then
+      timed month_end_prebuild month_end_window reconstruct "$point/right-wall-month-end" "$shared_catalogs"
+    fi
     timed reporting_build report_window "$point/right-wall-report" --annual "$point/right-wall"
+    if (( month_end )); then
+      for product in left-wall annual right-wall; do
+        cmp "$point/monthly-month-end/close_receipts.csv" "$point/$product-month-end/close_receipts.csv"
+      done
+      printf 'PASS\n' > "$point/MONTH_END_PARITY_COMPLETE"
+    fi
     for request_root in "$known_requests" "$held_back_requests"; do
       [[ -n "$request_root" ]] || continue
       set_name=known
