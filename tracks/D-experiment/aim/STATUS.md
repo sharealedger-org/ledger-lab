@@ -1,6 +1,20 @@
 # Track D / AIM: AI and financial exploration
 
-See the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for open AIM and Phase 2 work.
+The first AIM deliverable is a local interactive MILM platform over the
+retained CCP outputs. The [Git fixture](../../../data/test_evidence/ccp_20261206/README.md)
+contains one cutoff across all eight IPID partitions. Discovery sessions will expose which additional
+engine capabilities are worth building.
+The commodity drill-down checks load and totals. Use partial questions,
+ranked completions and evidence inspection for the discovery sessions. See
+the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for the sequence.
+The [retained-output assessment](../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md)
+identifies the first snapshot, platform and engine responsibilities, and scoring.
+
+**2026-12-07 — Owner decision on NIGP in AIM.** Use the commodity codes
+recorded on Virginia procurement transactions as the source for AIM
+grouping, filters and drill-down. Display the recorded code for the
+bounded test. Human-readable labels are optional. Publication of a
+reusable code-to-label table remains a separate licensing decision.
 
 **2026-12-07 — Retained report inventory.** The 14-year report under
 `session-run.tmp/full-synthetic-expanded-20261205/report/` has a PASS

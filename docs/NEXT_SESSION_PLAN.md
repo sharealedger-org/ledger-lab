@@ -7,14 +7,16 @@ The owner will resume research runs.
 
 ## Phase 2 when research resumes
 
-1. **Exercise AIM on the expanded environment.** Identify the admitted
-   synthetic reporting outputs, layout, control receipts, and time cutoffs.
-   The retained 14-year report has all five hierarchical files and a PASS
-   receipt. Smoke-test MILM on a bounded report before loading the full
-   report: its tuple CSV is 205 MB and the loader builds an in-memory index.
-   Check the label reference separately for the chosen report. Exercise drill-down and questions held back from report design.
-   Record usable cohorts and evidence gaps. The earlier run had inadequate
-   variation for some tests. See [AIM status](../tracks/D-experiment/aim/STATUS.md).
+1. **Put the interactive MILM platform in place, then exercise discovery.**
+   Use the [Git-hosted CCP fixture](../data/test_evidence/ccp_20261206/README.md)
+   and the [AIM output assessment](AIM_RETAINED_OUTPUTS_ASSESSMENT.md).
+   Build a local session with live label matches and metric previews,
+   editable selections, Kepler-ranked completions, and evidence drill-down.
+   Let the user type a label or submit a phrase that proposes a change to
+   the visible context. Verify one drill-down against its control total,
+   then exercise multi-turn discovery with held-back starting contexts.
+   Use recorded Virginia NIGP codes. Let gaps observed in sessions guide
+   proposals for new engine capabilities. Defer the balance-only comparison.
 2. **Decide whether to measure repeated intra-month use.** After AIM, assess
    whether a bounded comparison varying query frequency and reuse against
    the same arrivals would change interpretation of the CCP cost curves.
