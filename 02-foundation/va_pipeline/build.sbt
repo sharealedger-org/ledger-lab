@@ -10,6 +10,7 @@ lazy val root = (project in file("."))
 
     exportJars := true,
 
+    libraryDependencies += "org.scala-lang.modules" %% "scala-parser-combinators" % "1.1.2",
     libraryDependencies += "org.postgresql" % "postgresql" % "42.7.7",
     libraryDependencies += "org.apache.commons" % "commons-csv" % "1.14.0",
     libraryDependencies += "net.java.dev.jna" % "jna" % "5.14.0",

@@ -7,16 +7,20 @@ The owner will resume research runs.
 
 ## Phase 2 when research resumes
 
-1. **Put the interactive MILM platform in place, then exercise discovery.**
-   Use the [Git-hosted CCP fixture](../data/test_evidence/ccp_20261206/README.md)
-   and the [AIM output assessment](AIM_RETAINED_OUTPUTS_ASSESSMENT.md).
-   Build a local session with live label matches and metric previews,
-   editable selections, Kepler-ranked completions, and evidence drill-down.
-   Let the user type a label or submit a phrase that proposes a change to
-   the visible context. Verify one drill-down against its control total,
-   then exercise multi-turn discovery with held-back starting contexts.
-   Use recorded Virginia NIGP codes. Let gaps observed in sessions guide
-   proposals for new engine capabilities. Defer the balance-only comparison.
+1. **Start the metric-informed discipline case.** Ask how revenue and
+   expenditure movements reconcile to closing fund balance, where funding
+   came from, and whether the result agrees with published Virginia data.
+   Begin with the [fund-balance and public-control case](AIM_RETAINED_OUTPUTS_ASSESSMENT.md#first-metric-informed-discipline-case).
+   Use the verified FY2012 General Fund anchors to test extraction from the
+   official table and exact roll-forward arithmetic. Separately inventory
+   the retained CCP measures and identify the scope and accounting-basis
+   mapping needed for a corpus comparison. Carry unresolved differences
+   into the next turn and revise any conclusion the evidence contradicts.
+   Use the [local MILM session](../99-interpretation/milm/README.md) and
+   [Git-hosted CCP fixture](../data/test_evidence/ccp_20261206/README.md).
+   The platform already supports drilldown and Guided Discovery. Keep the
+   held-back evaluation separate from this exploratory case, and let
+   observed access or accounting gaps guide proposals for engine work.
 2. **Decide whether to measure repeated intra-month use.** After AIM, assess
    whether a bounded comparison varying query frequency and reuse against
    the same arrivals would change interpretation of the CCP cost curves.

@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MILM · Guided Discovery</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span aria-hidden="true">◈</span> Ledger Lab <span class="bar">/</span> MILM</div>
+    <div class="dataset">CCP fixture <span id="partition-count"></span></div>
+  </header>
+  <main>
+    <section class="intro">
+      <h1>Guided Discovery</h1>
+      <p>Explore the retained CCP data.</p>
+    </section>
+    <form id="search-form" role="search">
+      <label for="query">What would you like to explore?</label>
+      <div class="search">
+        <span aria-hidden="true">⌕</span>
+        <input id="query" type="search" placeholder="Ask a question or enter a label" autocomplete="off" aria-describedby="search-help">
+        <button type="submit" id="ask">Go</button>
+      </div>
+      <p id="search-help" class="search-help">Label matches stay local. MILM interprets other input using your active labels and relevant Discovery history.</p>
+    </form>
+    <section class="context" aria-label="Session context">
+      <div><h2>Session context</h2><div id="bindings"></div><p id="copy-status" class="copy-status" role="status" hidden></p></div>
+      <div class="actions"><button id="copy-context" type="button" disabled>Copy context</button><button id="undo" disabled>Undo</button><button id="reset" disabled>Clear labels</button></div>
+    </section>
+    <section id="interpretation" class="context" aria-label="Context description" hidden>
+      <div><h2>Context description</h2><p id="interpretation-text" role="status"></p></div>
+      <div class="question-actions">
+        <div id="interpretation-history" class="history-links"></div>
+        <div id="interpretation-choices" class="interpretation-choices"></div>
+        <div id="interpretation-questions"></div>
+      </div>
+    </section>
+    <section id="discovery-trail" class="discovery-trail" aria-labelledby="trail-title" hidden>
+      <details id="trail-panel" open>
+        <summary id="trail-title">Discovery trail</summary>
+        <div id="trail-entries"></div>
+      </details>
+    </section>
+    <section class="result" id="result" aria-label="Current answer" hidden>
+      <div class="result-main">
+        <div class="mode-line">
+          <span id="result-mode" class="result-mode">Drilldown</span>
+          <button id="return-drilldown" type="button" hidden>Return to drilldown</button>
+        </div>
+        <div id="active-discovery" hidden></div>
+        <div id="result-overview">
+          <p id="result-question" class="result-question" hidden></p>
+          <h2 id="result-title" tabindex="-1"></h2>
+          <div id="result-labels" class="result-labels" aria-label="Labels defining the total"></div>
+          <button id="result-evidence" class="result-amount" type="button" disabled>
+            <span id="result-value" class="result-value"></span>
+            <span class="result-amount-action">See supporting rows <span aria-hidden="true">›</span></span>
+          </button>
+          <p id="result-scope" class="result-scope"></p>
+          <section id="label-pivot" class="label-pivot" aria-labelledby="label-pivot-title" hidden>
+            <div class="pivot-heading">
+              <h3 id="label-pivot-title" tabindex="-1"></h3>
+              <button id="close-label-pivot" type="button">Close</button>
+            </div>
+            <div id="label-pivot-options"></div>
+          </section>
+        </div>
+      </div>
+      <div class="result-years" id="result-discovery">
+        <div id="result-years" hidden>
+          <h3>Breakdown by fiscal year</h3>
+          <p class="year-help">Choose a year to narrow the session.</p>
+          <div id="year-options"></div>
+        </div>
+        <div id="next-discovery" hidden>
+          <h3>Next suggested investigation</h3>
+          <div id="next-choice"></div>
+        </div>
+        <div id="guided-questions"></div>
+        <div id="related-discovery" hidden>
+          <h3>Related slices</h3>
+          <div id="related-choices"></div>
+        </div>
+        <button id="ask-next" class="ask-suggestion" type="button">Ask MILM what to explore next</button>
+        <section id="next-description" class="next-description" hidden>
+          <h3>Context description</h3>
+          <p id="next-description-text" role="status"></p>
+          <div id="next-description-history" class="history-links"></div>
+          <div id="next-description-choices" class="interpretation-choices"></div>
+          <div id="next-description-questions"></div>
+        </section>
+      </div>
+    </section>
+    <section id="evidence" hidden aria-labelledby="evidence-title">
+      <div class="section-heading evidence-heading">
+        <div>
+          <h2 id="evidence-title" tabindex="-1">Supporting relationships</h2>
+          <p id="evidence-summary"></p>
+          <p id="evidence-help">Choose a party to narrow the session. Open row details for the record reference.</p>
+        </div>
+        <button id="evidence-follow-up" type="button">Ask a follow-up</button>
+      </div>
+      <div class="table-wrap"><table>
+        <thead><tr><th scope="col">Amount</th><th scope="col">Fiscal year</th><th scope="col">Party</th><th scope="col">Row details</th></tr></thead>
+        <tbody id="evidence-rows"></tbody>
+      </table></div>
+    </section>
+    <p id="status" role="status" class="status">Loading the retained fixture…</p>
+    <div class="workspace">
+      <section aria-labelledby="discovery-title">
+        <div class="section-heading"><h2 id="discovery-title">Explore the data</h2><p id="discovery-description">Choose a label to narrow your view.</p></div>
+        <div id="groups"></div>
+        <details id="other-dimensions" hidden>
+          <summary>Other dimensions</summary>
+          <div id="other-groups"></div>
+        </details>
+      </section>
+      <aside id="metrics-panel" aria-labelledby="metrics-title">
+        <div class="section-heading"><h2 id="metrics-title">Metric preview</h2><p>Choose an event to explore its total and supporting rows. Amounts are in USD.</p></div>
+        <div id="metrics"></div>
+        <button id="evidence-button" disabled>Inspect supporting rows</button>
+      </aside>
+    </div>
+  </main>
+</body>
+</html>

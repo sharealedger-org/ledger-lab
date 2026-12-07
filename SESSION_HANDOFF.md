@@ -1,6 +1,23 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-07 — MILM interactive checkpoint
+
+Codex built the local [MILM platform](99-interpretation/milm/README.md)
+over the Git-hosted eight-partition CCP fixture. User walkthroughs
+established two workflows. Drilldown makes scoped labels and amounts
+navigable. Guided Discovery presents ranked follow-ups, score drivers,
+and a collapsible trail with prior contexts and evidence. The verified
+revenue-to-expense walkthrough switched active filters and cited an
+earlier revenue finding from the trail. No financial workload was launched.
+
+Next is the [fund-balance discipline case](docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#first-metric-informed-discipline-case).
+Use the published FY2012 General Fund statement and its verified basis
+bridge to test how AIM identifies funding, reconciles totals, and qualifies
+comparisons with the synthetic corpus. The
+[Codex reflection](tracks/D-experiment/CODEX_REFLECTIONS.md) records the
+interface observations and limits.
+
 ## 2026-12-05 10:04:57 AZT (UTC−07:00) — S3 combined fixture verified
 
 Codex ran both identity modes through the Bash financial launcher on a hashed

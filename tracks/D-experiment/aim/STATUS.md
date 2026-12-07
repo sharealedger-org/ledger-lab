@@ -1,14 +1,78 @@
 # Track D / AIM: AI and financial exploration
 
-The first AIM deliverable is a local interactive MILM platform over the
-retained CCP outputs. The [Git fixture](../../../data/test_evidence/ccp_20261206/README.md)
+The [local MILM prototype](../../../99-interpretation/milm/README.md)
+launches with `bash scripts/start_milm.sh`. It serves live label matches,
+metric previews, ranked completions, and a supporting relationship view.
+The next AIM work is the fund-balance discipline case over retained CCP
+outputs and independently published Virginia controls. The [Git fixture](../../../data/test_evidence/ccp_20261206/README.md)
 contains one cutoff across all eight IPID partitions. Discovery sessions will expose which additional
 engine capabilities are worth building.
+The initial metric previews are event choices. Selecting one opens the
+total and fixture scope for that event.
+The selected amount can open its supporting rows directly. Its label buttons
+let the user pivot one dimension while keeping the other filters in place.
+The confirmed context sits beneath the question, followed by the answer and
+its supporting rows. Evidence keeps amounts visible and offers party drill-down
+and a return to the prompt for a follow-up with the same context.
+Fiscal-year rows indicate that they narrow the session, and the chosen
+year appears in Session context. Copy context preserves confirmed labels
+across a reload or a new tab. Single-value dimensions
+remain under Other dimensions when they cannot narrow the scope. After a
+year selection, MILM shows the strongest available narrowing suggestion
+beside the total, including its Kepler score and the driving tuple's
+comparison to its fixture median. The interface explains why the tuple stands out
+and how it contributes to the current total. The user can ask MILM about
+the suggestion using the checked score inputs and selected context.
+The suggestion separates the labels that admit candidates from the score
+factors that rank them, including zero residuals and neutral multipliers.
+After selecting a party, the right panel offers related periods or events
+from the fixture and keeps Ask MILM available for a new follow-up. It shows
+Thinking while the model responds and omits choices that repeat the active
+context.
 The commodity drill-down checks load and totals. Use partial questions,
 ranked completions and evidence inspection for the discovery sessions. See
 the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for the sequence.
 The [retained-output assessment](../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md)
 identifies the first snapshot, platform and engine responsibilities, and scoring.
+
+The owner distinguishes [metric-informed drilldown, discovery, and discipline](../../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#milm-capabilities).
+The first two are available in the prototype. Metric-informed discipline is
+the next design step for larger questions.
+The first case is the [revenue, expenditure, and fund-balance roll-forward](../../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#first-metric-informed-discipline-case),
+with a published Virginia control and explicit scope comparisons.
+
+The interface identifies Drilldown and Discovery as two modes of the same
+session. Discovery preserves prior answers and inspected supporting rows
+in an expandable trail, then opens the new answer beside remaining questions.
+Each expanded step offers Copy context for the labels at that step.
+The trail groups steps under the starting exploration or a new question
+from the main prompt. Earlier groups fold when a new question is taken up.
+New questions can replace active labels without erasing the trail. The model
+receives bounded, independently resolved prior findings as reference evidence
+and the interface links to the steps cited in its response.
+
+**Guided Discovery.** The local interface proposes trace, comparison,
+reference-group, and breakdown questions when the retained evidence supports
+them. It records which questions the user has explored in the current browser
+session. Comparisons retain the active context and show both values. This
+is the detailed discovery capability to build on for broader questions where
+metrics can constrain the answer.
+
+**2026-12-07 — Model-backed question interpretation.** The primary input checks for label matches
+locally. When input needs interpretation, MILM sends it and the confirmed
+context to the OpenAI API after a pause, or immediately on Enter. The user can apply a single proposed context or choose among multiple
+interpretations. Only choices matching retained tuples are offered. The local lookup and
+missing-key paths were exercised. A subsequent minimal request with the
+configured key returned HTTP 429 with `credit_balance_exhausted`. The UI
+reports exhausted credits separately from ordinary rate limits.
+
+**2026-12-07 — Local MILM prototype verified on the Git fixture.**
+The browser rendered 24,618 tuples across eight partitions. The HTTP smoke
+test found payroll and FY2036 from a typed phrase, exercised ranked
+completions, and reconciled the FY2036 payroll payment selection to 3,684
+relationships totaling USD 33,562,087.74. The MILM Scala suites passed 66
+tests. Seven legacy live tests were canceled because their older report
+directory was unavailable. This is a platform check over copied outputs.
 
 **2026-12-07 — Owner decision on NIGP in AIM.** Use the commodity codes
 recorded on Virginia procurement transactions as the source for AIM

@@ -9,7 +9,9 @@ holds their findings. Use the [next-session plan](docs/NEXT_SESSION_PLAN.md)
 for outstanding work and the [contributor guide](CONTRIBUTOR_ONBOARDING.md)
 to orient new contributors. The dated notes below preserve prior checkpoints.
 
-Proposed next MILM iteration and evidence boundaries are documented in [MILM design](docs/MILM_DESIGN.md).
+The local MILM platform now supports metric-informed drilldown and Guided
+Discovery over the retained CCP fixture. The next platform case is
+[metric-informed discipline for revenue, expenditures, and fund balance](docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#first-metric-informed-discipline-case).
 
 **2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS; new corpus run launched (stamp 20261202_154905).**
 
