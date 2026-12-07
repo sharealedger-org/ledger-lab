@@ -1,5 +1,7 @@
 # Phase 2 Plan: Instrument Ledger Model, Reconciliation, AIM Iteration, then New Cost Curves
 
+**December 7 review.** Retain the December 3 owner decisions and design context. Use CCP status for completed work and the next-session plan for the remaining sequence.
+
 **Gate declaration for steps 4, 5a and 5b:** [IL_MODEL_AND_KEY_GATE.md](IL_MODEL_AND_KEY_GATE.md)
 (written 2026-12-03 09:38 AZT). It holds the key comparison rule, the IL model, hash on write and the
 work plan D1 to D8. The owner said to do the design decisions now and not to order them, so steps 4, 5a

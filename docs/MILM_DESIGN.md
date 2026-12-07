@@ -1,5 +1,7 @@
 # Metric-Informed Language Model (MILM)
 
+**December 7 review.** Retain as an AIM design and mechanism record. Use the next-session plan for the current exercise and evidence boundaries.
+
 Status — **mechanism verified, 2026-12-02. Kepler Scoring introduced. Corpus-wide unsupervised scan complete.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down passes. Corpus-wide scan of 368,733 steps across 72,631 vendors surfaces unexpected result at rank 10. Scorer training and live-data residual remain open.
 
 ## Evidence — 2026-12-02 16:51 AZT (UTC−07:00)

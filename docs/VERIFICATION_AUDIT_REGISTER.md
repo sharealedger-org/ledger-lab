@@ -1,5 +1,9 @@
 # Verification Audit Register
 
+Start with the [December CCP findings](#bounded-ccp-results-and-interpretation-december-2026)
+for current cost-curve evidence and the [next-session plan](NEXT_SESSION_PLAN.md)
+for open Phase 2 work.
+
 ## 2026-12-06 Monthly 40,000-component rehearsal orchestration audit
 
 In the active launch at commit `9dfa58c`, all 14 posting chains and the
@@ -98,6 +102,54 @@ and about 18% more bytes than the mean. It has 2,824,636 SJE legs and
 timing was pending at this checkpoint.
 
 ### Admission and handoffs for the four corpus configurations
+
+#### Bounded CCP results and interpretation, December 2026
+
+Both workloads used the admitted FY2036–FY2037 snapshot with 2,000 synthetic
+components, eight IPID ranges, three concurrent lanes, and three replicates
+per reported point. The values below are mean wall seconds per cutoff for
+posting or build, reporting, and the same five requests. Shared journal
+preparation is accounted for separately. The month-end workload also
+required equivalent opening, movement, and closing files for every month
+through the cutoff.
+
+| Workload | Months | Annual IL | Monthly IL | Left wall | Right wall |
+|---|---:|---:|---:|---:|---:|
+| Original, supplemental cadence | 3 | 63.0 | 71.0 | 79.7 | 84.0 |
+| Original | 6 | 79.7 | 89.7 | 101.0 | 103.3 |
+| Original | 12 | 88.3 | 102.0 | 122.3 | 117.0 |
+| Original, supplemental cadence | 18 | 96.3 | 114.7 | 145.3 | 133.0 |
+| Original | 24 | 101.3 | 129.0 | 164.7 | 142.7 |
+| Month-end | 6 | 80.7 | 83.0 | 95.0 | 109.3 |
+| Month-end | 12 | 92.3 | 93.3 | 109.3 | 116.3 |
+| Month-end | 24 | 116.0 | 120.3 | 152.7 | 156.3 |
+
+The original workload delivered 60 reports, 15 close checks and 75 request
+comparisons across the primary and supplemental runs. The month-end run
+delivered 36 reports and 36 packages, with nine four-way checksum checks
+and 45 request comparisons passing. At month 24, reconstruction and
+delivery took 19 seconds for annual IL versus 2 seconds for monthly IL's
+publication of retained closes. Annual's cheaper other stages left it
+slightly ahead overall. Across the nine paired month-end points annual won
+five, tied three and lost one. Left-wall cost grew with the replay prefix.
+Right wall passed left wall between months 6 and 12 on the original
+workload and sat behind it at all three month-end points. Those positions
+depend on the work priced, the cutoff cadence and the request mix. Annual
+and right wall were measured as prefix builds. Incremental refresh and
+repeated intra-month usage remain unmeasured.
+
+The paper can cite the workload sensitivity and the annual/monthly
+near-parity while leaving the point-by-point timings here. Keep the raw
+run evidence in `session-run.tmp/ccp-aim-bounded-inputs-20261206/`.
+The original rounds use `b0508c0` and the `measured-20261206_091353`
+and `supplemental-20261206_102139` directories. The month-end round uses
+`a802b80` and `month-end-20261206_211827`. Preserve the timing files,
+snapshot and build identities, parity receipts and AIM inputs before
+retiring any local payloads. The [tracked timing CSVs](../data/test_evidence/ccp_20261206)
+match the dated OneDrive Gold snapshot. The directory contains the raw
+stage timings for each of the three runs, the original per-replicate
+cutoff costs, and both workload summaries. The Gold archive carries the
+parity receipts and provenance, including the full run commit IDs.
 
 **Expanded CCP launch candidate.** A 120-component fixture produced all
 eight report receipts across two cutoffs. Six request comparisons passed,

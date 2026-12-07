@@ -27,7 +27,7 @@ the experiment proposal. The explorer is exact report access, not a trained mode
 
 ## Other starter reports and provenance
 
-`phase2_20261117_v1/` preserves the original README, checksum and 55 MiB archive.
+`phase2_20261117_v1/` holds the checksum and 55 MiB archive and links to the original README.
 It includes combined AIM features, activity, temporal and attribute summaries,
 coverage, controls, and the producer source snapshot. Extract separately:
 

@@ -1,5 +1,7 @@
 # Identity recovery v1 workload declaration
 
+**December 7 review.** Retain the recovery design as legacy evidence. Use the opaque-IPID gates and current Track D status for new runs.
+
 Owner authorized implementation, fixture verification, then one new corpus execution
 on 2026-11-14. This is a changed input/adapter workload, not a replicate of `b10b480`.
 Prior measured evidence and Gold remain preserved. The three expanded execution

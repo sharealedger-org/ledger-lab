@@ -1,5 +1,7 @@
 # Codex temporary Phase 2 working list
 
+**December 7 review.** Retain the owner-requested proposal journal in place. Use the next-session plan for current work.
+
 Created 2026-11-12 (Arizona), at the owner's request. Maintained only by CKB-side Codex. Provisional proposals, not Q2-draft, accepted work, audit findings, or material for the control. Keep this file in this repository. See [reflections](CODEX_REFLECTIONS.md) for reasoning; promote agreed actions to the Track D section of `../../TODO.md` without duplicating their detailed tracking here.
 
 ## Objective

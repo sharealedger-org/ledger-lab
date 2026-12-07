@@ -1,5 +1,7 @@
 # Zenodo Archive: Findings and To-Do (updated 2026-11-01)
 
+**December 7 review.** Retain as the November publication and metadata receipt. Use QUICKSTART for source acquisition.
+
 Existing record: `10.5281/zenodo.23846362` (concept DOI `10.5281/zenodo.23846361`), published
 2026-10-31, 47 files, 6.03 GB. Background and the file-by-file comparison are in
 [CORPUS_ACCESS.md](CORPUS_ACCESS.md#zenodo-record-check-2026-10-31-via-the-public-zenodo-api).

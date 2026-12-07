@@ -1,5 +1,7 @@
 # Stream evolution, allocation feedback and AIM iteration
 
+**December 7 review.** Retain as a design backlog. Use the next-session plan for Phase 2 work.
+
 **Owner update, 2026-11-17:** The ongoing attempt is now designated a formally
 measured observational baseline for the
 [CKB transfer study](REPORTING_CKB_TRANSFER_STUDY.md), with a matched improved

@@ -87,11 +87,37 @@ dashboard_report_root() {
   local corpus="${1%/}"
   if [[ -n "${VA_REPORT_RUN:-}" ]]; then
     printf '%s\n' "$VA_REPORT_RUN"
+  elif [[ -n "${VA_CCP_RUN:-}" ]]; then
+    local configuration replicate cutoff stage
+    IFS=/ read -r configuration replicate cutoff stage < "$VA_CCP_RUN/STATUS" || return 0
+    case "$configuration" in
+      annual|monthly|left_wall|right_wall)
+        [[ "$replicate" =~ ^[0-9]+$ && "$cutoff" =~ ^[0-9]{4}-[0-9]{2}$ ]] || return 0
+        printf '%s/replicate-%s/%s/%s-report\n' "$VA_CCP_RUN" "$replicate" "$cutoff" "${configuration//_/-}"
+        ;;
+    esac
   elif [[ "${corpus##*/}" == corpus && -f "${corpus%/*}/RUN_STATUS" ]]; then
     printf '%s/report\n' "${corpus%/*}"
   else
     printf '%s/REPORT\n' "$corpus"
   fi
+}
+
+dashboard_ccp_status() {
+  local run="${VA_CCP_RUN:-}" state detail done
+  [[ -n "$run" && -r "$run/STATUS" ]] || return 0
+  detail=$(cat "$run/STATUS")
+  case "$detail" in
+    failed*) state=Failed ;;
+    *_complete|builds_complete_request_evaluation_pending) state=Done ;;
+    *) state=Running ;;
+  esac
+  detail=$(printf '%s' "$detail" | tr -cd '[:alnum:]_./ =-')
+  done=0
+  if [[ -r "$run/times.csv" ]]; then
+    done=$(awk -F, '$4 ~ /^month_end_/ {n++} END{print n+0}' "$run/times.csv")
+  fi
+  printf 'CCP month-end comparison\t%s\t%s · %s close packages\n' "$state" "$detail" "$done"
 }
 
 dashboard_reporting_partitions() {
@@ -226,6 +252,7 @@ dashboard_lifecycle() {
   local wall="${1:-/dev/null}" markers="$2" years="$3" output="$4"
   local synthetic="${VA_SYNTHETIC_RUN:-}" aim="${VA_AIM_RUN:-}" cleanup="${VA_CLEANUP_RUN:-}"
   local state detail step events='' year report count=0 total=0
+  dashboard_ccp_status
   if [[ -n "$synthetic" ]]; then
     state=Queued; detail=''
     step=$(cat "$synthetic/STATUS" 2>/dev/null || true)

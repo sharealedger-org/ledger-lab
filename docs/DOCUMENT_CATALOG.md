@@ -1,5 +1,76 @@
 # Non-archived document catalog
 
+## December 7 repository review
+
+The [file-by-file value register](DOCUMENT_VALUE_REVIEW.tsv) covers the
+566 Git-tracked Markdown, text, HTML, PDF, and workbook documents and the
+license in the checkout at `a802b80`. It includes archived documents and
+plain-text evidence attachments. Each row records the file's role, proposed
+disposition, rationale, review depth, size and SHA-256. The scan used the
+current working copies of tracked files. It includes no untracked runtime
+files, source code, CSV or TSV datasets, logs, or archive payloads.
+
+The review combines a full-file text scan with editorial review of the
+main entry points, experiment contracts, and likely superseded plans.
+It extracted both ACFR PDFs and inspected worksheet XML for all three
+workbooks. The role assignments for evidence and archived series use their
+contents and bundle context. The review does not recalculate workbook
+models, independently validate experimental claims, or provide a manual
+line-by-line critique of every evidence attachment.
+
+| Disposition | Documents |
+|---|---:|
+| Keep as evidence | 359 |
+| Keep available | 151 |
+| Keep in the archive | 30 |
+| Review for supersession | 15 |
+| Trim navigation | 5 |
+| Reconcile links or authority | 5 |
+| Candidate to archive after reconciliation | 1 |
+
+The [next-session plan](NEXT_SESSION_PLAN.md) is the live queue and records
+the remaining supersession and deduplication work. The [original December 3
+plan](archive/NEXT_SESSION_PLAN_2026-12-03.md) is preserved verbatim. Five of
+its proposed files are now written by `ReportingPass`. The separately
+invoked `NigpLabelExtract` writes the NIGP labels. The open check is whether
+the admitted report set has the files needed for the next AIM exercise.
+
+The checksum scan found 21 byte-identical groups across 51 files, including
+frozen architecture rules, repeated-run receipts and fixture inputs.
+The ARM Q2 development directory now links to the duplicate README
+preserved with the [evidence bundle](../data/test_evidence/q2_arm_development_20261117_v1/README.md).
+The table above and TSV retain the review snapshot before these edits.
+
+### Supersession decisions
+
+All 15 candidates have a scope note. Their paths remain stable for historical references.
+
+| Document | Disposition |
+|---|---|
+| [COST_GRAPH_DESIGN.md](../docs/COST_GRAPH_DESIGN.md) | Retain as dated cost-model design. Use the December CCP evidence for measured workload comparisons. |
+| [IDENTITY_RECOVERY_V1_DESIGN.md](../docs/IDENTITY_RECOVERY_V1_DESIGN.md) | Retain the recovery design as legacy evidence. Use the opaque-IPID gates and current Track D status for new runs. |
+| [MILM_DESIGN.md](../docs/MILM_DESIGN.md) | Retain as an AIM design and mechanism record. Use the next-session plan for the current exercise and evidence boundaries. |
+| [PAPER_2_TRACK_C_INSERTION_DRAFT.md](../docs/PAPER_2_TRACK_C_INSERTION_DRAFT.md) | Retain as a parked manuscript draft. Track C status records the owner’s decision. |
+| [PHASE_TWO_GENERATION_CKB_PROPOSAL.md](../docs/PHASE_TWO_GENERATION_CKB_PROPOSAL.md) | Retain as design history. Use QUICKSTART and the current synthetic launcher for repeatable execution. |
+| [REPORTING_PASS_DESIGN.md](../docs/REPORTING_PASS_DESIGN.md) | Retain for the November expanded profile and fixture contract. The opaque-IPID topology and reporting lane gate govern the newer path. |
+| [STREAM_LAYER_EVOLUTION_AND_ALLOCATION_FEEDBACK_PLAN.md](../docs/STREAM_LAYER_EVOLUTION_AND_ALLOCATION_FEEDBACK_PLAN.md) | Retain as a design backlog. Use the next-session plan for Phase 2 work. |
+| [TEST_DESIGN.md](../docs/TEST_DESIGN.md) | Retain the original experiment definitions. Use the approved CCP pilot plan and current track status for the December workload and evidence. |
+| [TEST_DESIGN_TRACK_C_BERKA.md](../docs/TEST_DESIGN_TRACK_C_BERKA.md) | Retain the frozen Track C protocol and results. Track C is parked. |
+| [THREE_MODEL_EXPERIMENT_PLAN.md](../docs/THREE_MODEL_EXPERIMENT_PLAN.md) | Retain the November decisions. Use the live plan to freeze revised Q2 before the matched evaluation. |
+| [ZENODO_ARCHIVE_PLAN.md](../docs/ZENODO_ARCHIVE_PLAN.md) | Retain as the November publication and metadata receipt. Use QUICKSTART for source acquisition. |
+| [CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md](../docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md) | Retain the staged design and decisions. S3 and later run evidence in the AIM and CCP status pages govern implementation claims. |
+| [CODEX_PHASE2_WORKING_LIST.md](../tracks/D-experiment/CODEX_PHASE2_WORKING_LIST.md) | Retain the owner-requested proposal journal in place. Use the next-session plan for current work. |
+| [MEMBER_REPO_EDITING_PLAN_2026-11-14.md](../tracks/D-experiment/MEMBER_REPO_EDITING_PLAN_2026-11-14.md) | Retain as the manuscript handoff record. The current engineering queue is in the next-session plan. |
+| [PHASE2_PLAN.md](../tracks/D-experiment/ccp/PHASE2_PLAN.md) | Retain the December 3 owner decisions and design context. Use CCP status for completed work and the next-session plan for the remaining sequence. |
+
+### Duplicate dispositions
+
+The ARM Q2 README was consolidated. The remaining 20 groups in the snapshot
+are fixture-local inputs, configuration values, or evidence and launch snapshots.
+Their copies stay with their consuming fixtures or independently retained receipts.
+
+### Earlier catalog
+
 [MILM design](MILM_DESIGN.md) defines the proposed typed metric and linked drill-down experiment.
 Added2026-11-17: [Stream evolution and allocation feedback](STREAM_LAYER_EVOLUTION_AND_ALLOCATION_FEEDBACK_PLAN.md)
 — design_only roadmap for layers03–05/99, reusable allocation iterations,
