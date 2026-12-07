@@ -1,5 +1,33 @@
 # Track D / CCP: Cost and capability measurements
 
+**Month-end comparison.** The owner requested a new four-configuration
+run requiring monthly opening, movement and closing outputs. The
+[pass plan](../../../docs/CCP_AIM_PILOT_PASS_PLAN.md#month-end-comparison)
+records the retained-state and replay paths. A bounded fixture matched
+96 monthly close receipts across eight ranges. A modified journal failed
+its checksum control before publication. The full launch exercises the
+same approved snapshot and request set at months 6, 12 and 24 with three
+replicates. The new package will be scored separately from the previous
+period-movement comparison.
+
+**2026-12-06 — Measured bounded CCP pilot complete.**
+Commit `b0508c0` ran the 2,000-component FY2036–FY2037 snapshot through
+all four configurations at months 6, 12 and 24. After the first round,
+the same snapshot, shared journals, and request set ran at months 3 and
+18. Each cutoff has three replicates. The supplemental coordinator reused
+the committed preparation catalogs. It carried monthly state on its own
+report schedule, so its monthly posting intervals differ from the first
+round. Both rounds used eight IPID ranges with at most three concurrent
+lanes. The pinned data and engine checks passed before launch.
+
+Both coordinators completed successfully, publishing 60 report receipts,
+15 monthly close parity receipts and 75 request parity receipts. Both
+retained-product and source-replay deliveries were exercised. The combined
+measured sequence ran from 09:13:53 to 11:01:00 MST. Free space finished
+at about 75 GiB, above the 40 GiB reserve. No results were retired.
+Run timings and the per-cutoff summary are under
+`session-run.tmp/ccp-aim-bounded-inputs-20261206/`.
+
 **2026-12-06 — Bounded monthly and AIM pilot.**
 The 2,000-component, FY2036–FY2037 launch candidate is staged with
 69,139 financial source records and PASS on 173 prepared input files.

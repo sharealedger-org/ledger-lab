@@ -105,3 +105,20 @@ new close during the posting pass and preserve a row for prior keys with
 no new movements. Period movement files remain available for the existing
 report basis. A prior state read is a declared incremental posting input;
 it requires no replay of earlier journals and no sort of the prior close.
+
+### Month-end comparison
+
+The owner authorized a month-end run at the same snapshot, eight IPID
+ranges, three lanes and three replicates at months 6, 12 and 24. Keep the
+existing broad report and request workload. Add a required package of every
+month's opening, movement and closing files by IPID and expanded account
+key. Retain inactive accounts from prior closes.
+
+Monthly IL publishes its retained close files. Left wall publishes closes
+from the source replay already charged at each cutoff. Annual IL
+reconstructs requested monthly closes from the ordered journals. Right wall
+prebuilds and retains those products. Price each reconstruction separately.
+It opens each selected journal once and merges the ordered prior close,
+without sorting or producing a second period-movement ledger. Publish the
+package through hard links and compare checksums across all four
+configurations. Reuse committed shared preparation from the first run.
