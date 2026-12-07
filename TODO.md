@@ -1,5 +1,8 @@
 # Ledger Lab To-Do List
 
+Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+The dated backlog below preserves earlier decisions and open items for review.
+
 - [x] 2026-12-02: **MILM first constructed iteration — mechanism check PASS.**
   `MilmFixture` (two held-out program versions from MILM_DESIGN.md §"First constructed iteration"),
   `MilmRanker` (BigDecimal contribution ranking, stable sort, no language prior),

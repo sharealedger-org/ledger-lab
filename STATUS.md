@@ -1,5 +1,14 @@
 # Ledger Lab: Status (read this first)
 
+## Current checkpoint
+
+**2026-12-07 — Research runs paused for repository review and onboarding.**
+The original and month-end CCP workloads are complete. The
+[audit register](docs/VERIFICATION_AUDIT_REGISTER.md#bounded-ccp-results-and-interpretation-december-2026)
+holds their findings. Use the [next-session plan](docs/NEXT_SESSION_PLAN.md)
+for outstanding work and the [contributor guide](CONTRIBUTOR_ONBOARDING.md)
+to orient new contributors. The dated notes below preserve prior checkpoints.
+
 Proposed next MILM iteration and evidence boundaries are documented in [MILM design](docs/MILM_DESIGN.md).
 
 **2026-12-02 15:59 AZT (UTC−07:00) — MILM mechanism check PASS; new corpus run launched (stamp 20261202_154905).**
@@ -187,7 +196,7 @@ This is exploratory, not a replicated cost point or launch admission. See
 | Fixture / lineage | A small declared test dataset / the recorded links from an output back to its source records and rules. |
 | Control / Gold | The separately implemented comparison system / verified reference outputs retained for comparison. |
 
-## Current checkpoint
+## Earlier checkpoints
 
 **2026-12-03 parallelism finding — chainWidth=lanes required for monthly IL:**
 Run `20261203_035700` (PID 7842, TTL type B, `chainWidth=2`, 4 slots) is in progress.

@@ -1,5 +1,7 @@
 # Reporting evidence update for the 00–02 revision — 2026-11-16
 
+**December 7 review.** Retain as the manuscript handoff record. The current engineering queue is in the next-session plan.
+
 **ARM editing entry:** Pull the latest `ledger-lab` main, read this handoff and the
 linked reporting addendum, then follow the `members/research` review protocol
 below. The compact cited execution logs and metrics are versioned here; the large

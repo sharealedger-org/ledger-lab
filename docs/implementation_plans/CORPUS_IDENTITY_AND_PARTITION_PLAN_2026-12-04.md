@@ -1,5 +1,7 @@
 # Corpus identity, contracts, partition and no-sort reporting — plan
 
+**December 7 review.** Retain the staged design and decisions. S3 and later run evidence in the AIM and CCP status pages govern implementation claims.
+
 **2026-12-04 10:50 AZT (UTC−07:00).** Author: Bob (agent), recording owner decisions of this session.
 Status: **plan only. No code changed. Nothing in this file is implemented.** Each step needs its
 `AGENTIC_ARCHITECTURE_GATES.md` entry before code. Companion records: GERS-005 "Revision 2026-12-04"

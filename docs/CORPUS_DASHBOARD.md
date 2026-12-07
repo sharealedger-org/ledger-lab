@@ -28,6 +28,14 @@ bash scripts/dashboard_full_corpus.sh 15    # or 0 for one snapshot
 
 For a generation-only, AIM-only or cleanup-only dashboard, also set `VA_DASHBOARD_CORPUS=0`. For a corpus-only dashboard, set `VA_LOGS` and `VA_OUT`. Their default values match the full-corpus launcher.
 
+For a CCP-only terminal dashboard, point the permanent terminal script
+at the CCP run directory. Its `STATUS` selects the active reporting
+attempt and `times.csv` supplies the completed close-package count.
+
+```bash
+VA_CCP_RUN=/path/to/ccp-run VA_DASHBOARD_CORPUS=0 bash scripts/dashboard_full_corpus.sh 15
+```
+
 ## Stage receipts
 
 The browser shows elapsed times and corpus statistics together in the top

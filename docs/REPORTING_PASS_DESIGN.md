@@ -1,5 +1,7 @@
 # Expanded reporting pass — design and fixture contract
 
+**December 7 review.** Retain for the November expanded profile and fixture contract. The opaque-IPID topology and reporting lane gate govern the newer path.
+
 2026-11-13. Owner authorized design, construction and fixture testing. Exploratory reporting, outside the three Phase 1-comparable corpus measurements. Existing `5v` remains the legacy profile; `5v --reportProfile expanded` selects this reporting topology, followed by `5r` spill reduction. No accounting entries are generated or applied.
 
 ## Falsifiable claim and execution contract

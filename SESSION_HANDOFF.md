@@ -1,3 +1,6 @@
+Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+The dated handoffs below preserve prior decisions and observations.
+
 ## 2026-12-05 10:04:57 AZT (UTC−07:00) — S3 combined fixture verified
 
 Codex ran both identity modes through the Bash financial launcher on a hashed
@@ -753,7 +756,7 @@ Total                         82/82
 
 - Branch: `milm-reporting-views` commit `8cd922e`
 - Architecture gate: `tracks/D-experiment/aim/MILM_REPORTING_VIEWS_GATE.md`
-- Design: `docs/NEXT_SESSION_PLAN.md` (Steps 1–9)
+- Design: [December 3 MILM plan](docs/archive/NEXT_SESSION_PLAN_2026-12-03.md) (Steps 1–9)
 - Corpus output root: `$HOME/workspace/va_fresh_root/output_full/REPORT/`
 
 ---

@@ -12,8 +12,11 @@ retained directly in the archive.
 
 ## First visit from a fresh checkout
 
-1. Read the core terms and current checkpoint in root `STATUS.md`; older dated entries preserve
-   history and are not a queue to execute.
+1. Read [AGENTS.md](AGENTS.md) and [RESEARCH_ORIENTATION.md](RESEARCH_ORIENTATION.md),
+   then the [current checkpoint](STATUS.md#current-checkpoint) and
+   [core terms](STATUS.md#terms-used-on-this-path). Use the checkpoint and
+   your assigned task to choose work from the
+   [next-session plan](docs/NEXT_SESSION_PLAN.md).
 2. Read the overview once, then Track D and only the CCP or AIM status relevant to your task.
 3. Use the task table below to find the next contract or evidence receipt. Do not read the full
    handoff, audit register, or archive by default.
@@ -24,6 +27,20 @@ retained directly in the archive.
    long-pole activity: the current archive is 385 files (about 27.84 GB), and transfer time varies;
    allow time for SHA-256 verification and use an external data root with sufficient free space.
    Preview the selection with the script's `--dry-run` option before starting the transfer.
+
+### Phase 2 evidence and runtime files
+
+- The [CCP evidence](docs/VERIFICATION_AUDIT_REGISTER.md#bounded-ccp-results-and-interpretation-december-2026)
+  is the compact record of what ran and what the timings support. Start there
+  for the results and use its run references when you need exact receipts.
+- `session-run.tmp/` is local runtime storage. A fresh clone gets the
+  tracked contracts, fixtures and evidence summaries. Use the recorded
+  snapshot and build receipts to locate or reproduce the larger outputs.
+- Keep the admitted synthetic inputs, shared IPID journals, close and request
+  receipts, and outputs still needed by AIM. Check downstream references
+  before moving any successful run. The December 7 diagnostic-log archive
+  has a SHA-256 manifest under
+  `session-run.tmp/archive/2026-12-07-retired-diagnostic-logs/`.
 
 ## Why this architecture is being studied
 

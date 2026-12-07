@@ -1,5 +1,7 @@
 # Proposed Phase 2 synthetic generation CKB
 
+**December 7 review.** Retain as design history. Use QUICKSTART and the current synthetic launcher for repeatable execution.
+
 **2026-11-16 design extension:** Use the
 [AIM corpus requirements](PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md) for the new
 self-contained fictional population, disconnected process evidence, tentative

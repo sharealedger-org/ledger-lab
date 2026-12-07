@@ -1,5 +1,7 @@
 # Cost Graph Design — Working Notes
 
+**December 7 review.** Retain as dated cost-model design. Use the December CCP evidence for measured workload comparisons.
+
 **Status:** Updated design conversation, 2026-11-11. Corpus constants and the Mix-graph points were updated the same day to the measured values from the three full 14-year runs (see "Mix graph: model run with measured corpus constants" below). The bowl curves are model output, not measurements.
 **Purpose:** Capture the agreed graph designs, mathematical formulas, and spreadsheet model specifications so reviewers and other researchers have the exact calculated values and equations.
 **Companion:** [`docs/TEST_DESIGN.md`](TEST_DESIGN.md) — CCP/AIM measurement specs that sit underneath these graphs.

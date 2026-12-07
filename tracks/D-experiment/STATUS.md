@@ -1,5 +1,14 @@
 # Track D: Primary research experiment
 
+**2026-12-07 — Repository checkpoint.** Research runs are paused for
+repository review and contributor onboarding. The
+[root checkpoint](../../STATUS.md#current-checkpoint) is the entry point.
+The completed CCP evidence and prepared AIM inputs remain available.
+
+See the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for the current
+Phase 2 sequence. The [document catalog](../../docs/DOCUMENT_CATALOG.md#supersession-decisions)
+records the completed supersession and duplicate review.
+
 **2026-12-06 — Retained corpus comparison queued.**
 Commit `821d774` adds the receipt-based sequence and moves the corpus
 keep-awake assertion before admission. A pinned four-lane launch under

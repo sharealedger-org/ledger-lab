@@ -1,5 +1,17 @@
 # Track D / AIM: AI and financial exploration
 
+See the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for open AIM and Phase 2 work.
+
+**2026-12-07 — Retained report inventory.** The 14-year report under
+`session-run.tmp/full-synthetic-expanded-20261205/report/` has a PASS
+receipt and all five hierarchical AIM CSVs. Its tuple CSV is 204,509,927
+bytes. The extract recorded `labels_missing,1`. The `nle` utility writes
+the separate dated `aRefNigpCSV.txt` reference. Reporting uses the latest
+label per code for `relationships.csv` when the reference is supplied.
+`MilmSession.loadFromReport` builds an in-memory tuple index, so start
+with a bounded smoke test. This review inspected receipts, headers and
+source code. AIM execution and held-back exploration remain open.
+
 **2026-12-05 — AIM stage completed on the 14-year synthetic run.**
 AIM1 emitted evidence for all 14 fiscal years. AIM4 executed against
 168 months and missed its threshold with one available commodity class.
@@ -155,7 +167,7 @@ Accumulators use `var Long` counters + `HashSet[agencyCode]` (~324 distinct valu
 
 **2026-12-03 06:12 AZT (UTC−07:00) — Session complete. MilmSession infrastructure built. Zenodo record 24709912 ready to publish. Next: ReportingPass hierarchical views.**
 
-Session closed. See `docs/NEXT_SESSION_PLAN.md` for the full next-session plan.
+Session closed. See [December 3 MILM plan](../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md) for the full next-session plan.
 
 **What was built this session (2026-12-03):**
 - `MilmTupleIndex` — cross-hierarchy joint distribution, `rank` + `rankWithResidual` (Kepler), `residual` field on `TupleObservation`. 13 tests pass.
@@ -166,7 +178,7 @@ Session closed. See `docs/NEXT_SESSION_PLAN.md` for the full next-session plan.
 - Zenodo record 24709912: 18/18 files uploaded (11.41 GB), ready to publish.
 
 **Key architectural decision:**
-The session infrastructure exposed that `relationships.csv` (3.87M rows) is too large to load raw at interaction time. The fix is a family of pre-aggregated hierarchical views produced during the corpus pass: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv`, `aim_nigp_labels.csv`. Design in `docs/NEXT_SESSION_PLAN.md`.
+The session infrastructure exposed that `relationships.csv` (3.87M rows) is too large to load raw at interaction time. The fix is a family of pre-aggregated hierarchical views produced during the corpus pass: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv`, `aim_nigp_labels.csv`. Design in [December 3 MILM plan](../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md).
 
 **2026-12-03 05:31 AZT (UTC−07:00) — Cross-hierarchy tuple index PASS. 346 tests, 0 failed. New finding: Kaveh Ofogh agency = Dillwyn Correctional Center.**
 

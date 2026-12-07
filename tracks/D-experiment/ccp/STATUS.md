@@ -1,13 +1,21 @@
 # Track D / CCP: Cost and capability measurements
 
-**Month-end comparison.** The owner requested a new four-configuration
+The December 7 repository review archived retired diagnostic logs locally.
+The completed CCP runs and snapshot references were retained for AIM and
+Phase 2 review.
+
+**Month-end comparison complete.** Three replicates at months 6, 12 and
+24 passed all nine four-way month-end checksum comparisons and 45 request
+comparisons. See the [timings and interpretation](../../../docs/VERIFICATION_AUDIT_REGISTER.md#bounded-ccp-results-and-interpretation-december-2026).
+
+The owner requested a new four-configuration
 run requiring monthly opening, movement and closing outputs. The
 [pass plan](../../../docs/CCP_AIM_PILOT_PASS_PLAN.md#month-end-comparison)
 records the retained-state and replay paths. A bounded fixture matched
 96 monthly close receipts across eight ranges. A modified journal failed
-its checksum control before publication. The full launch exercises the
+its checksum control before publication. The full run exercised the
 same approved snapshot and request set at months 6, 12 and 24 with three
-replicates. The new package will be scored separately from the previous
+replicates. The audit scores this package separately from the previous
 period-movement comparison.
 
 **2026-12-06 — Measured bounded CCP pilot complete.**
@@ -25,7 +33,8 @@ Both coordinators completed successfully, publishing 60 report receipts,
 retained-product and source-replay deliveries were exercised. The combined
 measured sequence ran from 09:13:53 to 11:01:00 MST. Free space finished
 at about 75 GiB, above the 40 GiB reserve. No results were retired.
-Run timings and the per-cutoff summary are under
+The [tracked timing CSVs](../../../data/test_evidence/ccp_20261206) mirror
+the OneDrive Gold snapshot. The local runtime artifacts are under
 `session-run.tmp/ccp-aim-bounded-inputs-20261206/`.
 
 **2026-12-06 — Bounded monthly and AIM pilot.**
