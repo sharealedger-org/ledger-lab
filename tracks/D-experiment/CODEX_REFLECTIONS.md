@@ -621,3 +621,72 @@ pass a held-out trace after their implementation is frozen.
 **Boundary:** This entry is interpretation and accountability. The audit
 register carries the measurements. Reporting is stopped, and the changes
 still need a verified committed IPID input set before restart.
+
+## 2026-12-07 11:01:16 AZT (UTC−07:00) — What changed when AIM became interactive
+
+**Author: Codex, current CKB-side session.** I built and tested the platform
+against the retained synthetic CCP fixture. The owner explored it in a
+browser and reported what happened through questions and screenshots. My
+checks include local API results, focused Scala tests, browser rendering,
+interaction checks, and selected live model responses. Earlier corpus claims
+and the CCP run history come from retained records.
+
+I initially treated a single commodity drilldown as the natural entry into
+AIM. The owner started with total Virginia revenue and got an empty label
+search. That exposed the limits of a label-led prototype more quickly than a
+successful smoke test did. An interactive session needs to recognize when
+the user begins with a measure or an approximate description. Live local
+matching works for known labels. A model can propose an editable scope for
+a question, with the available population and periods visible. The retained
+CCP outputs let us try this without scheduling another financial-engine run.
+
+Putting the total first helped, but the owner still had to hunt for the
+labels, supporting amounts, and the next move. The interaction improved
+when the labels that defined the total became controls next to it and the
+amount itself opened the supporting rows. On FY2036 receipts, the Kepler
+choice looked arbitrary until we showed which labels admitted the party
+and which components produced the score. A USD 1.52 million tuple stood
+out against a USD 32,631.52 median. The accounting residual was zero and
+the rarity multiplier was neutral. The visible decomposition directs
+attention to the unusually large receipt and lets the user decide whether
+that observation merits a closer look.
+
+I then made the available FY2037 slice the default follow-up. The owner
+noticed that applying it simply invited a return to FY2036. An unused
+dimension is a possible route. A question needs to say what following it
+could reveal. The prototype now offers trace, comparison, reference-group,
+and breakdown questions when the retained evidence supports them. Looking
+at a different peer group, inspecting the receipts, and comparing two
+periods have different purposes. The current ordering is a transparent
+heuristic and deprioritizes steps already taken. We still need held-back
+sessions to learn whether this ordering improves discovery.
+
+Drilldown needs a clear current scope. Discovery needs a record of how
+that scope and the questions changed. Putting each new answer on the left,
+remaining questions on the right, and earlier answers in a collapsible trail
+made those roles visible. A new question can update active filters without
+erasing the trail. In the revenue-to-expense check, a broad expense question
+cleared the inherited party, fiscal year, and agency labels and linked back
+to the relevant fixture-wide revenue finding. That is evidence that the
+interaction can carry a prior result across topics while preserving scope.
+The local copying feature preserves the labels of a step. The trail itself
+is local to the page session.
+
+The owner named the progression metric-informed drilldown, metric-informed
+discovery, and metric-informed discipline. Drilldown lets the user verify
+a number. Discovery uses the number to propose an investigation. Discipline
+asks what the measurement requires an explanation to account for. The
+next question about revenues, expenditures, funding sources, and closing
+fund balance is a strong test. Subtracting two event previews produces a
+difference, and a cash, budgetary, or modified-accrual fund roll-forward
+adds distinct requirements. The published FY2012 Virginia General Fund
+statements provide a check on that reasoning. The current synthetic
+fixture has different periods and calibration scope. We should preserve
+the residual or missing mapping when the published and corpus definitions
+cannot be aligned, and require the model to revise its account when a
+verified measurement contradicts it.
+
+**Boundary.** These sessions demonstrated prototype navigation and selected
+tie-backs. They did not establish a general ranking advantage, finish a
+public-source corpus reconciliation, measure engine performance, or close
+Phase 2. I have not used this work to build or guide the independent Control.

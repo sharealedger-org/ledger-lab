@@ -4,6 +4,67 @@ December 7, 2026. Read-only inventory of the retained reports, receipts and
 current Scala readers. The [next-session plan](NEXT_SESSION_PLAN.md) holds the
 execution sequence.
 
+## MILM capabilities
+
+| Capability | Role |
+|---|---|
+| **Metric-informed drilldown** | The selected labels define a measure. The measure opens its supporting rows and reconciliation. |
+| **Metric-informed discovery** | The measured values and available evidence help rank what to explore next. Guided Discovery is the interface for this capability. |
+| **Metric-informed discipline** | For a broader question, ask what the measured evidence requires us to rule out, qualify, or revise. Make the proposed answer, expected observations, and observed discrepancies visible across successive turns. |
+
+The next design exercise is to take a larger question and state an answer
+that would have measurable consequences. Check those consequences against
+independently defined controls, comparable slices, and the supporting rows.
+Preserve material discrepancies across turns so the model can revise the
+account or explain the remaining evidence gap. Define what the comparison
+measures and which differences would require a revision before evaluating
+the response. A Kepler rank can direct attention to evidence. The relevant
+financial measure and its scope determine what conclusions it can constrain.
+
+## First metric-informed discipline case
+
+Ask what remains in fund balance after revenues and expenditures, where
+the funding came from, and whether the result agrees with a published
+Virginia control. Require a fund, period, population, currency, accounting
+basis, and measure definition for each result.
+
+In the retained FY2036–FY2037 fixture, the debit-side Revenue receipt
+and Expense payment previews differ by USD -5,328,542.66. That is a
+difference between two selected event families. The fund-balance test
+needs signed classifications of revenues and expenditures, opening and
+closing balances, other financing sources and uses, and any reported
+adjustments. Inspect the retained movement and balance histories for
+eligible entries and controls. In this fixture, modeled FY2036 and FY2037
+use FY2008 and FY2009 nominal movement calibration, respectively. Those
+calibration totals are for accepted movements across agencies and funds.
+A whole-ledger zero-sum control tests balanced accounting, while the
+fund-balance question requires a scoped roll-forward.
+
+Virginia's FY2012 General Fund offers an independently published control
+for the reasoning. On the modified-accrual basis, revenues exceed
+expenditures by USD 369.390 million. Net other financing of USD 201.746
+million produces a USD 571.136 million increase. The restated opening
+deficit of USD 58.777 million yields a USD 512.359 million closing
+balance. The budget-basis close is USD 1,683.412 million. Six published
+adjustments total USD -1,171.053 million and bridge that close to modified
+accrual. The [verified anchor manifest](../data/acfr_anchors/ACFR_FIXTURE_MANIFEST.md)
+identifies both source tables and their matching basis. This is a
+published control for the method, with a separate year and population
+from the synthetic CCP fixture.
+
+For a public-source exercise, let AIM find the official table, preserve
+the URL, printed page, fund, period, basis, column, and units, and propose
+mappings for revenue by source and financing by type. Compare the
+extracted values with the retained anchors and evaluate the roll-forward
+using exact arithmetic. For any corpus-to-public comparison, require an
+explicit scope match or a sourced bridge for each discrepancy. A
+calibration target measures agreement with the generator's control.
+An independently sourced number can test coverage once the scope aligns.
+Preserve any unclassified residual as an open finding. The Virginia
+Department of Accounts [Cardinal revenue reports](https://www.doa.virginia.gov/reports/Truth_in_Revenue/index.shtml)
+are another source for agency, fund and account attribution in their
+published periods.
+
 ## What the retained outputs support
 
 | Retained output | What to exercise | Evidence boundary |

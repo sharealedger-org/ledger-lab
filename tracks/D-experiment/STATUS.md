@@ -4,6 +4,8 @@
 repository review and contributor onboarding. The
 [root checkpoint](../../STATUS.md#current-checkpoint) is the entry point.
 The completed CCP evidence and prepared AIM inputs remain available.
+The interactive MILM checkpoint is in the [session handoff](../../SESSION_HANDOFF.md#2026-12-07--milm-interactive-checkpoint).
+The next platform work is the [fund-balance discipline case](../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#first-metric-informed-discipline-case).
 
 See the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for the current
 Phase 2 sequence. The [document catalog](../../docs/DOCUMENT_CATALOG.md#supersession-decisions)
