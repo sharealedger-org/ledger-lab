@@ -1,6 +1,77 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-10 04:02 AZT (UTC−07:00) — AIM design approved; plan for the Scala and execution session
+
+**Author: Bob (agent session, Dec 9–10 2026).** Commit `ecc2d52` holds the AIM docs. This entry adds what was decided after
+it and the plan for the next session. Read in this order: `docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`,
+`docs/AIM_GENERATOR_V3_GATE.md`, `docs/AIM_RUN_PLAN.md`. **No Scala has been changed. No financial workload has been run.**
+
+### Owner decisions since the 02:46 entry (all 2026-12-10)
+1. **Approved:** the v3 generator gate and the run plan, with the proposed structure (12 agencies, 8 commodity classes, 20% null
+   vendors, 300 pairs, 40% signalled exits, wording groups) as the starting values. Owner may change numbers before launch.
+2. **Reassigned activity: off** for AIM (gate §4.7).
+3. **Event-history view approved** in the existing posting-side `5v` pass (gate §4.8). SJE-derived outputs come from posting,
+   not reporting. Columns are generic, not tuned to the planted mechanism. Arrival delay is **not** assumed available (no
+   available-date column in the SJE); planted patterns use event count, size dispersion and timing only.
+4. **Prior test runs on this machine only**, may take hours; proposed 8-hour cap, small encoder with a classification head
+   (run plan §7). A null at that scale is not a null for large models; say so in any write-up.
+5. **No cut-down calibration run.** The bounded fixture tests the code and controls; one full 14-year run produces the result.
+6. **Many view variants in the one posting-side pass**, defined before the run. Marginal cost per view is **not** being
+   measured; it only matters near tens of millions of rows, which is useless for training, so keep every view learner-sized.
+   Choosing among the views still uses the in-run development/confirmation hash split (run plan §2b) so the reported score is
+   not the best of many on the same rows.
+7. **Scale is not a worry** for detectability: the data is ours, informed by Virginia and not constrained by it. The risk
+   paragraph about detectable effect sizes was removed from the run plan. Disk is not the constraint.
+8. **Receipts retained:** 72 small files (576 KB) from six `session-run.tmp` directories are tracked at
+   `data/test_evidence/synthetic_run_receipts_20261210/`. The owner is clearing disk (target about 450 GB free, keeping Gold and
+   code). I did not delete anything and did not inspect `va_fresh_root/output_full` (136 GB) or `va_control_root` (26 GB).
+
+### Corrections to earlier claims (do not repeat the old numbers)
+- The "about 80 minutes whole chain" and "62 s views pass" figures were from the **10,000-component** run (4.8M records read,
+  2% of Virginia). Scale reference is run plan §2a: 10,000 components 103 s views wall; 40,000 components 658 s and 57 min corpus
+  wall; Virginia 224M records 26 to 34 min views and 2h16m to 3h12m corpus wall.
+- `view_vendor_year_survival.csv` rows are vendor-**months** in a monthly run (raw `YYYY/MM` key), not vendor-years. The new
+  events view needs its own Virginia fiscal-year key with the monthly profile as columns (gate §4.8).
+- The 2026-12-02 Virginia run (`run_20261202_082648`) has a views pass of about 2 hours and no `corpus_end`. Not investigated.
+
+### Plan for the Scala and execution session
+Order matters; stop at each gate.
+1. **Read first:** `AGENTS.md`, `RESEARCH_ORIENTATION.md`, `STATUS.md`, `tracks/D-experiment/aim/STATUS.md`, the three AIM docs
+   above. Confirm the build: `cd 02-foundation/va_pipeline && sbt -batch compile` and the existing tests pass before editing.
+2. **Freeze the v2 regression baseline:** record the manifest hashes for a named small v2 fixture so v3 changes can be shown not
+   to alter v2 output byte for byte (gate §7.1).
+3. **Define the view menu in the gate (§4.8) before coding.** Grains (vendor-year, agency-year, agency-commodity-year),
+   horizons (1/2/3 prior years), resolutions (annual, quarterly, 12-month profile), compact and wide column sets, amount
+   bucketing (raw, log, rank), eligibility and split flag columns. Owner reviews the list. Every view stays learner-sized.
+4. **Implement the generator** (`02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/`):
+   new `AimStructureV3.scala`; widen the variability check at `PhaseTwoCorpus.scala` line 28; vendor entry and exit at line
+   86; agency, fund, program, commodity class and wording at lines 224 to 228; active-component weights in
+   `PhaseTwoCalibration.scala` lines 45 to 72 and `PhaseTwoLifecycle.scala` lines 43 to 108; reference-bundle rows in
+   `SyntheticReferenceBundle.scala`. Truth sidecars under `private/aim_truth_v3/` only. v2 behaviour must not change.
+5. **Implement the views** in `CKBViews.scala` (`closeGroup` line 310, `VendorYearAcc` line 150), using Virginia fiscal year for
+   the year key. Extend `CKBViewsSpec.scala`. Row-count control against the existing vendor-year view.
+6. **Tests:** add specs for every gate §7 control. Add the five must-fail cases (run plan §4: F1 pair totals off by 0.01; F2 unknown
+   agency; F3 budget off by one cent; F4 truth file in an engine path; F5 v2 seed change).
+7. **Fixture `aim-v3-fixture-1`:** run positive and must-fail; record the pass-plan comparison and stage times. **Stop and show the
+   owner the receipt before the full launch.**
+8. **Owner confirms before launch:** component count (recommended 40,000), the proposed thresholds in run plan §6 and §7, the 8-hour
+   Prior cap, the 70/30 vendor split. Disk must be cleaned first.
+9. **Full run:** generation, then the existing engine and posting-side views. Reporting is **not required** for AIM (run plan §2),
+   but confirm per script which paths each AIM Python script reads. Start Loss analysis as soon as views commit.
+10. **Loss test first** (no language model), then the Prior learnability and step-time check, then the Prior arms within the cap.
+11. **Update** the track pages and audit register with results. Register AIM2 once. Timestamp every entry from the clock.
+
+### Still open
+- Exact scale (component count) and the proposed numbers above.
+- The final view menu (step 3).
+- Python scripts for AIM selection and the Prior arms are not written. Python approval covers post-engine work only; describe each
+  script to the owner before writing it, per AGENTS.md.
+- The `AIM_RETAINED_OUTPUTS_ASSESSMENT.md` link in `tracks/D-experiment/aim/STATUS.md` is broken (pre-existing).
+
+### Uncommitted at the time of this entry
+The run plan edits above and this entry. Everything before them is in `ecc2d52`. Six older commits in `ledger-lab` are not pushed.
+
 ## 2026-12-10 02:46 AZT (UTC−07:00) — AIM reframed as two tests, separated from CCP; generator redesign next
 
 **Author: Bob (agent session, Dec 9–10 2026).** Orienting record:
