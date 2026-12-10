@@ -1,5 +1,7 @@
 # Paper 3 addition: fictional source generation method and evidence
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 **Current scope and sequence:** Results below validate the synthetic addition
 alone. Owner requests a preparation commit, reboot, then one fresh integrated
 raw transformation/posting/reporting run and a separate validated-results commit.

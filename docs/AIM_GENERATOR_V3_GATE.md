@@ -1,5 +1,15 @@
 # Architecture Gate Declaration: AIM Generator v3 (`component-variability-v3`)
 
+
+> **PARKED 2026-12-10 — AIM1–5 closed by owner decision; this gate is not being implemented.** Kept as a record, not
+> deleted. Its §3 sizing (12 agencies, 8 classes, 10,000 components) describes an abandoned pure-synthetic corpus and is
+> stale: the test corpus is real Virginia supplemented by synthetic data. The "APPROVED" status below is the status
+> when written and does not authorise work now. **CLOSED to AIM development sessions** (it states planted mechanisms);
+> see the AIM Blindness Rule in [`AGENTS.md`](../AGENTS.md). The learner-facing views are in
+> [`AIM_VIEW_CONTRACT.md`](AIM_VIEW_CONTRACT.md).
+
+
+
 **Written:** 2026-12-10 02:50 AZT (UTC−07:00), clock read at writing. **Author:** Bob (agent session).
 **Gate required by:** [`AGENTIC_ARCHITECTURE_GATES.md`](AGENTIC_ARCHITECTURE_GATES.md).
 **Status:** APPROVED by owner 2026-12-10 (gate, run plan, `view_vendor_year_events.csv` in the existing view pass, reassigned activity off, this machine only for the Prior test). Scale and signal strength use the *proposed* values unless the owner changes them. No Scala has been written under it. Items marked **OWNER** need a decision before
@@ -119,62 +129,12 @@ The Prior test needs wording that predicts the outcome in the training window an
 into the corpus and conflicts with planted agency structure. **Owner decision 2026-12-10: off for AIM** (no `reused`
 input). If ever included, it is a separate declared population excluded from planted-structure controls.
 
-### 4.8 Event-history view (gap found 2026-12-10; **owner approved adding it to the existing pass, 2026-12-10**)
+### 4.8 Learner-facing views (moved 2026-12-10)
 
-The Loss test needs per-vendor-year event-history features. The existing `view_vendor_year_survival.csv` has only total
-amount, order count and modal class, so it cannot carry them. Reading ledger detail in Python would add a physical pass,
-which AGENTS.md forbids without approval.
-
-**Approved:** one aggregation-only view, `view_vendor_year_events.csv`, emitted by the existing step `5v` view pass
-(Scala, same ordering and inputs as the other views, no new sort and no new detail read). One row per (vendor, Virginia
-fiscal year, July to June), with the monthly profile inside the row (see the grain note below). Perspectives aggregate only, so this fits the layer rules. Cost: a small increase in `5v` output and one more
-control (row count equals the vendor-year view's row count). The file must contain no truth fields.
-
-**Columns are generic descriptors, not tailored to the planted mechanism:** event count, mean and spread of line amount,
-largest-line share, active-month count, first and last active month, and the change from the prior year of each. If the
-view were built to expose exactly what the generator plants, recovering it would prove nothing.
-
-**Arrival delay is not assumed available.** The `5v` input schema (`CKBViews.scala` lines 43–53, and a sample
-`SortedJE` row) carries one date column (col 24, the order or accounting date) and no available-date column. Until a
-check shows otherwise, planted patterns use event count, size dispersion and timing only, and delay is dropped from
-the Loss features and from §4.1 and §4.4. Adding a date column to the SJE would be a TTL change and needs its own approval.
-
-**Grain note (found 2026-12-10).** `view_vendor_year_survival.csv` is keyed on the raw column-22 value. In a monthly run that is
-`YYYY/MM`, so its rows are vendor-**months** (v2 has 169 distinct values: 14 years x 12 months + header), not vendor-years. Only
-`present_next_year` uses the Virginia fiscal year. The events view must therefore define its own year key: **Virginia fiscal
-year (July to June), derived with `virginiaFiscalYear`, with the 12-month profile as columns.** That makes the wide set natural,
-and one row is one vendor-year, as the Loss test needs. The survival view stays unchanged.
-
-**Implementation point:** `CKBViews.closeGroup()` (line 310) already holds one vendor's rows by year while the key group is
-open, so per-vendor-year event statistics fit in the existing accumulator, `VendorYearAcc` (line 150), with bounded
-state per vendor. The current view counts `COMMITMENT` debit rows only. The new view uses the same event definition,
-which is a PO-event history, not the payment history.
-
-**Placement (owner note, 2026-12-10): SJE-derived outputs come from the posting-side view pass, not from reporting.**
-The existing `5v` in `scripts/run_full_corpus.sh` (`views_pass`) reads `SortedJE*` from the posting output and writes to
-`corpus/VIEWS`. It is not the reporting-stage `5v` in `run_reporting.sh`, which reads the expanded Instrument Ledger. The new
-view is added to the posting-side `5v` (`CKBViews`, inputs `--viewInPaths`). It is not added to the reporting profile. The pass
-starts when every prep has committed and overlaps posting. The view adds columns to that single pass. Its cost depends on
-scale: **about 103 s at 4.8M records (10,000 components) and about 26 to 34 minutes at 224M records (Virginia)**. See the
-scale table in the run plan §2a. Do not use the small-scale figure for the full corpus.
-
-**Column budget (owner approved, 2026-12-10).** Two column sets from the same accumulator, both generic and task-agnostic:
-- **Compact set:** about a dozen columns, sized so a tuple record fits about 64 tokens: key columns (`vendor_id`,
-  `vendor_surrogate_key`, `fiscal_year`), event count, total and mean line amount, largest-line share, active-month count,
-  first and last active month, and the prior-year value of event count and total.
-- **Wide set:** the full 12-month profile of event count and amount, plus the compact set. Used by the Loss test's
-  structured learner. It is wider so the learner is not limited to summaries chosen by the author.
-
-Both sets are written to the one file (wide columns after the compact ones), so there is one pass and no second file to
-reconcile. The Prior arms render text only from the compact columns.
-
-**Rerun policy (owner direction, 2026-12-10).** The posting-side view pass is cheap at synthetic scale (about 2 minutes at 10,000 components, about 11 minutes at 40,000; run plan §2a) and about 26 to 34 minutes at Virginia scale. A further targeted question
-that needs new SJE-derived columns may add a view and rerun this pass over the committed `SortedJE*`, without re-running
-generation, TTL or posting. Each rerun is a **physical pass**: it needs owner approval under AGENTS.md, a recorded reason, the
-expected cost, and a receipt naming the committed inputs it read. Targeted views are declared before use, are task-agnostic
-unless the owner approves otherwise in writing, and are not tuned after looking at model results. This keeps broad data access
-and targeted outputs apart: the broad file stays the default for learners, and targeted views are named, bounded and
-owner-approved one at a time.
+The event-history view and the view menu are now in [`AIM_VIEW_CONTRACT.md`](AIM_VIEW_CONTRACT.md). That contract contains no
+planted-structure content so that AIM development sessions may read it (AGENTS.md, AIM Blindness Rule). This gate may not be
+read by a development session. The owner approved `view_vendor_year_events.csv` in the existing posting-side `5v` pass on
+2026-12-10. The pass adds no sort and no detail read.
 
 ## 5. Changes needed in existing files
 
@@ -189,7 +149,7 @@ Verified against the current code on 2026-12-10. v2 behavior must not change.
 | `PhaseTwoCheck.scala` line 35 | no change expected. Per (year, family) envelope must still equal the budget exactly | Control |
 | Synthetic reference bundle | add agency, fund, program, object, NIGP rows | `standardizeAndSort` agency map |
 | New `AimStructureV3.scala` | lifecycle, agency, class, pairs, wording, truth writer | One place for planted logic |
-| `CKBViews.scala` (`closeGroup`, `VendorYearAcc`) | add `view_vendor_year_events.csv` (§4.8), owner approved 2026-12-10 | Event-history features without a new pass |
+| `CKBViews.scala` (`closeGroup`, `VendorYearAcc`) | add `view_vendor_year_events.csv` ([`AIM_VIEW_CONTRACT.md`](AIM_VIEW_CONTRACT.md) §6.1), owner approved 2026-12-10 | Event-history features without a new pass |
 | New specs | see §7 | Controls |
 
 ## 6. Where it sits (CKB placement and materialization)

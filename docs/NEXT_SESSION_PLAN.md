@@ -1,5 +1,9 @@
 # Next session
 
+**2026-12-10 — AIM1–5 closed by owner decision.** The MILM goal is now the focus: can MILM surface things the
+Instrument Ledger or SJE stream shows that a posted (GL) approach hides? See the top entry of
+[`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Fold it into item 1 below rather than running it beside it.
+
 **2026-12-07 — Research runs are paused for repository review and onboarding.**
 Use the [root checkpoint](../STATUS.md#current-checkpoint) and
 [contributor guide](../CONTRIBUTOR_ONBOARDING.md) to orient a new session.
@@ -21,7 +25,7 @@ The owner will resume research runs.
    The platform already supports drilldown and Guided Discovery. Keep the
    held-back evaluation separate from this exploratory case, and let
    observed access or accounting gaps guide proposals for engine work.
-2. **Decide whether to measure repeated intra-month use.** After AIM, assess
+2. **Decide whether to measure repeated intra-month use.** (AIM is closed; this no longer waits on it.) Assess
    whether a bounded comparison varying query frequency and reuse against
    the same arrivals would change interpretation of the CCP cost curves.
    Use the [retained CCP findings](VERIFICATION_AUDIT_REGISTER.md#bounded-ccp-results-and-interpretation-december-2026).

@@ -1,5 +1,7 @@
 # Corpus identity, contracts, partition and no-sort reporting — plan
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 **December 7 review.** Retain the staged design and decisions. S3 and later run evidence in the AIM and CCP status pages govern implementation claims.
 
 **2026-12-04 10:50 AZT (UTC−07:00).** Author: Bob (agent), recording owner decisions of this session.

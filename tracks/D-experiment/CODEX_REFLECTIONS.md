@@ -1,5 +1,7 @@
 # Codex reflections on the CKB experiment
 
+> **MIXED, partly CLOSED to AIM development sessions (2026-12-10).** Parts of this document state generator or planted-mechanism detail. Read only the sections a task names and stop at such detail. See the AIM Blindness Rule in AGENTS.md.
+
 ## Purpose and authorship
 
 Owner-requested journal, maintained only by Codex working on the CKB side. Other agents should leave entries unchanged and offer comments through their own records. Future Codex contexts must identify themselves and distinguish inherited records from firsthand observations. This is an authorship convention, not an access-control mechanism.

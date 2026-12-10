@@ -178,6 +178,8 @@ A Kepler-scored version of this scan would additionally weight any vendor×year 
 8. NIGP 94874 identification: determine what commodity type is associated with the physician's $341M commitment. The live gate reveals the agency is Dillwyn Correctional Center — a Department of Corrections facility. A physician with $341M at a prison facility under NIGP 94 (Medical/Health) in a single fiscal year warrants investigation.
 9. Cross-instrument co-movement ranker: given a partial tuple (agency, commodity class), surface all vendor×year cells with anomalous cross-hierarchy scores — the "inventory/loss" analog.
 10. Python tuple model: train on (nigpClass, event, agencyName, year) → predict amount quantile; score held-out cells; validate that the model's prediction error correlates with the tuple anomaly score from the Scala index.
+11. **Goal (owner, 2026-12-10): what the IL or SJE stream shows that a posted (GL) view hides.** Three levels (constructed, real-data labelling, blind recovery) are specified in the top entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Level 2's visibility criterion may serve as item 6's falsifiable criterion.
+
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 

@@ -8,9 +8,10 @@ The original and month-end CCP workloads are complete. The
 holds their findings. Use the [next-session plan](docs/NEXT_SESSION_PLAN.md)
 for outstanding work and the [contributor guide](CONTRIBUTOR_ONBOARDING.md)
 to orient new contributors. The dated notes below preserve prior checkpoints.
-**2026-12-10 02:46 AZT (UTC−07:00) — AIM reframed as two tests and separated from CCP.**
-Read [`docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md) first for AIM work.
-The next step is a generator redesign gate and a run plan, both not yet written; see the top entry of
+**2026-12-10 — AIM1–5 closed by owner decision; focus moves to MILM.**
+See [`docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md) §0. Closure means not
+pursued further; evidence states are unchanged. The generator gate and run plan are parked. The test corpus is
+real Virginia supplemented by synthetic data. The goal for MILM work is in the top entry of
 [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md). CCP results are unchanged and are not tied to AIM runs.
 
 
@@ -58,11 +59,7 @@ Three gate items implemented this session against the SYNTHETIC_SOURCE_POPULATIO
 1. **Typed instrument schema** (`standardizeAndSort.scala`).
    `typedFallbackInstId` resolves APA expenditure rows that miss the VendorMaster to deterministic instrument IDs by object class (11→`PB`, 13→`IS`, 14→`IT`, 15→`CA`). `typedFallbackRevInstId` resolves every revenue row that misses the VendorMaster to a stable `RS`-prefixed ID keyed on `agency|sourceKey`. Both wired into `buildExpensePairs` and `buildRevenuePairs`. `UNKNOWN_INST` is now a true last resort, not the default for all non-vendor expense rows and all revenue rows.
 
-2. **Population A — `SyntheticPayrollPrep.scala`**.
-   Streams real APA expenditure CSVs, identifies payroll batch rows by VENDOR_NAME prefix, groups by AGENCY×OBJ_2DIGIT×MONTH, decomposes each batch total into N synthetic employee records with deterministic `PE`-prefixed IDs (via `StablePartyIdentity.opaque`). Control: sum(employee amounts per batch key) = real batch total (tolerance 0.01). Writes `VA_APA_EXP_SYNTHETIC_FY{YYYY}.csv` and `employee_truth.csv` sidecar. Step `spp` registered.
-
-3. **Populations B+C — `SyntheticRevenuePrep.scala`**.
-   Streams real APA revenue CSVs, filters to 6 high-signal instruments (employer withholding, estimated income, motor vehicle, deeds of conveyance, recording deeds, deeds of trust), decomposes monthly aggregates into synthetic remitters with `RS`-prefixed IDs. Control: sum(remitter amounts per SOURCE×MONTH) = real aggregate. Writes `VA_APA_REV_SYNTHETIC_FY{YYYY}.csv` and `remitter_truth.csv` sidecar. Step `srp` registered.
+2. **Populations A, B and C (synthetic payroll and revenue preparation)** implemented 2026-12-01; implementation detail moved to the restricted archive [`docs/restricted/SESSION_HANDOFF_AIM_GENERATOR_ARCHIVE.md`](docs/restricted/SESSION_HANDOFF_AIM_GENERATOR_ARCHIVE.md) (closed to AIM development sessions).
 
 4. **APA CSV parser fix** (`apaCsv` in `standardizeAndSort.scala`).
    Changed from `CSVFormat.DEFAULT` → `CSVFormat.RFC4180`. Fixes 23M misidentified vendor rows where a comma inside a quoted OBJECT_NAME or FUND_NAME field (e.g. `"LAUNDRY & LINEN SERVICES, NEC"`) shifted VENDOR_NAME and all columns to the right, causing either a schema_width reject or a wrong VendorMaster lookup. `RFC4180` = strict `""` doubling only, no backslash escape. Regression guard added (ApaTtlSpec Test 10).
@@ -109,10 +106,10 @@ Two gaps remain: (2) eVA→VA vendor ID crosswalk missing; (3) three-model exper
 
 **2026-12-01 08:27 AZT (UTC−07:00) — AIM-v1 engine admission run COMPLETE:**
 All 14 financial years (FY31–FY44) and `AimRetentionCheck` CKB gate passed.
-375,634 vendors checked, 0 archetype-retention failures. Build `aim-v1-e4faf2c`,
+375,634 vendors checked, 0 retention-check failures. Build `aim-v1-e4faf2c`,
 229 s total wall. `VALIDATION_COMPLETE` at `session-run.tmp/aim_v1_run_20261201/`.
 Owner direction: synthetic AIM corpus enhances the Phase 2 foundation; it does not
-replace the Virginia corpus. Next: owner decision on how eVA archetype signals connect
+replace the Virginia corpus. Next: owner decision on how eVA signals connect
 to Phase 2 financial outputs for AI training.
 See [Track D / AIM](tracks/D-experiment/aim/STATUS.md).
 

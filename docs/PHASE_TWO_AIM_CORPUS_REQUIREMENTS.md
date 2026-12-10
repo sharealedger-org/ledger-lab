@@ -1,5 +1,7 @@
 # Synthetic corpus requirements for AIM inquiry and outcome evaluation
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 The [constructed MILM fixture](MILM_DESIGN.md) checks quantity-sensitive prediction and linked drill-down. The full-scale eVA preparation below addresses the separate information-loss experiment.
 2026-11-16. Status: `active — generation design finalized 2026-12-01`.
 Owner direction and proposed experimental requirements for Phase 2 preparation,

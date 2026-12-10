@@ -112,15 +112,16 @@ preserved raw events, not from pre-aggregated balances.
 
 **Read `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md` for detail.**
 
+> **2026-12-10: AIM1–5 closed and the corpus rescoped to Virginia supplemented by synthetic data. Items 2 and 3 below are stale** (the eVA crosswalk and the three-model experiment are no longer the plan). Kept as a record.
 1. **Reference tables empty.** Fund, Object, Program, Source dimension tables
    have 0 rows. Every corpus run has numeric codes where names should be.
    Real tables are in Zenodo record 24709912 (uploading). Populate `data/`
    once published, then rerun reporting on the full corpus.
 
-2. **eVA→VA vendor ID crosswalk missing.** The eVA behavioral archetypes
+2. **eVA→VA vendor ID crosswalk missing.** The eVA behavioral profiles
    (26,838 vendors with real Q1/amendment/lag profiles) use eVA entity codes.
    The Virginia corpus uses 9-digit Virginia vendor numbers. No join exists.
-   The archetypes cannot enrich the 100M-record corpus until this crosswalk
+   They cannot enrich the 100M-record corpus until this crosswalk
    is built.
 
 3. **The three-model experiment has not been run.** This is the core Paper 2

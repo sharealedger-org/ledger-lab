@@ -1,5 +1,7 @@
 # External Reference Data
 
+> **MIXED, partly CLOSED to AIM development sessions (2026-12-10).** Historical entries in this file name eVA behavioural archetype classes and synthetic-population design. Do not use them as specification; stop at such detail. See the AIM Blindness Rule in AGENTS.md.
+
 Downloaded 2026-12-01. These files are **dimensional scaffolding** for the
 AI-substrate corpus generation slice. They are not consumed by the financial
 engine and are not part of any measured CKB path.

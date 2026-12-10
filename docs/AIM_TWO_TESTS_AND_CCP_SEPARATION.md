@@ -5,6 +5,38 @@ direction of 2026-12-09/10. This is the orienting record for AIM. Read it before
 the Q2 development log or the AIM track page. It does not close any research phase and does not upgrade
 any audit state.
 
+## 0. AIM scope: closed 2026-12-10
+
+**Owner decision, 2026-12-10 (recorded by Bob, agent session): AIM1–AIM5 are closed. They are not pursued further.**
+The owner's words: "we're wasting time on AIM. Let's close those tests and focus our energy elsewhere."
+Closure is a scope decision. It upgrades nothing and verifies nothing. Evidence states are unchanged:
+
+| Test | State (unchanged) | Last recorded result |
+|---|---|---|
+| AIM0 | closed | not reopened |
+| AIM1 | partially_verified | Non-injectivity counts in all 14 years (FY2012: 17,163 ledger keys hold multiple patterns). Not predictive superiority. |
+| AIM2 | subsumed; never ran under its locked protocol | Exploratory sMAPE 0.230–0.238 against 0.182 for naive last-year. |
+| AIM3 | partially_verified | Commitment-only C = 0.7527; balance-only 0.7683; combined 0.7761 (provisional). |
+| AIM4 | never ran to its locked STL method | Q4-ratio proxy FAIL (2 of 5 classes). Not a verdict. |
+| AIM5 | verified for its narrow test | Precision 1.0 on 312 matches. |
+
+What the closure means for the rest of this page:
+
+- **Corpus.** The test corpus is real Virginia (about 224M SJE records, FY2003–FY2016) supplemented by synthetic data.
+  Virginia supplies realism and prevalence; the synthetic part supplies known-answer cases.
+- **Parked, not deleted.** [`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md) and [`AIM_RUN_PLAN.md`](AIM_RUN_PLAN.md)
+  are parked. Their scale, disk and timing figures describe an abandoned pure-synthetic design and are stale.
+- **Focus.** The continuing work is MILM: can it identify, in simple ways, things the Instrument Ledger or SJE stream
+  shows that a posted (GL) approach hides? See the MILM goal entry at the top of
+  [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md) and [`MILM_DESIGN.md`](MILM_DESIGN.md).
+- **Loss and Prior** remain the model-test framing in §2. Sections 2–4 below are history and design context, not an
+  active work order.
+- **Monograph.** The monograph (outside this repository) cites AIM1 and AIM3. It was not edited. The owner decides
+  whether those citations change.
+- **CCP** is separate and final, with separate runs (§5).
+
+
+
 ## 1. Why this page exists
 
 Across several sessions AIM accumulated one blended question ("does the information posting discards help
@@ -71,7 +103,7 @@ The 14-year synthetic run (`session-run.tmp/full-synthetic-expanded-20261205/`, 
 
 The data design did not anticipate these tests. The generator is not frozen. The redesign gate
 declaration ([`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md)) and the run plan
-([`AIM_RUN_PLAN.md`](AIM_RUN_PLAN.md)) were written 2026-12-10 as **drafts, not approved**. Both list the owner
+([`AIM_RUN_PLAN.md`](AIM_RUN_PLAN.md)) were written 2026-12-10 as **drafts, not approved**, and are now parked (§0). Both list the owner
 decisions still open.
 
 ## 5. CCP is separate from AIM

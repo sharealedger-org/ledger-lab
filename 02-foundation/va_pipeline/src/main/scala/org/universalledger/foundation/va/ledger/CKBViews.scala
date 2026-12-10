@@ -100,6 +100,17 @@ package org.universalledger.foundation.va.ledger
 //        fund_id = transCenterID (col 13); populated on payment rows.
 //        object_code = transProjectID (col 14); populated on payment rows.
 //
+//    PLANNED, NOT IMPLEMENTED (AIM generator v3; owner approved the events view 2026-12-10; the other two
+//    are a draft menu awaiting owner review).  Design: docs/AIM_VIEW_CONTRACT.md §6.
+//    All three are keyed on Virginia fiscal year (virginiaFiscalYear), not on the raw column-22 value, so a
+//    monthly run does not turn them into month-grain tables as View B and View C are.  Event definition is
+//    the View B definition (COMMITMENT debit rows).  No truth fields and no arrival-delay column.
+//      View E  view_vendor_year_events.csv        (vendor, fiscal_year): compact and wide column sets
+//      View F  view_agency_year_events.csv        (agency, fiscal_year)
+//      View G  view_agency_class_year_mix.csv     (agency, nigp_class_3digit, fiscal_year)
+//    Same pass and same ordering as A–D: no new sort and no new detail read.  Until implemented, the
+//    "four view files" statements in this header remain the accurate description of the code.
+//
 //    Materialization: one merge pass, no spill.  Views A, C, D are bounded maps over their declared keys;
 //    View B is streamed per vendor key group.  The completed-vendor set used by the split-group guard is
 //    O(distinct vendor IDs) strings.
