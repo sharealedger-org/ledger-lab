@@ -12,7 +12,7 @@ may read it (see the AIM Blindness Rule in [`AGENTS.md`](../AGENTS.md)). The gen
 
 ## 1. Purpose
 
-The Loss and Prior tests, and any MILM comparison of posted versus event evidence, need per-entity event-history features
+The PostLoss and SpotTest tests (formerly Loss and Prior; see [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md)), and any MILM comparison of posted versus event evidence, need per-entity event-history features
 that the existing four views do not carry. This contract declares the added views before any run. Learners read only these
 bounded views and the committed ledgers. They never read ledger detail.
 
@@ -119,3 +119,17 @@ are computed downstream. This is View C re-keyed on fiscal year.
 4. Whether a real or synthetic population label may appear in any view (§5 default: no).
 5. How the menu sizes against real Virginia cardinality (about 247 agencies, about 158 NIGP classes). Check before the first
    fixture run.
+
+## 9. Draft additions for the MILM structural-loss scan (owner direction 2026-12-10; not approved, nothing implemented)
+
+The three views above carry no CAR (vendor-master) attribute and no cell-structure columns. The next MILM scan needs both. The
+requirements, the reason and the open checks are in [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) §7.
+Summary of what is wanted, to be turned into a view declaration before any run:
+
+- **Cell-structure view** per GL cell: event count, gross absolute amount, net amount, largest-event share, distinct instruments,
+  active months. Check first whether step 20 or 21 can emit these with no new physical pass.
+- **Instrument-to-cell link** (bounded) so the IL level can be read per cell.
+- **CAR cuts** per cell per pivot attribute, from a task-agnostic attribute set fixed before results are seen. Name and address
+  fields are not cuts.
+- All §5 rules apply: Virginia fiscal year, raw amounts, task-agnostic, no truth fields, learner-sized, controls declared
+  before use. Any new physical pass needs owner approval under AGENTS.md.

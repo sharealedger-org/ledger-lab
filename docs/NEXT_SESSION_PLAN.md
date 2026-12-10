@@ -1,5 +1,7 @@
 # Next session
 
+**2026-12-10 (later) — PostLoss and SpotTest; MILM structural-loss design.** The MILM goal is now organised as PostLoss (substrate comparison, goes first) and SpotTest (encoding test, uses its best substrate). The IL pivot has not been tested in MILM, and the next scan needs views for it. Read [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) and its §8 plan before item 1 below.
+
 **2026-12-10 — AIM1–5 closed by owner decision.** The MILM goal is now the focus: can MILM surface things the
 Instrument Ledger or SJE stream shows that a posted (GL) approach hides? See the top entry of
 [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Fold it into item 1 below rather than running it beside it.

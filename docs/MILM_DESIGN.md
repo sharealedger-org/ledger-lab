@@ -179,7 +179,7 @@ A Kepler-scored version of this scan would additionally weight any vendor×year 
 9. Cross-instrument co-movement ranker: given a partial tuple (agency, commodity class), surface all vendor×year cells with anomalous cross-hierarchy scores — the "inventory/loss" analog.
 10. Python tuple model: train on (nigpClass, event, agencyName, year) → predict amount quantile; score held-out cells; validate that the model's prediction error correlates with the tuple anomaly score from the Scala index.
 11. **Goal (owner, 2026-12-10): what the IL or SJE stream shows that a posted (GL) view hides.** Three levels (constructed, real-data labelling, blind recovery) are specified in the top entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Level 2's visibility criterion may serve as item 6's falsifiable criterion.
-
+12. **Structural-loss signal, IL pivot cuts and PostLoss/SpotTest (design record, 2026-12-10):** a third MILM input that points to where posting collapsed the most distinguishable events, not tied to any attribute. The IL pivot (CAR cuts) has not yet been tested in MILM, and the next scan needs views to produce those cuts. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md). It also corrects the physician-case reading: at GL grain that cell ranks 4th of 276,640 commitment cells, so the case is a magnitude-in-a-sparse-cell signal, not a within-cell loss signal.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 

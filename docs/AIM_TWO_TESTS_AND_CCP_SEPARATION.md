@@ -29,10 +29,10 @@ What the closure means for the rest of this page:
 - **Focus.** The continuing work is MILM: can it identify, in simple ways, things the Instrument Ledger or SJE stream
   shows that a posted (GL) approach hides? See the MILM goal entry at the top of
   [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md) and [`MILM_DESIGN.md`](MILM_DESIGN.md).
-- **Loss and Prior** remain the model-test framing in §2. Sections 2–4 below are history and design context, not an
-  active work order.
-- **Monograph.** The monograph (outside this repository) cites AIM1 and AIM3. It was not edited. The owner decides
-  whether those citations change.
+- **Renamed 2026-12-10 (owner): Loss is now PostLoss and Prior is now SpotTest.** Both are kept. PostLoss goes first and
+  SpotTest uses its best substrate. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md). Sections 2–4 below
+  keep the old names as history and design context, not an active work order.
+- **Monograph.** The monograph (outside this repository) cites AIM1 and AIM3. It was not edited; the owner has said it is fine as is.
 - **CCP** is separate and final, with separate runs (§5).
 
 
