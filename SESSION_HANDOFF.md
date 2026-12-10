@@ -1,6 +1,49 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-10 15:21:16 AZT (UTC−07:00) — PostLoss and SpotTest; structural-loss signal; IL pivot untested in MILM; view design for the next scan
+
+**Author: Bob (agent session). Session type: DESIGN/INVESTIGATION (generator-blind; read-only queries of the Gold copy, nothing
+written to it).** Full record: [`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md). Read it first. This
+entry is the pointer and the state.
+
+**Owner decisions (direct):**
+1. **Renamed: Loss is PostLoss, Prior is SpotTest.** Both tests are needed. **PostLoss goes first**; SpotTest uses its best
+   substrate (the best MILM output), tested on held-out data.
+2. PostLoss compares **GL, IL balances, IL plus SJE sequence**. The GL is expected to fail at what is needed, and that still has
+   to be shown. The search is for something **systematic and question-free** in MILM, independent of anyone formulating the
+   question. Aim: a theorem for what the data should show structurally when posting hides evidence.
+3. **JPEG framing:** posting is a known encoder, so measure the **degree** of loss per cell as a pointer. Do not detect the
+   mechanism. It is another MILM input beside label ranks and Kepler scoring. Both training readings (feature, target) are useful.
+4. **The signal must be about data structure, not about the vendor.** A cell describable by 1,000 attributes differs from one
+   described by 2.
+5. Owner correction accepted: the permutation counts are **SJE columns**, not the pivot-capable **CAR** attributes. IPID is the
+   join key into the CAR, not one more attribute.
+6. **The IL pivot has not been tested in MILM at all.** The next scan needs more views to produce those cuts, as part of the view
+   design. Recorded in `MILM_STRUCTURAL_LOSS_DESIGN.md` §7 and `AIM_VIEW_CONTRACT.md` §9 (draft).
+7. Keep today's run evidence (it may help decide the next step). The monograph is fine as is. Leaks through Git history or an
+   archive file are not a concern.
+
+**Findings from read-only queries (one case, one year; observations, not results):**
+- **Correction to my earlier wording:** the physician case (vendor `809173805`, FY2014) is **one** $341,120,000 PO line. At GL
+  grain its cell (Dillwyn, COMMIT, object 94874, 2014/06, D) ranks **4th of 276,640** commitment cells. The GL does show the
+  amount. It cannot name the counterparty. The case is a **magnitude-in-a-sparse-cell** signal. A within-cell loss measure scores it
+  zero. The "Level 2" text below should be read with this in mind, and a fourth label (magnitude in a sparse cell) is needed.
+- FY2012 collapse structure from `PERM_TBL2012.csv`: 351,067 of 551,061 GL keys hold more than one event; 109,725 hold more than
+  one distinct instrument; 2,395 hold more than 1,000 events.
+- No `Milm*.scala` reads a vendor-master or CAR attribute. The real CAR is thin (`VendorMaster_full.csv`: 77,153 rows, 10
+  columns, mostly name and address). The 23-column `VendorMaster.csv` has 1,249 rows and its status (real or fixture) is not
+  confirmed. In the retained `expanded-20261113` `reporting_failed` copy, `dimension_attributes.csv` is header-only.
+
+**Not done:** no code or data changed; no profile of the real CAR yet; the IL-refines-GL key check is not done; whether steps
+20 or 21 can emit gross, net and largest-event share without a new pass is not checked. Nothing run. `sbt test` not run.
+
+**Next session (proposal, in `MILM_STRUCTURAL_LOSS_DESIGN.md` §8):** (1) a constructed Level 1 pair with a unit test; (2) counts-only
+profile of `PERM_TBL<yyyy>.csv` and of the real CAR, with the unusualness definition frozen first; (3) check whether the
+Dec 9 survival gain concentrates in high-collapse cells, criterion written first; (4) the view list for the next scan, owner to
+approve before any new physical pass. **Python needs prior owner approval for each new use**; ask whether Scala can do it first.
+
+
 ## 2026-12-10 12:30:36 AZT (UTC−07:00) — AIM1–5 closed; MILM goal: what the IL or SJE stream shows that a posted (GL) view hides
 
 **Author: Bob (agent session). Session type: DESIGN/INVESTIGATION (generator-blind in this entry; it names no planted
@@ -33,7 +76,7 @@ Why it is testable now (direct observations from the code and run outputs):
 - Reference sizes (Gold): 224,072,410 SJE rows, 10,651,908 LDGR rows, 6,433,714 GL keys
   (`data/test_evidence/gold_copy_20261114/MANIFEST.csv`).
 
-### Three levels (proposal; do them in order)
+### Three levels (proposal; do them in order). Superseded in part by the later entry above, see correction in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §4
 
 **Level 1: constructed, no corpus run.** Build two entities with **identical posted totals** and different event histories.
 Show that a ranker over the IL separates them and a GL-grain view cannot. A fixture and a unit test are enough. Extend the

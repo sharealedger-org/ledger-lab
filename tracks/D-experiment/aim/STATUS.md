@@ -437,6 +437,8 @@ single-task tests remain evidence for their stated tasks. See the
 Earlier "Phase 1b" wording is historical; current synthetic work is Phase 2.
 
 
+**2026-12-10 (later) - Next focus: MILM structural-loss design (Bob, agent session).** Loss is now PostLoss and Prior is now SpotTest; both kept, PostLoss first. The IL pivot has not been tested in MILM, and the next scan needs views for it. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](../../../docs/MILM_STRUCTURAL_LOSS_DESIGN.md).
+
 **2026-12-10 - AIM1–5 CLOSED by owner decision (Bob, agent session).** "We're wasting time on AIM. Let's close those
 tests and focus our energy elsewhere." Closed means not pursued further. Evidence states are unchanged: AIM1 and AIM3
 partially_verified, AIM2 subsumed and never run to its locked protocol, AIM4 never run to its locked STL method, AIM5

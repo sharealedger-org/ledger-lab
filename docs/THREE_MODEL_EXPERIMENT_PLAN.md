@@ -1,7 +1,8 @@
 # Three-Model Experiment: Working Plan
 
+> **Renamed 2026-12-10 (owner): Loss is now PostLoss and Prior is now SpotTest.** Both are kept; PostLoss goes first. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md).
+
 **Superseded as a design, 2026-12-10 (owner decision).** The three-model table mixed two questions. The continuing focus is
-two tests:
 
 - **Loss:** posting is lossy. It varies the **substrate** (posted balances versus preserved events) and holds model class,
   task, rows and split fixed. A structured learner is enough; no language model is needed.
