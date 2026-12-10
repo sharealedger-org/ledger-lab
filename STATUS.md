@@ -8,6 +8,12 @@ The original and month-end CCP workloads are complete. The
 holds their findings. Use the [next-session plan](docs/NEXT_SESSION_PLAN.md)
 for outstanding work and the [contributor guide](CONTRIBUTOR_ONBOARDING.md)
 to orient new contributors. The dated notes below preserve prior checkpoints.
+**2026-12-10 02:46 AZT (UTC−07:00) — AIM reframed as two tests and separated from CCP.**
+Read [`docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md) first for AIM work.
+The next step is a generator redesign gate and a run plan, both not yet written; see the top entry of
+[`SESSION_HANDOFF.md`](SESSION_HANDOFF.md). CCP results are unchanged and are not tied to AIM runs.
+
+
 
 The local MILM platform now supports metric-informed drilldown and Guided
 Discovery over the retained CCP fixture. The next platform case is

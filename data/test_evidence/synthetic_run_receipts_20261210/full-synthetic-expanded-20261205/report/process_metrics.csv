@@ -1,0 +1,3 @@
+process_name,pid,wall_seconds,cpu_user_seconds,cpu_system_seconds,peak_working_set_bytes
+extract,,1261,1160.32,133.42,605995008
+reduce,,1,0.90,0.09,67096576

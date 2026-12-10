@@ -1420,6 +1420,12 @@ preserves the full decision/exposure chronology and unaccepted proposals.
 remain CKB-side qualitative context, outside the Control package; no evidence upgrade.
 
 ## Next actions and decisions waiting
+**AIM redesign, 2026-12-10 02:55 AZT (Bob, owner direction):** AIM is two tests (Loss, Prior), separate from CCP, with its
+own corpus run. Draft v3 generator gate and run plan are written and **awaiting owner approval**; no code changed, nothing
+run. See [AIM two tests and CCP separation](../../docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md),
+[v3 gate](../../docs/AIM_GENERATOR_V3_GATE.md) and [run plan](../../docs/AIM_RUN_PLAN.md). CCP results are unchanged.
+
+
 
 **Owner clarification, 2026-11-15 09:26 AZT:** The downloaded VA corpus run is
 complete; retained historical evidence/Gold (including OneDrive) remains the

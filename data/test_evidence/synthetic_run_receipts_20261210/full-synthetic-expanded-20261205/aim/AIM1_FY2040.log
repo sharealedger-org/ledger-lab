@@ -1,0 +1,40 @@
+======================================================================
+AIM1 — Non-injectivity count
+======================================================================
+
+[1] CCP2 Instrument Ledger: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus/FY40/LDGR2040.csv
+  label: CCP2_LDGR
+  key_count: 14286
+  total_distinct_patterns: 111735
+  mean_patterns_per_key: 7.8213
+  max_patterns_per_key: 72
+  keys_with_multiple_patterns: 14286
+  collapse_ratio: 1.0
+
+[2] CCP1 GL output (vendors per GL balance row, via PERM): /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus/FY40/GL2040.csv
+  GL rows with no PERM vendor: 0
+  label: CCP1_GL
+  key_count: 60
+  total_distinct_patterns: 193765
+  mean_patterns_per_key: 3229.4167
+  max_patterns_per_key: 7767
+  keys_with_multiple_patterns: 60
+  collapse_ratio: 1.0
+
+[3] CCP1 Permutation table: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus/FY40/PERM_TBL2040.csv
+  label: CCP1_PERM
+  key_count: 60
+  total_distinct_patterns: 193765
+  mean_patterns_per_key: 3229.4167
+  max_patterns_per_key: 7767
+  keys_with_multiple_patterns: 60
+  collapse_ratio: 1.0
+
+--- Gap summary ---
+  IL keys with >1 distinct pattern  : 14286
+  PERM keys with >1 vendor per key  : 60
+  Gap (IL - PERM)                   : 14226
+  Evidence: non-zero gap confirms non-injectivity
+
+Evidence written -> /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/aim/AIM1_FY2040.csv
+AIM1 complete.

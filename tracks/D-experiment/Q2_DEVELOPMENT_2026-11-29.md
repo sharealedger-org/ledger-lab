@@ -678,3 +678,25 @@ has not occurred. Pattern family/wording/candidate branches are fixed, and
 all inspected test cases are now development evidence. Eight focused tests,
 224 Scala controls, 2,304 independently rescored predictions and exact
 ordinary-score replay support only the stated fixture/selector result.
+
+## 2026-12-10 02:56 AZT (UTC-07:00) - Q2 revision: two tests, substrate removed from the model comparison
+
+**Author: Bob (agent session), recording owner direction of 2026-12-09/10. Design record only; nothing was run.**
+
+1. **Q2 is the Prior test.** The encoding comparison (prose, labeled tuples with numbers as text, native typed quantities)
+   holds evidence, task, rows and split fixed and varies the learner/encoding. It no longer carries the posted-versus-IL
+   substrate comparison.
+2. **The substrate question is the Loss test.** It uses a structured learner on balances versus events and planted pairs
+   with identical posted totals. No language model is needed.
+3. **Forecasting is registered once.** AIM2 and the three-model forecasting task are one test, in the
+   [run plan](../../docs/AIM_RUN_PLAN.md) §6.
+4. **Thresholds are re-declared on the new corpus** and frozen by the owner before the first full run. They are not inherited
+   from the Nov 29 selector pilot (native 99.22%, prose 83.33%, text tuples 77.60%) or the Nov 30 Phase 2 pilot (native
+   63.78%, thresholds missed), which stay as development evidence for their fixtures.
+5. **New requirement from the 2026-12-09 pilots.** The Qwen3-0.6B-Base LoRA pilots did not learn the regression task, so the
+   Prior test uses a classification outcome and a learnability check; a non-learnable arm is inconclusive, not a null.
+6. **Corpus.** The v2 synthetic corpus has vendor churn 0.0% and one agency, class and fund, so it cannot carry the test. A
+   v3 generator with planted wording is drafted in the [gate](../../docs/AIM_GENERATOR_V3_GATE.md) §4.6, not approved.
+
+Records: [`AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](../../docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md). Direct observations: the code
+and run facts in the gate. Inherited: the Q2 pilot numbers above.

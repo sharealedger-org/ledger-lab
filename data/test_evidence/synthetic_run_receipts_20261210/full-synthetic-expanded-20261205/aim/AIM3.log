@@ -1,0 +1,41 @@
+======================================================================
+AIM3 -- Vendor survival: walk-forward windows + hold-out
+======================================================================
+
+Input: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus/VIEWS/view_vendor_year_survival.csv
+  Loaded 392517 rows -> 70000 vendor-fiscal-year records
+  Eligible fiscal years : 2031-2044
+  Last complete FY      : 2044  (outcome observable up to this year)
+
+Observable vendor-years : 65000  present next year 65000  churn 0.0%
+    FY2031: n=  5000  churn   0.0%
+    FY2032: n=  5000  churn   0.0%
+    FY2033: n=  5000  churn   0.0%
+    FY2034: n=  5000  churn   0.0%
+    FY2035: n=  5000  churn   0.0%
+    FY2036: n=  5000  churn   0.0%
+    FY2037: n=  5000  churn   0.0%
+    FY2038: n=  5000  churn   0.0%
+    FY2039: n=  5000  churn   0.0%
+    FY2040: n=  5000  churn   0.0%
+    FY2041: n=  5000  churn   0.0%
+    FY2042: n=  5000  churn   0.0%
+    FY2043: n=  5000  churn   0.0%
+
+Contiguous observable runs : [[2031, 2032, 2033, 2034, 2035, 2036, 2037, 2038, 2039, 2040, 2041, 2042, 2043]]
+Run used                   : FY2031-FY2043 (13 years)
+Locked protocol needs 8 contiguous years for 7 windows; available run gives 11 walk-forward windows (min train 2).
+Traceback (most recent call last):
+  File "/Users/ktwitchell001/workspace/sharealedger/ledger-lab/scripts/fit_vendor_survival_windows.py", line 218, in <module>
+    c_in, _ = auc_perm(y, fit_predict(allm, allm), 0)
+                          ~~~~~~~~~~~^^^^^^^^^^^^
+  File "/Users/ktwitchell001/workspace/sharealedger/ledger-lab/scripts/fit_vendor_survival_windows.py", line 183, in fit_predict
+    clf.fit(sc.transform(X[train_mask]), y[train_mask])
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.13/site-packages/sklearn/base.py", line 1403, in wrapper
+    return fit_method(estimator, *args, **kwargs)
+  File "/usr/local/lib/python3.13/site-packages/sklearn/linear_model/_logistic.py", line 1501, in fit
+    raise ValueError(
+    ...<3 lines>...
+    )
+ValueError: This solver needs samples of at least 2 classes in the data, but the data contains only one class: np.int64(1)

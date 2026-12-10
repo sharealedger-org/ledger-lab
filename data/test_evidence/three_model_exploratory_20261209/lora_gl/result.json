@@ -1,0 +1,19 @@
+{
+  "smape_agency_train_median": 0.1908662212693317,
+  "n_agency_median_rows": 299,
+  "substrate": "gl",
+  "base_model": "Qwen/Qwen3-0.6B-Base",
+  "n_train": 1200,
+  "n_test": 300,
+  "n_parsed": 300,
+  "n_failed_parse": 0,
+  "epochs": 1,
+  "batch": 4,
+  "lr": 0.0002,
+  "max_len": 384,
+  "seed": 42,
+  "train_seconds": 2888.163992166519,
+  "final_loss": 1.882406234741211,
+  "smape_model": 0.9397337025700804,
+  "smape_naive_same_rows": 0.16042266877057754
+}

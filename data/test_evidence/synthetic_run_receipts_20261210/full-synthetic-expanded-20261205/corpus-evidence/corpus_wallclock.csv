@@ -1,0 +1,73 @@
+event,epoch_s,local_time
+# generation_retention=deferred_until_after_aim
+corpus_start,1796499569,2026-12-05 12:39:29
+# years=31,32,33,34,35,36,37,38,39,40,41,42,43,44 lanes=4 periodGranularity=monthly il_layout=expanded
+# ttl_type=B vendor_master=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/generated/inputs/VendorMaster.csv vendor_master_rows=n/a
+# chain_width=4 views_early=Y caffeinate=on
+# git=65922fb dirty_files=0
+# host=Kips-MBP cpus=4 total_kib=16777216 available_kib=8680384 available_source=vm_stat_free_inactive_purgeable usable_kib=8680384 reserve_cpus=0 job_cpus=1 reserve_mib=0 job_allowance_mib=2048 detected_slots=4 shared_slots=4 admission_dir=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/launch-admission
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+chain_start_fy31,1796499679,2026-12-05 12:41:19
+chain_start_fy32,1796499679,2026-12-05 12:41:19
+chain_start_fy33,1796499679,2026-12-05 12:41:19
+chain_start_fy34,1796499679,2026-12-05 12:41:19
+chain_end_fy32,1796499864,2026-12-05 12:44:24
+il_controls_start_fy32,1796499864,2026-12-05 12:44:24
+chain_end_fy34,1796499867,2026-12-05 12:44:27
+il_controls_start_fy34,1796499867,2026-12-05 12:44:27
+il_controls_end_fy32,1796499875,2026-12-05 12:44:35
+chain_start_fy35,1796499875,2026-12-05 12:44:35
+il_controls_end_fy34,1796499884,2026-12-05 12:44:44
+chain_start_fy36,1796499884,2026-12-05 12:44:44
+chain_end_fy31,1796499955,2026-12-05 12:45:55
+il_controls_start_fy31,1796499955,2026-12-05 12:45:55
+il_controls_end_fy31,1796499963,2026-12-05 12:46:03
+chain_start_fy37,1796499963,2026-12-05 12:46:03
+chain_end_fy36,1796499968,2026-12-05 12:46:08
+il_controls_start_fy36,1796499968,2026-12-05 12:46:08
+il_controls_end_fy36,1796499976,2026-12-05 12:46:16
+chain_start_fy38,1796499976,2026-12-05 12:46:16
+chain_end_fy33,1796500023,2026-12-05 12:47:03
+il_controls_start_fy33,1796500023,2026-12-05 12:47:03
+il_controls_end_fy33,1796500033,2026-12-05 12:47:13
+chain_start_fy39,1796500033,2026-12-05 12:47:13
+chain_end_fy37,1796500044,2026-12-05 12:47:24
+il_controls_start_fy37,1796500044,2026-12-05 12:47:24
+il_controls_end_fy37,1796500055,2026-12-05 12:47:35
+chain_start_fy40,1796500055,2026-12-05 12:47:35
+chain_end_fy38,1796500062,2026-12-05 12:47:42
+il_controls_start_fy38,1796500062,2026-12-05 12:47:42
+il_controls_end_fy38,1796500071,2026-12-05 12:47:51
+chain_start_fy41,1796500071,2026-12-05 12:47:51
+prep_all_done,1796500102,2026-12-05 12:48:22
+views_start,1796500110,2026-12-05 12:48:30
+chain_end_fy39,1796500122,2026-12-05 12:48:42
+il_controls_start_fy39,1796500122,2026-12-05 12:48:42
+il_controls_end_fy39,1796500128,2026-12-05 12:48:48
+chain_start_fy42,1796500128,2026-12-05 12:48:48
+chain_end_fy40,1796500138,2026-12-05 12:48:58
+il_controls_start_fy40,1796500138,2026-12-05 12:48:58
+il_controls_end_fy40,1796500144,2026-12-05 12:49:04
+chain_start_fy43,1796500144,2026-12-05 12:49:04
+chain_end_fy41,1796500149,2026-12-05 12:49:09
+il_controls_start_fy41,1796500149,2026-12-05 12:49:09
+chain_end_fy35,1796500174,2026-12-05 12:49:34
+il_controls_start_fy35,1796500174,2026-12-05 12:49:34
+il_controls_end_fy35,1796500180,2026-12-05 12:49:40
+chain_start_fy44,1796500180,2026-12-05 12:49:40
+chain_end_fy42,1796500203,2026-12-05 12:50:03
+il_controls_start_fy42,1796500203,2026-12-05 12:50:03
+il_controls_end_fy42,1796500210,2026-12-05 12:50:10
+views_end,1796500213,2026-12-05 12:50:13
+chain_end_fy43,1796500215,2026-12-05 12:50:15
+il_controls_start_fy43,1796500215,2026-12-05 12:50:15
+il_controls_end_fy41,1796500215,2026-12-05 12:50:15
+il_controls_end_fy43,1796500218,2026-12-05 12:50:18
+chain_end_fy44,1796500230,2026-12-05 12:50:30
+il_controls_start_fy44,1796500230,2026-12-05 12:50:30
+il_controls_end_fy44,1796500233,2026-12-05 12:50:33
+chain_all_done,1796500233,2026-12-05 12:50:33
+views_all_done,1796500233,2026-12-05 12:50:33
+synthetic_financial_checks_start,1796500233,2026-12-05 12:50:33
+synthetic_financial_checks_end,1796500665,2026-12-05 12:57:45
+corpus_end,1796500665,2026-12-05 12:57:45

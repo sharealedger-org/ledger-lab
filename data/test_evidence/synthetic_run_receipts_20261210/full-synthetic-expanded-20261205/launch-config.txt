@@ -1,0 +1,15 @@
+years=31,32,33,34,35,36,37,38,39,40,41,42,43,44
+period_granularity=monthly
+il_layout=expanded
+ttl_type=B
+components=10000
+generation_profile=component-variability-v2
+calibration=reported_annual_calibration
+reused_selection=none
+corpus_output=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus
+corpus_logs=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus-logs
+report_output=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/report
+AIM=deferred
+cleanup=post_AIM
+launch_build=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/frozen-launch/classpath.txt
+generation_build=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/frozen/classpath.txt
