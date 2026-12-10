@@ -1,5 +1,14 @@
 # AIM Run Plan: Loss and Prior tests on the v3 corpus
 
+
+> **PARKED 2026-12-10 — AIM1–5 closed by owner decision; this plan is not being implemented.** Kept as a record, not
+> deleted. Its scale, disk and timing figures describe an abandoned pure-synthetic corpus and are stale: the test
+> corpus is real Virginia (about 224M SJE records) supplemented by synthetic data. The "APPROVED" status below is
+> the status when written and does not authorise work now. **CLOSED to AIM development sessions** (it names planted
+> structure); see the AIM Blindness Rule in [`AGENTS.md`](../AGENTS.md).
+
+
+
 **Written:** 2026-12-10 02:53 AZT (UTC−07:00), clock read at writing. **Author:** Bob (agent session).
 **Status:** APPROVED by owner 2026-12-10 as the plan to implement (thresholds and the 8-hour Prior cap are the *proposed* values; owner may change them before the first full run). Nothing here has been run.
 **Depends on:** [`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md) (what the corpus contains) and
@@ -76,7 +85,7 @@ read, and the 40,000-component rehearsal is about 9%. Reporting and generation t
 **Consequences for this plan:**
 - The earlier "about 80 minutes for the whole chain" applies to the 10,000-component run only.
 - At Virginia scale a posting-side rerun of the view pass is about 30 to 35 minutes, and a full engine run is hours.
-- The cheap-rerun policy (gate §4.8) holds at synthetic scales used for development. It is a 30-minute decision, not a free one, at Virginia scale.
+- The cheap-rerun policy (view contract, `AIM_VIEW_CONTRACT.md`) holds at synthetic scales used for development. It is a 30-minute decision, not a free one, at Virginia scale.
 - Learner inputs stay small at any scale. Survival-view rows were 0.4M, 1.6M and 0.8M across the three points, so selection
   (§7a) works on bounded tables regardless.
 
@@ -125,7 +134,7 @@ Why this is acceptable and what it needs:
    detail read. Marginal cost per view is not being measured (owner decision 2026-12-10): it only matters if a view approaches
    tens of millions of rows, which is useless for training. Keep every view to learner-sized output.
 2. **Declare the view set before launch.** The list of variants (grain, column sets, window lengths, bucketing) goes in the
-   launch receipt with a checksum. Views added after the run need owner approval as a new pass (gate §4.8 rerun policy).
+   launch receipt with a checksum. Views added after the run need owner approval as a new pass (view contract §3 rerun policy).
 3. **Choosing among the predeclared views still needs a held-out set.** Declaring the views before the run fixes the data. It
    does not fix which view we pick after scoring them. Picking the best of many on the same rows gives an optimistic score.
    The risk is narrow (it affects the reported number, not the corpus) and the cost is a hash split we already need:
@@ -280,7 +289,7 @@ The full corpus is too large to hand to any learner, and the Prior arms can take
 is therefore its own declared step. Rules, all frozen before any model is fit:
 
 1. **Learners read bounded views, never ledger detail.** The unit is a vendor-year row. This keeps the selection from
-   adding a physical pass (see gate §4.8: the event-history columns come from a Scala view in the existing view pass).
+   adding a physical pass (see the view contract: the event-history columns come from a Scala view in the existing view pass).
 2. **Loss test: no selection.** The structured learner takes every eligible vendor-year (about 0.4M vendor-months at 10,000
    components and 1.6M at 40,000, so the events view's vendor-years are fewer still; `HistGradientBoosting` handles this in minutes). Eligible means observable next year and at least two active
    years of history.
@@ -301,7 +310,7 @@ is therefore its own declared step. Rules, all frozen before any model is fit:
    change to the rule after a fit is a deviation and is logged with the reason.
 10. **Receipt.** The selection manifest (vendor ids, split, stratum, N) and its checksum go in the launch receipt. It is
     written by a Python script reading only the bounded view, in minutes.
-11. **Learner-ready columns come from the existing view pass and must be task-agnostic.** The events view (gate §4.8)
+11. **Learner-ready columns come from the existing view pass and must be task-agnostic.** The events view (view contract, `AIM_VIEW_CONTRACT.md`)
     carries the same key columns as the survival view (`vendor_surrogate_key`, so splits reuse it) and generic per-year
     descriptors. It must not carry precomputed task answers, planted-mechanism indicators or truth. The text records for
     P and T and the typed record for N are rendered from the same view row, so the evidence is identical by construction.

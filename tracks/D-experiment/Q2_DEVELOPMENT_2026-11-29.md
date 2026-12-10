@@ -1,5 +1,7 @@
 # Q2 development: Paper 1 progression and Phase 2 readiness
 
+> **MIXED, partly CLOSED to AIM development sessions (2026-12-10).** Parts of this document state generator or planted-mechanism detail. Read only the sections a task names and stop at such detail. See the AIM Blindness Rule in AGENTS.md.
+
 ## 2026-11-29 11:41:53 AZT (UTC-07:00) - Three-axis channel framing and five-configuration design approved
 
 **Author:** Copilot, recording direct owner discussion and decisions on 2026-11-29.

@@ -1,11 +1,19 @@
 # Three-Model Experiment: Working Plan
 
-**Partly superseded, 2026-12-10.** The three-model design mixes two questions. The owner split it into a **Loss** test
-(substrate: posted versus events; structured learner) and a **Prior** test (language-prior effect; encoding varies, evidence
-fixed). Read [AIM two tests and CCP separation](AIM_TWO_TESTS_AND_CCP_SEPARATION.md), the draft
-[v3 generator gate](AIM_GENERATOR_V3_GATE.md) and [run plan](AIM_RUN_PLAN.md) first. D1–D9 below apply to the Prior test only
-where the run plan restates them. The Posted-FineTune versus IL-FineTune comparison is no longer a model test. AIM2 and the
-forecasting task are registered once.
+**Superseded as a design, 2026-12-10 (owner decision).** The three-model table mixed two questions. The continuing focus is
+two tests:
+
+- **Loss:** posting is lossy. It varies the **substrate** (posted balances versus preserved events) and holds model class,
+  task, rows and split fixed. A structured learner is enough; no language model is needed.
+- **Prior:** a pretrained language model follows wording rather than economics. It varies the **learner and encoding**
+  (prose, labeled tuples, native typed quantities) and holds the evidence fixed.
+
+The corpus is Virginia supplemented by synthetic data (see AGENTS.md). The monograph's Gap 1→2 is the Loss test and its Gap 2→3 is
+the Prior test; neither is restated as a three-model comparison. The Posted-FineTune versus IL-FineTune comparison is no longer
+a model test. Decisions D1–D9 below are retained as history and apply to the Prior test only where the
+[run plan](AIM_RUN_PLAN.md) restates them. AIM2 and the forecasting task are registered once. Read
+[AIM two tests and CCP separation](AIM_TWO_TESTS_AND_CCP_SEPARATION.md) first; the [view contract](AIM_VIEW_CONTRACT.md) names
+the learner-facing views. The [generator gate](AIM_GENERATOR_V3_GATE.md) is closed to AIM development sessions.
 
 **December 7 review.** Retain the November decisions. Use the live plan to freeze revised Q2 before the matched evaluation.
 

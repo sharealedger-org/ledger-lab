@@ -166,6 +166,9 @@ AIM2 and CCP5 but is not a primary Paper 2 result.
 
 ## 5 — AIM0–AIM5 Table
 
+> **2026-12-10: AIM1–5 closed by owner decision, not pursued further.** The "Not yet run" cells in the last column are
+> stale; see [`CURRENT_RESULTS.md`](CURRENT_RESULTS.md) §5 for what ran and its status. No evidence state changed.
+
 **Role clarification (2026-11-05):** AIM1, AIM3, and AIM4 are the primary Paper 2 Part 1
 illustrations — they make the information-destruction claim concrete. AIM2 and AIM5 have
 reduced primary-result status (see §4 above). The three-model experiment — Posted-FineTune,

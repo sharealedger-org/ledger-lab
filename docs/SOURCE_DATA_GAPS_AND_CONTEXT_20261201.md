@@ -1,5 +1,7 @@
 # Source Data Gaps and Context — 2026-12-01
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 **Author:** Bob (agent session, 2026-12-01 session 7)
 **Purpose:** Record gaps in source data usage identified during the AIM-v1 work.
 These gaps have been present for weeks and affect how broadly the AI training

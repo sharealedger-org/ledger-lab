@@ -4,6 +4,18 @@ Start with the [December CCP findings](#bounded-ccp-results-and-interpretation-d
 for current cost-curve evidence and the [next-session plan](NEXT_SESSION_PLAN.md)
 for open Phase 2 work.
 
+
+## 2026-12-10 AIM1–5 closed by owner decision (no evidence-state change)
+
+**Evidence state: unchanged for every test.** Author: Bob (agent session), recording the owner's decision: "we're wasting
+time on AIM. Let's close those tests and focus our energy elsewhere." Closed means not pursued further. It does not
+verify, upgrade or contradict anything. States stand as recorded: AIM1 `partially_verified`; AIM2 `subsumed`, never run
+to its locked protocol; AIM3 `partially_verified`; AIM4 never run to its locked STL method (Q4-ratio proxy FAIL is not
+a verdict); AIM5 `verified` for its narrow test; AIM0 closed. The v3 generator gate and run plan are parked. The
+monograph cites AIM1 and AIM3; it was not edited. Detail: [`AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](AIM_TWO_TESTS_AND_CCP_SEPARATION.md) §0.
+
+
+
 ## 2026-12-10 02:54 AZT (UTC−07:00) AIM exploratory structured and LoRA pilots (Virginia Gold)
 
 **Evidence state: `exploratory`.** Not Q2 evidence and not a three-model result. Author: Bob (agent session). Records

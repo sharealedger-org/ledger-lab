@@ -1,5 +1,7 @@
 # Track D / AIM: AI and financial exploration
 
+> **MIXED, partly CLOSED to AIM development sessions (2026-12-10).** Historical entries in this file name eVA behavioural archetype classes and synthetic-population design. Do not use them as specification; stop at such detail. See the AIM Blindness Rule in AGENTS.md.
+
 The [local MILM prototype](../../../99-interpretation/milm/README.md)
 launches with `bash scripts/start_milm.sh`. It serves live label matches,
 metric previews, ranked completions, and a supporting relationship view.
@@ -31,8 +33,8 @@ Thinking while the model responds and omits choices that repeat the active
 context.
 The commodity drill-down checks load and totals. Use partial questions,
 ranked completions and evidence inspection for the discovery sessions. See
-the [next-session plan](../../docs/NEXT_SESSION_PLAN.md) for the sequence.
-The [retained-output assessment](../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md)
+the [next-session plan](../../../docs/NEXT_SESSION_PLAN.md) for the sequence.
+The [retained-output assessment](../../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md)
 identifies the first snapshot, platform and engine responsibilities, and scoring.
 
 The owner distinguishes [metric-informed drilldown, discovery, and discipline](../../../docs/AIM_RETAINED_OUTPUTS_ASSESSMENT.md#milm-capabilities).
@@ -245,7 +247,7 @@ Accumulators use `var Long` counters + `HashSet[agencyCode]` (~324 distinct valu
 
 **2026-12-03 06:12 AZT (UTC−07:00) — Session complete. MilmSession infrastructure built. Zenodo record 24709912 ready to publish. Next: ReportingPass hierarchical views.**
 
-Session closed. See [December 3 MILM plan](../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md) for the full next-session plan.
+Session closed. See [December 3 MILM plan](../../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md) for the full next-session plan.
 
 **What was built this session (2026-12-03):**
 - `MilmTupleIndex` — cross-hierarchy joint distribution, `rank` + `rankWithResidual` (Kepler), `residual` field on `TupleObservation`. 13 tests pass.
@@ -256,7 +258,7 @@ Session closed. See [December 3 MILM plan](../../docs/archive/NEXT_SESSION_PLAN_
 - Zenodo record 24709912: 18/18 files uploaded (11.41 GB), ready to publish.
 
 **Key architectural decision:**
-The session infrastructure exposed that `relationships.csv` (3.87M rows) is too large to load raw at interaction time. The fix is a family of pre-aggregated hierarchical views produced during the corpus pass: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv`, `aim_nigp_labels.csv`. Design in [December 3 MILM plan](../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md).
+The session infrastructure exposed that `relationships.csv` (3.87M rows) is too large to load raw at interaction time. The fix is a family of pre-aggregated hierarchical views produced during the corpus pass: `aim_summary.csv`, `aim_by_agency.csv`, `aim_by_vendor.csv`, `aim_tuples.csv`, `aim_residuals.csv`, `aim_nigp_labels.csv`. Design in [December 3 MILM plan](../../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md).
 
 **2026-12-03 05:31 AZT (UTC−07:00) — Cross-hierarchy tuple index PASS. 346 tests, 0 failed. New finding: Kaveh Ofogh agency = Dillwyn Correctional Center.**
 
@@ -434,6 +436,13 @@ single-task tests remain evidence for their stated tasks. See the
 [attributed reflection](../CODEX_REFLECTIONS.md#2026-11-14--native-ai-for-financial-exploration-owners-correction-and-codex-reflection).
 Earlier "Phase 1b" wording is historical; current synthetic work is Phase 2.
 
+
+**2026-12-10 - AIM1–5 CLOSED by owner decision (Bob, agent session).** "We're wasting time on AIM. Let's close those
+tests and focus our energy elsewhere." Closed means not pursued further. Evidence states are unchanged: AIM1 and AIM3
+partially_verified, AIM2 subsumed and never run to its locked protocol, AIM4 never run to its locked STL method, AIM5
+verified for its narrow test. The v3 generator gate and run plan are parked. Corpus is real Virginia supplemented by
+synthetic data. See [§0 of the separation record](../../../docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md). The entry below is
+history.
 
 **2026-12-10 02:55 AZT (UTC-07:00) - AIM redesigned as two tests, separate from CCP (Bob, agent session; owner direction).**
 AIM now means two tests: **Loss** (posting is lossy; varies the substrate; structured learner, no LLM) and **Prior**

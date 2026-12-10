@@ -1,5 +1,7 @@
 # Architecture Gate Declaration: AIM-v1 Engine Admission
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 **Declared:** 2026-12-01
 **Author:** Bob (agent session)
 **Gate required by:** `docs/AGENTIC_ARCHITECTURE_GATES.md` §1

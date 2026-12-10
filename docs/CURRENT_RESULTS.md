@@ -99,7 +99,9 @@ Standard naming convention (2026-11-12):
 
 ## 5. Model tests (Paper 2, part 1: AIM)
 
-These ran as Python scripts on the summary views. **All are provisional.** The input views were built before the final re-run of the chain, and the AIM re-run on the new corpus is pending.
+**AIM1 to AIM5 were closed by owner decision on 2026-12-10 and are not pursued further.** Closure changes no evidence state: the statuses below stand as recorded. The "re-run on the new corpus" that was pending is no longer planned. See [`AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](AIM_TWO_TESTS_AND_CCP_SEPARATION.md) §0.
+
+These ran as Python scripts on the summary views. **All are provisional.** The input views were built before the final re-run of the chain.
 
 | Test | Question | Result so far | Status and caveats |
 |---|---|---|---|
@@ -108,7 +110,7 @@ These ran as Python scripts on the summary views. **All are provisional.** The i
 | AIM3 | Can we predict which vendors stop trading with the state? | Hold-out FY2014 to FY2015: C = 0.7527, permutation p = 0.001. Locked thresholds are C above 0.65 and p below 0.05, so PASS. | `partially_verified`. See below. |
 | AIM4 | Does order timing show a year-end budget pattern? | FAIL: 2 of the top 5 commodity classes show it; the locked rule needs 3. | The script uses a simple Q4 test, not the locked STL method. A FAIL here is not a verdict on the hypothesis. |
 | AIM5 | Can a model tell a misspelled agency name from a different agency? | Precision 1.0 on 312 held-out matches; 12 of 13 unmatched names flagged ambiguous. | `verified` for the stated test. It is data-quality work, not a headline result. |
-| AIM2 | Does knowing what an agency ordered improve expenditure forecasts? | `not run`. | Subsumed by the three-model forecasting task. |
+| AIM2 | Does knowing what an agency ordered improve expenditure forecasts? | `not run` under its locked protocol. Dec 9 exploratory pilot: sMAPE 0.230–0.238 against 0.182 for the naive last-year baseline (not a verdict). | Subsumed by the three-model forecasting task. |
 
 AIM3 caveats, because it is the strongest result:
 

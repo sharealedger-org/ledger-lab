@@ -1,5 +1,7 @@
 # Ledger Lab To-Do List
 
+> **MIXED, partly CLOSED to AIM development sessions (2026-12-10).** Historical entries in this file name eVA behavioural archetype classes and synthetic-population design. Do not use them as specification; stop at such detail. See the AIM Blindness Rule in AGENTS.md.
+
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated backlog below preserves earlier decisions and open items for review.
 

@@ -1,5 +1,7 @@
 # Architecture Gate Declaration: AIM Reporting Lane (labels, dated reference targets, crosswalk)
 
+> **CLOSED to AIM development sessions (2026-12-10).** This document states generator design, planted mechanisms or truth-sidecar detail. See the AIM Blindness Rule in AGENTS.md. AIM1–5 are closed; read only if you are in a generation or investigation session.
+
 **Declared:** 2026-12-03 12:50 AZT (UTC−07:00)
 **Author:** Bob (agent session). Status: **design only. No code, script or schema changed.**
 Live run `20261203_035700` is in the extract stage (`views_start` 08:40:43; no `corpus_end`), so `scripts/`

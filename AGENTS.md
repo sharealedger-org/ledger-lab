@@ -60,14 +60,90 @@ tables), not the first choice for any analytical task.
 work and explicitly receive owner approval before writing any new Python script or adding Python
 logic to an existing script. Do not write Python code speculatively and ask for review afterward.
 
-## Synthetic Workloads Across All Phases
+## Test Corpus: Virginia Supplemented by Synthetic Data
 
-Use the declared synthetic corpus for every new experiment run in every phase.
-Before launch, verify the synthetic generation and assignment manifests and
-confirm that the invoked financial or reporting process consumes the matching
-prepared inputs or their verified committed outputs. Record those identities in
-the launch receipt. If the synthetic inputs are unavailable, resolve the input
-gap before launch. Raw Virginia runs are retained as historical evidence.
+Every new experiment run in every phase uses the declared test corpus: the real
+Virginia corpus (FY2003–FY2016) **supplemented by** declared synthetic
+populations. Virginia supplies realism and prevalence. The synthetic
+supplement supplies cases with known ground truth that a real corpus cannot.
+Keep the two populations separate in provenance, and never report a synthetic
+result as a finding about real vendors, agencies or institutions.
+Before launch, verify the Virginia input manifests and the synthetic
+generation and assignment manifests. Confirm that the invoked financial or
+reporting process consumes the matching prepared inputs or their verified
+committed outputs. Record those identities in the launch receipt. If either
+input set is unavailable, resolve the gap before launch. Earlier raw Virginia
+runs and earlier synthetic-only runs are retained as historical evidence; they
+are not the baseline for new AIM work.
+
+### AIM Blindness Rule
+
+AIM **development** sessions must not read the synthetic generation process.
+Development means building or changing AIM feature builders, views consumed by
+learners, selection or split rules, labels, test cases, scoring scripts, models
+or thresholds. Investigation sessions (running a declared run, verifying
+controls, auditing, reporting) are not development.
+
+A development session must not open:
+
+- generator source and configuration: `PhaseTwoCorpus`, `PhaseTwoCalibration`,
+  `PhaseTwoLifecycle`, `AimStructure*`, `Synthetic*Prep`, `ReassignedRouting`,
+  and the generation configs and `structure_manifest.csv`;
+- truth sidecars under `private/`, such as `aim_truth_v3/`,
+  `event_truth.csv`, `employee_truth.csv` and `remitter_truth.csv`;
+- design documents that state the planted mechanisms, effect sizes, pair
+  rules, wording groups or exit classes (for example
+  `docs/AIM_GENERATOR_V3_GATE.md`).
+
+
+Closed files (named explicitly; each carries a banner). A development session
+must not open these, and an investigation that opens one becomes a generation
+or investigation session:
+
+- `docs/restricted/` (all files, including the verbatim generator entries moved
+  out of `SESSION_HANDOFF.md`);
+- `docs/AIM_GENERATOR_V3_GATE.md`, `docs/AIM_RUN_PLAN.md`,
+  `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md`,
+  `docs/SOURCE_DATA_GAPS_AND_CONTEXT_20261201.md`,
+  `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`,
+  `docs/tds-evidence/phase2-generation-paper3/README.md`;
+- `tracks/D-experiment/aim/EVA_SOURCE_PREP_GATE.md`,
+  `SYNTHETIC_SOURCE_POPULATIONS_GATE.md`, `AIM_V1_ADMISSION_GATE.md`,
+  `AIM_REPORTING_LANE_GATE.md`;
+- `tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md` and
+  `tracks/D-experiment/CODEX_REFLECTIONS.md` (mixed: read only the sections a
+  task names, and stop at generator or planted-mechanism detail);
+- `02-foundation/va_pipeline/.../corpus/AimRetentionCheck.scala`, which
+  side-loads `eva_source_truth.csv` and is truth-aware code.
+
+`STATUS.md`, `RESEARCH_ORIENTATION.md` and `SESSION_HANDOFF.md` are required
+reading. Their generator entries were moved to `docs/restricted/` on
+2026-12-10, so they now carry only pointers. `TODO.md`, `data/external/README.md`
+and `tracks/D-experiment/aim/STATUS.md` still hold historical entries that name
+eVA archetype classes; each has a MIXED banner. Treat those entries as history,
+not specification, and stop at such detail. AIM1–AIM5 were closed on
+2026-12-10, so the rule's live use is
+for any later test that plants known cases in the synthetic supplement
+(for example the MILM Level 3 recall test): whoever develops the scoring stays
+blind to where the cases are.
+
+
+
+Development sessions work from committed outputs (views, ledgers, reports),
+the declared view and column contracts (`docs/AIM_VIEW_CONTRACT.md`, which holds
+no planted-structure content), and a frozen test protocol that states arms,
+splits and thresholds but not planted mechanisms. `docs/AIM_RUN_PLAN.md` is
+**not yet cleared** for development sessions: it still names planted pairs,
+signalled exiters, null vendors, the wording groups and the mix-shift link.
+Until it is split into a blind-readable protocol and an evaluation-only part,
+treat it as closed to development. A development session that finds mechanism
+detail in any document it was allowed to read stops and reports the leak. A session
+that has read generator internals is a generation or investigation session and
+must not then build labels, cases or learners. Record which kind of session it
+is in the handoff entry. Truth is read only by an evaluation step after
+predictions are frozen and written to a hash-checked file. Where a plan needs
+truth to choose evaluation membership, a separate evaluation step does so
+and hands over only the resulting identifiers.
 
 ## Elapsed Time Is Always a Priority
 
@@ -189,7 +265,7 @@ Before accepting a change, verify:
 2. No financial logic moved into orchestration scripts.
 3. SJE lineage, balancing, rule identity, and effective dates remain explicit.
 4. Sort boundaries and memory/materialization assumptions are documented.
-5. The change preserves comparable engine measurements across cost-curve runs.
+5. The change preserves comparable engine measurements across cost-curve runs. AIM development has not read generator internals or truth sidecars (AIM Blindness Rule).
 6. Generated output is consumed by the declared downstream process; same-process execution alone is not evidence of CKB placement.
 7. The unchanged baseline fixture and a named new workload both pass the required architecture gates.
 8. The elapsed-time review identifies the critical path and justifies material
