@@ -115,11 +115,6 @@ copied to `data/test_evidence/`, since docs link to them.
 **Space for the v3 run (estimate from the rehearsal, not measured for v3):** about 63 GB for generated plus corpus, and about 91
 GB more if reporting runs. A 40,000-component run therefore fits in about 150 GB.
 
-**What the fixture cannot tell us: whether the planted effects are detectable at the chosen scale.** Without a calibration
-run, set effect sizes by arithmetic before launch: expected signalled exiters, pair count and null-vendor count at the chosen
-component count, and the minimum detectable effect those numbers allow at the Loss thresholds in §6. Record that arithmetic
-in the launch receipt. If the planted effect is below detectability, the run is wasted, so this is the main risk of skipping calibration.
-
 ## 2b. Many views, one pass, held-out confirmation
 
 Owner direction: the cost of an extra view is very small, so emit **many design variants of the learner views in the one
@@ -127,18 +122,18 @@ posting-side `5v` pass**, and choose among them as we learn. The outputs already
 
 Why this is acceptable and what it needs:
 1. **Same pass, not a new one.** All views are accumulated in the existing pass over `SortedJE*`. No new sort and no new
-   detail read. Marginal cost per view is **unmeasured**: the fixture and the first full run must record per-view output bytes and
-   `5v` elapsed time against the v2 baseline (103 s at 4.8M records; 658 s at 19M). Treat "very small" as a hypothesis until then.
+   detail read. Marginal cost per view is not being measured (owner decision 2026-12-10): it only matters if a view approaches
+   tens of millions of rows, which is useless for training. Keep every view to learner-sized output.
 2. **Declare the view set before launch.** The list of variants (grain, column sets, window lengths, bucketing) goes in the
    launch receipt with a checksum. Views added after the run need owner approval as a new pass (gate §4.8 rerun policy).
-3. **Selection needs a held-out set the choice never sees.** With one corpus, choosing a view after looking at results is
-   forking paths. The fix is a split inside the one run, frozen before launch:
+3. **Choosing among the predeclared views still needs a held-out set.** Declaring the views before the run fixes the data. It
+   does not fix which view we pick after scoring them. Picking the best of many on the same rows gives an optimistic score.
+   The risk is narrow (it affects the reported number, not the corpus) and the cost is a hash split we already need:
    - **Development vendors:** a fixed hash share of vendors (*proposed* 70%) plus years up to the validation window. All view
      comparison, design choice and threshold tuning use only these.
    - **Confirmation vendors:** the remaining hash share, and the last two outcome years. Touched **once**, after the view
      and learner choices are frozen and written to a file with a checksum.
-   - Report every view tried and its development score, not only the chosen one. The number of variants is part of the result,
-     because more variants means more chance of a lucky pick on development data.
+   - Report every view tried and its development score, not only the chosen one.
 4. **Planted cases fall in both halves** by construction (gate §4.4 and §4.5), so confirmation retains pair members, signalled
    exiters and null vendors.
 5. **Task-agnostic rule still applies** (§7a item 11): variants differ in design, not in precomputed answers.
