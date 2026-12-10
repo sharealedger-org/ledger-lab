@@ -1,0 +1,18 @@
+task,arm,metric,value,status,n_test,note,split,seed
+forecast,posted_gl,smape,0.23005387802255375,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,posted_gl,rmse,238701737.64964423,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,il_same_features,smape,0.23192918146389216,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,il_same_features,rmse,202082564.44149452,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,il_full,smape,0.23844847093279542,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,il_full,rmse,198824414.71109143,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,naive_last_year,smape,0.18200116825432042,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,naive_last_year,rmse,136879373.12304482,scored,486,,train FY2010-2013 / test FY2014-2015,42
+forecast,il_full_minus_posted_gl,smape,0.008394592910241666,scored,486,"ci95=[-0.00193823,0.0184067] cluster=agency boot=500",train FY2010-2013 / test FY2014-2015,42
+forecast,il_same_features_minus_posted_gl,smape,0.001875303441338405,scored,486,control: expected ~0,train FY2010-2013 / test FY2014-2015,42
+forecast,il_full_minus_posted_gl,rmse,-39877322.9385528,scored,486,"ci95=[-1.24704e+08,3.6231e+07] cluster=agency boot=500",train FY2010-2013 / test FY2014-2015,42
+forecast,il_same_features_minus_posted_gl,rmse,-36619173.2081497,scored,486,control: expected ~0,train FY2010-2013 / test FY2014-2015,42
+survival,posted_gl,c_statistic,,not_answerable,52448,not_answerable: GL carries no vendor identity,train FY2010-2013 / test FY2014-2015,42
+survival,il_balance,c_statistic,0.805661862661844,scored,52448,permutation_p=0.0050 n_perm=199,train FY2010-2013 / test FY2014-2015,42
+survival,il_full,c_statistic,0.8188070493375018,scored,52448,permutation_p=0.0050 n_perm=199,train FY2010-2013 / test FY2014-2015,42
+survival,time_trend,c_statistic,0.5,scored,52448,,train FY2010-2013 / test FY2014-2015,42
+survival,il_full_minus_il_balance,c_statistic,0.013145186675657783,scored,52448,"ci95=[0.0113577,0.0149433] cluster=vendor boot=200",train FY2010-2013 / test FY2014-2015,42

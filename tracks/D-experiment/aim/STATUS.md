@@ -434,6 +434,20 @@ single-task tests remain evidence for their stated tasks. See the
 [attributed reflection](../CODEX_REFLECTIONS.md#2026-11-14--native-ai-for-financial-exploration-owners-correction-and-codex-reflection).
 Earlier "Phase 1b" wording is historical; current synthetic work is Phase 2.
 
+
+**2026-12-10 02:55 AZT (UTC-07:00) - AIM redesigned as two tests, separate from CCP (Bob, agent session; owner direction).**
+AIM now means two tests: **Loss** (posting is lossy; varies the substrate; structured learner, no LLM) and **Prior**
+(language-prior effect; varies the encoding with evidence fixed). The old three-model table mixed them. The substrate
+comparison leaves the model test, and AIM2 plus the three-model forecasting task are registered once. CCP results stand as
+measured and are not re-run for AIM; AIM gets its own corpus run and receipt. The v2 synthetic corpus cannot carry either test
+(vendor churn 0.0%, one agency, one commodity class, no wording signal), so a v3 generator is drafted.
+Read [the orienting record](../../../docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md), then the
+[v3 gate draft](../../../docs/AIM_GENERATOR_V3_GATE.md) and [run plan draft](../../../docs/AIM_RUN_PLAN.md). Both drafts are
+**not approved**; no Scala changed and nothing was run. Virginia exploratory pilots (2026-12-09) are
+[exploratory only](../../../data/test_evidence/three_model_exploratory_20261209/structured_summary.json): forecast sMAPE
+0.230 vs 0.232 vs naive 0.182, survival C 0.806 to 0.819, LoRA pilots did not learn. Open owner decisions: corpus scale,
+reassigned activity, signal strength, thresholds, hardware for the Prior test.
+
 ## Evidence and limits
 
 **2026-11-29 03:58:41 AZT (UTC-07:00) - QILM synthetic selector pilot.**

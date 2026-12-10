@@ -1,5 +1,12 @@
 # Three-Model Experiment: Working Plan
 
+**Partly superseded, 2026-12-10.** The three-model design mixes two questions. The owner split it into a **Loss** test
+(substrate: posted versus events; structured learner) and a **Prior** test (language-prior effect; encoding varies, evidence
+fixed). Read [AIM two tests and CCP separation](AIM_TWO_TESTS_AND_CCP_SEPARATION.md), the draft
+[v3 generator gate](AIM_GENERATOR_V3_GATE.md) and [run plan](AIM_RUN_PLAN.md) first. D1–D9 below apply to the Prior test only
+where the run plan restates them. The Posted-FineTune versus IL-FineTune comparison is no longer a model test. AIM2 and the
+forecasting task are registered once.
+
 **December 7 review.** Retain the November decisions. Use the live plan to freeze revised Q2 before the matched evaluation.
 
 **Protocol with dated preparation status:** The former `aim-three-model` branch was merged into `main`; planning, preparation and Gold checks have progressed beyond the opening status below. No trained three-model comparison exists. Use [AIM status](../tracks/D-experiment/aim/STATUS.md) and the [validity assessment](../tracks/D-experiment/PAPER2_ASSESSMENT_2026-11-12.md) before interpreting model gaps. This record preserves decisions and approval scope; it does not expand authorization or establish a language-prior effect.

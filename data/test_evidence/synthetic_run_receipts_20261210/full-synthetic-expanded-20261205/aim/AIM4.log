@@ -1,0 +1,25 @@
+======================================================================
+AIM4 — Ordering seasonality (Q4 budget-rush)
+======================================================================
+
+Input: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/corpus/VIEWS/view_monthly_order_volume.csv
+  Loaded 168 rows
+  Eligible fiscal years   : 2031-2044
+
+  Distinct fiscal periods : 168
+  Distinct fiscal years   : 14  (FY2031, FY2032, FY2033, FY2034, FY2035...)
+  Distinct NIGP classes   : 1
+
+  Top 5 NIGP classes by order volume:
+    060: 574621 orders
+
+  Q4 seasonality results (top 5 NIGP classes):
+    060         q4_ratio=1.32  p=0.0003  spike=no  significant=yes
+
+  Verdict: FAIL
+  Note: 1 of top 5 classes show Q4 spike (threshold: >= 3)
+
+Budget execution risk flags written -> /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/aim/AIM4_risk.csv
+
+Evidence written -> /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/full-synthetic-expanded-20261205/aim/AIM4_seasonality.csv
+AIM4 complete.

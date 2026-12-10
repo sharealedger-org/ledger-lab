@@ -1,0 +1,14 @@
+{
+  "forecast_control": {
+    "n_keys_gl": 4580,
+    "n_keys_ldgr": 4580,
+    "n_common": 4580,
+    "max_abs_diff_exp_debit": 0.0
+  },
+  "forecast_samples": 3222,
+  "survival_panel": 151872,
+  "survival_skipped_no_ldgr": 0,
+  "survival_n_train": 71220,
+  "survival_n_test": 52448,
+  "survival_test_survival_rate": 0.671636668700427
+}

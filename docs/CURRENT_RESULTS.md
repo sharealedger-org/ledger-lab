@@ -127,7 +127,9 @@ This is the primary Paper 2 evidence. Three models are given the same tasks:
 
 The gap between 1 and 2 shows what posting lost. The gap between 2 and 3 shows what the language model's prior knowledge costs. Net Income closes the argument: it is a chart-of-accounts classification, not a fact in the events, so no model can derive it from events alone.
 
-**Status: `not run`.** No model has been trained. Python scripts for preparing the data, splitting it, scoring it and writing the results file exist on branch `aim-three-model` and pass their tests on small fixtures. The plan, the decisions D1 to D8 and the open items are in `docs/THREE_MODEL_EXPERIMENT_PLAN.md` on that branch. The work waits for the final output files to finish syncing.
+**Update 2026-12-10:** the owner split this into two tests, **Loss** (substrate) and **Prior** (language prior), and removed the posted-versus-IL comparison from the model test. See [`AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](AIM_TWO_TESTS_AND_CCP_SEPARATION.md). The v3 generator gate and run plan are drafts awaiting approval. Virginia pilots from 2026-12-09 are exploratory only (forecast sMAPE 0.230 posted, 0.232 same features from LDGR, 0.182 naive; survival C 0.806 to 0.819; LoRA pilots did not learn).
+
+**Status: `not run`.** No model has been trained for the registered test. Python scripts for preparing the data, splitting it, scoring it and writing the results file exist on branch `aim-three-model` and pass their tests on small fixtures. The plan, the decisions D1 to D8 and the open items are in `docs/THREE_MODEL_EXPERIMENT_PLAN.md` on that branch. The work waits for the final output files to finish syncing.
 
 ## 7. Other tracks
 

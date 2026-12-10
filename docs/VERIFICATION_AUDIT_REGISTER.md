@@ -4,6 +4,29 @@ Start with the [December CCP findings](#bounded-ccp-results-and-interpretation-d
 for current cost-curve evidence and the [next-session plan](NEXT_SESSION_PLAN.md)
 for open Phase 2 work.
 
+## 2026-12-10 02:54 AZT (UTC−07:00) AIM exploratory structured and LoRA pilots (Virginia Gold)
+
+**Evidence state: `exploratory`.** Not Q2 evidence and not a three-model result. Author: Bob (agent session). Records
+`data/test_evidence/three_model_exploratory_20261209/` (scripts `scripts/three_model_features.py`,
+`three_model_structured.py`, `three_model_lora.py`; Python approved for AIM post-engine work 2026-12-09).
+
+- **Inputs:** Virginia Gold set (historical evidence under AGENTS.md); 32 of 32 files matched `MANIFEST.csv`.
+- **Control that passed:** GL and LDGR expenditure debits agree to the cent (4,580 common keys, max difference 0.0).
+- **Forecast (next-year agency expenditure):** sMAPE posted-GL 0.230, same features from LDGR 0.232, LDGR plus vendor
+  composition 0.238 (interval spans zero), naive last-year 0.182. No substrate gap detected on this task. Naive baseline
+  was best.
+- **Survival (IL only; GL cannot attempt):** C = 0.806 balance features, 0.819 plus event-sequence features (+0.013,
+  interval +0.011 to +0.015), fiscal-year-only control 0.500.
+- **LoRA pilots (Qwen3-0.6B-Base, 1,200 train rows, 1 epoch):** did not learn (sMAPE 0.94 GL, 1.45 LDGR vs 0.19–0.21
+  per-agency median). Arms used different rows, so unpaired. Failed pilot; no claim about substrates or language priors.
+- **Not comparable** with `AIM3_balance_baseline.csv` (0.7683): these runs use `three_model_core.fiscal_year_of`, which
+  has no July shift for payment periods.
+- **Not promoted:** nothing here moves any `unknown`, `legacy` or `partially_verified` item to implemented.
+
+Follow-on drafts (not approved, nothing run): [`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md) and
+[`AIM_RUN_PLAN.md`](AIM_RUN_PLAN.md). Orienting record: [`AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](AIM_TWO_TESTS_AND_CCP_SEPARATION.md).
+
+
 ## 2026-12-06 Monthly 40,000-component rehearsal orchestration audit
 
 In the active launch at commit `9dfa58c`, all 14 posting chains and the

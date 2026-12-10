@@ -1,6 +1,110 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-10 02:46 AZT (UTC−07:00) — AIM reframed as two tests, separated from CCP; generator redesign next
+
+**Author: Bob (agent session, Dec 9–10 2026).** Orienting record:
+[`docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`](docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md). Read it first. No Scala
+was changed. Nothing is committed. No financial workload was launched.
+
+### Owner decisions this session
+1. AIM is **two tests** (working names Loss and Prior; rename freely). Loss = posting is lossy (varies substrate,
+   needs no LLM). Prior = "See Spot Run" language-prior effect (varies learner/encoding, substrate fixed; this is
+   the Q2 encoding comparison). The old three-model table mixes them.
+2. **CCP is separate from AIM.** CCP results stand as measured and are not re-run for AIM. AIM gets its own
+   corpus run and receipt. The ledger layout changed after the November CCP runs (Gold ledger 31 columns,
+   current synthetic ledger 45), so the two are not comparable.
+3. Python is approved for AIM post-engine work (2026-12-09). Disk space is not a constraint (owner will clean up).
+4. The synthetic generator may be changed freely for AIM, under the architecture gate. AIM rules may be
+   re-declared to fit what is tested. The substrate (GL vs IL) comparison leaves the model test.
+5. AIM2 and the three-model forecasting task are one test; register it once.
+
+### Update 2026-12-10 02:57 AZT (Bob): items 1–4 below are now written, as drafts
+`docs/AIM_GENERATOR_V3_GATE.md` and `docs/AIM_RUN_PLAN.md` exist (**DRAFT, not approved**, nothing run, no Scala changed).
+The Q2 revision entry is at the end of `tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md`. Pages updated: `STATUS.md`
+pointer, `tracks/D-experiment/STATUS.md`, `tracks/D-experiment/aim/STATUS.md`, `docs/THREE_MODEL_EXPERIMENT_PLAN.md`
+(marked partly superseded), `docs/CURRENT_RESULTS.md` section 6, and a new audit register entry. **Still open: item 5
+(owner decisions), plus owner approval of both drafts.** The run plan also proposes starting AIM stage 5 after the corpus
+engine and not after reporting (needs owner approval). Reference timings in the run plan: engine 18 min measured; generation
+about 28 min and reporting about 21 min from file mtimes (approximate).
+
+### Do we have the plan elements? Partly. (original list, kept for the record)
+**Have:** the two-test framing; CCP separation; measured reasons the synthetic corpus cannot carry either test;
+the generator facts below; exploratory Virginia results; protocol principles from Q2 (identical evidence across
+arms, same rows and split, paired cluster bootstrap, test-time quantity-shuffle ablation, trained-capacity control,
+thresholds fixed before running).
+
+**Missing, in order:**
+1. `docs/AIM_GENERATOR_V3_GATE.md` (not written; the record page says so). Must declare: what is planted and how
+   much (vendor entry/exit with a declared lifecycle distribution; pre-exit pattern for a declared share of
+   exiters; several agencies with different base levels and growth; several commodity classes with a planted
+   link from this year's mix to next year's spend; no-signal control groups; **Loss** planted cases = pairs with
+   identical posted totals and different future from event history; **Prior** planted wording = vendor names or
+   descriptions with a false signal and no link to the outcome); truth sidecars under a private path never read
+   by an engine or model; controls (annual envelope per family must still tie, SJE and ledger balance); row
+   counts; lineage; that `component-variability-v2` output is unchanged.
+2. `docs/AIM_RUN_PLAN.md` (not written): pass plan and critical path for one 14-year AIM run, launch gate, a named
+   bounded fixture including a case that must fail, receipt contents, and the model protocol with predeclared
+   thresholds for Loss (structured learner, balances vs events, planted cases) and Prior (identical evidence in
+   prose / labeled tuples with numbers as text / native typed numbers; ablations; capacity control).
+3. A Q2 revision entry (not written): two tests, drop substrate from the model test, forecasting registered once,
+   thresholds re-declared on the new corpus. Q2 log is `tracks/D-experiment/Q2_DEVELOPMENT_2026-11-29.md`.
+4. Page updates not yet done: root `STATUS.md` (pointer added), `tracks/D-experiment/STATUS.md`,
+   `tracks/D-experiment/aim/STATUS.md`, `docs/THREE_MODEL_EXPERIMENT_PLAN.md` (mark as superseded in part),
+   `docs/CURRENT_RESULTS.md` section 6, audit register entry for the exploratory results.
+5. Owner decisions still open: scale of the v3 corpus (components, agencies, commodity classes); whether to also
+   include the reassigned-activity path; how much planted signal; LLM hardware for Prior (this Intel Mac with
+   2 cores cannot train the LoRA arms usefully; the 0.6B pilot did not learn).
+
+### Generator facts already established (so the next session need not re-read)
+Files in `02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/`:
+- `PhaseTwoCorpus.scala` line 86: every component gets a context for every fiscal year, so churn is 0.0% by
+  construction. Line 61/72: vendors = (components+1)/2; component i maps to vendor (i+1)/2 (two components per
+  vendor). Lines 224/226/228 hard-code `SIMULATED AGENCY`, `SIMULATED FUND`, `SIMULATED PROGRAM` and NIGP
+  `06000`; PO vendor name is `Fictional Supplier <id>`, description `Fictional services`. Line 28 requires the
+  config `variability` value to equal `ComponentVariability.Version`; a v3 profile needs that check widened.
+- `ComponentVariability.scala`: `Version="component-variability-v2"` is mixed into every hash; v2 already varies
+  event count (gamma-Poisson), amounts (log-normal), month (seasonal profile) and arrival delay. It has no
+  lifecycle, agency or commodity structure.
+- `PhaseTwoCalibration.scala` lines 45–72: annual totals per family (from `annual-calibration.csv`, 2 families ×
+  14 years) are divided across all components by weight; the denominator sums every component. An inactive
+  component needs weight zero in a year without breaking the remainder logic and the `require` bounds.
+- `PhaseTwoCheck.scala` line 35: annual envelope per (year, family) must equal the budget exactly. Planted
+  structure must redistribute amounts, not create them.
+- `PhaseTwoLifecycle.scala` lines 43–108: also loops every component and year (contexts, proposals, outcomes);
+  needs the same activity rule.
+- Agency reference: the synthetic `aRefAgencyCSV.txt` has one row (`101,101,SIMULATED AGENCY`).
+  `standardizeAndSort.scala` line 1206/1295 maps agency name to key through that file; an unknown name maps to
+  `"0"`. `SyntheticReferenceBundle.scala` builds the synthetic reference files. Multiple agencies need rows
+  there and in the agency/fund/program references.
+- Truth precedent: `private/event_truth.csv` is written by the generator (line 206) and kept out of engine paths.
+- Last synthetic corpus run (`session-run.tmp/full-synthetic-expanded-20261205/`, 35 GB, 10,000 components,
+  seed `phase2-v1`, 2031–2044): corpus phase wall clock 12:39:29 to 12:57:45 (about 18 minutes, 4 lanes). That is
+  the corpus engine phase only; generation and reporting times were not checked.
+
+### Exploratory results (Virginia Gold data; not Q2 evidence)
+Preserved in `data/test_evidence/three_model_exploratory_20261209/` (results CSV and summary, both LoRA pilots'
+`result.json` and predictions, `sha_check.txt` showing 32 of 32 Gold files matching the manifest, pip freeze).
+Forecast sMAPE: posted-GL features 0.230, same features from LDGR 0.232 (control), LDGR plus vendor composition
+0.238, naive last-year 0.182. Survival C: IL balance features 0.806, plus event-sequence features 0.819 (+0.013),
+fiscal-year-only 0.500. LoRA pilots failed to learn (sMAPE 0.94 GL, 1.45 LDGR, different rows, unpaired). These
+used a different fiscal-year rule from the older AIM3 scripts, so are not comparable with
+`AIM3_balance_baseline.csv`. AIM2 has never been run under its locked protocol.
+
+### Uncommitted files and environment
+- New, uncommitted: `docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`, `scripts/three_model_features.py`,
+  `scripts/three_model_structured.py`, `scripts/three_model_lora.py`, `data/test_evidence/three_model_exploratory_20261209/`.
+  The scripts were written under the Python approval for the exploratory run; reuse needs the new designs.
+  `three_model_lora.py` reads the Virginia Gold set and its task (agency amount as text) was a poor fit.
+- Python 3.10 venv with torch 2.2.2, transformers 4.51.3, peft, scikit-learn: `~/workspace/three_model_env/`
+  (outside the repo). Model cache `~/workspace/three_model_env/hf` holds `Qwen/Qwen3-0.6B-Base` (Apache 2.0,
+  July 2025). Raw run outputs are under `~/workspace/three_model_env/out/`. LightGBM was dropped (needs libomp).
+
+### Next session
+Write the generator gate declaration, then the run plan; get owner approval; then code under the gate. Do not
+launch a corpus run before the launch gate in `AGENTS.md` is satisfied.
+
+
 ## 2026-12-07 — MILM interactive checkpoint
 
 Codex built the local [MILM platform](99-interpretation/milm/README.md)
