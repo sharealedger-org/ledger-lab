@@ -1,6 +1,28 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-11 02:36:24 AZT (UTC−07:00) — SESSION HANDOFF: MILM Feasibility Study Steps 1–5 Complete
+
+**Author: Bob (agent session). Session type: IMPLEMENTATION & VERIFICATION (Scala engine, no Python, no new physical pass).**
+The clock was read in `America/Phoenix` at 02:36:24 just before this entry was written.
+
+**State of the work.**
+- `sbt "testOnly *Milm*"`: **86 passed, 0 failed, 7 canceled** (retained report fixtures).
+- All changes are in `02-foundation/va_pipeline` on branch `milm-reporting-views`.
+- No new physical pass added. No Python introduced. Pure Scala.
+
+**Work completed this session (Steps 1 through 5 of §8.2 plan):**
+1. **Step 1 (Generalized Resolution Scoring):** `MilmInsight.resolutionStructure` implemented over generic coarse key `C` and fine key `F` without requiring any legacy GL (`02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmInsight.scala`). Verified via pre-written arithmetic predictions in `MilmInsightSpec.scala` Test 13.
+2. **Step 2 (Baseline Freezing):** Peer (`MilmTupleIndex`), Trajectory (`MilmRanker`), Prediction-Failure (`residualFailureScore`), and Resolution (`resolutionStructure`) baselines and exact parameters frozen and documented in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §8.3.
+3. **Step 3 (Constructed Pair Separation):** Four-class pairwise separation test implemented in `MilmInsightSpec.scala` Test 14. Each scoring class separates its designated pair while other classes rate the cells identically.
+4. **Step 4 (Counts-Only Profile):** Pure Scala `MilmCorpusProfile.scala` profiled Gold `PERM_TBL2003.csv`–`PERM_TBL2016.csv` across all 14 years and CAR vendor masters (`VendorMaster_full.csv`, 77,153 rows). Established empirical structural bounds: Cancelled Activity must be 0 for ≥ 27.9% to 37.9% of cells; Instrument Structure can be non-zero for at most ≤ 15.2% to 21.7% of cells.
+5. **Step 5 (Evaluation Protocol Frozen):** Pre-registered comparison rules (Spearman rank correlation, top-100 overlap, distinctness null test via within-cell label permutation, non-trivial coverage threshold, held-out survival gain against bootstrap noise) and time split (Calibration FY2003–FY2012, Held-out Evaluation FY2013–FY2016) recorded in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §8.5.
+
+**Next steps for following sessions:**
+- **Step 6 (Bounded whole-cell slice):** Awaiting owner approval of the extraction method for ~40,000 events before running.
+- **Step 7 (Held-out pointer value):** Evaluate pointer value on Dec 9 survival data.
+- **Step 8 (Gate):** Decision on stand-alone claim.
+
 ## 2026-12-11 02:15:19 AZT (UTC−07:00) — SESSION HANDOFF: MILM Feasibility Study plan (§8.2); start the work here
 
 **Author: Bob (agent session). Session type: DESIGN, a constructed-data check and an identifier rename.** The clock was read in

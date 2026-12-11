@@ -138,4 +138,117 @@ class MilmInsightSpec extends AnyFunSuite {
     assert(v2(kD).cancelledActivity == 0.0 && v2(kD).instrumentStructure > 0.7)
     assert(v2(kB).cancelledActivity > 0.9 && v2(kB).instrumentStructure > 0.9)
   }
+
+  // ── Step 1: Generalized coarse / fine key pairs (no legacy GL needed; design record §8.2 step 1) ──
+
+  test("13. step 1: resolutionStructure over arbitrary coarse/fine key pairs without GL") {
+    import MilmInsight.KeyedEvent
+
+    val keyedEvents = Vector(
+      // Inst_1: single event
+      KeyedEvent("INST_1", "E1", BigDecimal(1000)),
+      // Inst_2: 10 offsetting events on 1 instrument across event keys E1..E10
+      KeyedEvent("INST_2", "E1", BigDecimal(200)),
+      KeyedEvent("INST_2", "E2", BigDecimal(200)),
+      KeyedEvent("INST_2", "E3", BigDecimal(200)),
+      KeyedEvent("INST_2", "E4", BigDecimal(200)),
+      KeyedEvent("INST_2", "E5", BigDecimal(200)),
+      KeyedEvent("INST_2", "E6", BigDecimal(-200)),
+      KeyedEvent("INST_2", "E7", BigDecimal(-200)),
+      KeyedEvent("INST_2", "E8", BigDecimal(-200)),
+      KeyedEvent("INST_2", "E9", BigDecimal(-200)),
+      KeyedEvent("INST_2", "E10", BigDecimal(-200)),
+      // Inst_3: coarse=instrument, fine=commodity (C1 net +600, C2 net +400, gross 1000, net 1000)
+      KeyedEvent("INST_3", "COMM_C1", BigDecimal(300)),
+      KeyedEvent("INST_3", "COMM_C1", BigDecimal(300)),
+      KeyedEvent("INST_3", "COMM_C2", BigDecimal(200)),
+      KeyedEvent("INST_3", "COMM_C2", BigDecimal(200))
+    )
+
+    val res = MilmInsight.resolutionStructure(keyedEvents)
+
+    // Predictions written before the run:
+    // INST_1: gross=1000, net=1000, cancelledActivity=0.0, fineStructure=0.0
+    val s1 = res("INST_1")
+    assert(s1.events == 1 && s1.fineKeyCount == 1)
+    assert(s1.gross == BigDecimal(1000) && s1.net == BigDecimal(1000))
+    assert(near(s1.cancelledActivity, 0.0) && near(s1.fineStructure, 0.0))
+
+    // INST_2: gross=2000, net=0, cancelledActivity=1.0, fineStructure=1.0 - 10*(0.1^2) = 0.9
+    val s2 = res("INST_2")
+    assert(s2.events == 10 && s2.fineKeyCount == 10)
+    assert(s2.gross == BigDecimal(2000) && s2.net == BigDecimal(0))
+    assert(near(s2.cancelledActivity, 1.0) && near(s2.fineStructure, 0.9))
+
+    // INST_3: gross=1000, net=1000, cancelledActivity=0.0, fineStructure=1.0 - (0.6^2 + 0.4^2) = 0.48
+    val s3 = res("INST_3")
+    assert(s3.events == 4 && s3.fineKeyCount == 2)
+    assert(s3.gross == BigDecimal(1000) && s3.net == BigDecimal(1000))
+    assert(near(s3.cancelledActivity, 0.0) && near(s3.fineStructure, 0.48))
+  }
+
+  // ── Step 3: Four-class constructed pair separation (§8.2 step 3) ──────────────────────────
+
+  test("14. step 3: constructed pair separates for Prediction-Failure, Resolution, Peer, and Trajectory") {
+    // 1. Prediction-Failure pair: same Trajectory (delta=100), same Peer (|1100-1000|=100), same Resolution (0), different residual
+    val pfKey = ("CLASS_A", "COMMITMENT", "AGY_PF")
+    val pfPeerDist = pfKey -> CellDistribution("CLASS_A", "COMMITMENT", "AGY_PF", 6, Vector.fill(6)(BigDecimal(1000)))
+    val pfIndex = new Index(Map(pfPeerDist))
+    val pfObsA = TupleObservation("V1", 2014, "COMMITMENT", "AGY_PF", "94001", "CLASS_A", BigDecimal(1100), residual = BigDecimal(0))
+    val pfObsB = TupleObservation("V2", 2014, "COMMITMENT", "AGY_PF", "94002", "CLASS_A", BigDecimal(1100), residual = BigDecimal(500))
+    val pfScoreA = pfIndex.score(pfObsA)
+    val pfScoreB = pfIndex.score(pfObsB)
+    // Peer score: both |1100 - 1000| = 100
+    assert(pfScoreA.anomalyScore == BigDecimal(100) && pfScoreB.anomalyScore == BigDecimal(100))
+    // Prediction-failure score: A is 100 + 0 = 100; B is 100 + 500 = 600 -> Separates!
+    assert(pfScoreA.residualFailureScore == BigDecimal(100))
+    assert(pfScoreB.residualFailureScore == BigDecimal(600))
+
+    // 2. Resolution pair: same Trajectory (delta=10k), same Peer (|10k-1k|=9k), same Residual (0), different Resolution
+    val resKey = ("CLASS_R", "COMMITMENT", "AGY_RES")
+    val resPeerDist = resKey -> CellDistribution("CLASS_R", "COMMITMENT", "AGY_RES", 6, Vector.fill(6)(BigDecimal(1000)))
+    val resIndex = new Index(Map(resPeerDist))
+    val resObs1 = TupleObservation("V1", 2014, "COMMITMENT", "AGY_RES", "94010", "CLASS_R", BigDecimal(10000))
+    val resObs2 = TupleObservation("V2", 2014, "COMMITMENT", "AGY_RES", "94020", "CLASS_R", BigDecimal(10000))
+    assert(resIndex.score(resObs1).anomalyScore == BigDecimal(9000))
+    assert(resIndex.score(resObs2).anomalyScore == BigDecimal(9000))
+    assert(resIndex.score(resObs1).residualFailureScore == BigDecimal(9000))
+    assert(resIndex.score(resObs2).residualFailureScore == BigDecimal(9000))
+    val resEvents = Vector(
+      MilmInsight.KeyedEvent("CELL_1", "I_1", BigDecimal(10000)),
+      MilmInsight.KeyedEvent("CELL_2", "I_2", BigDecimal(20100)),
+      MilmInsight.KeyedEvent("CELL_2", "I_2", BigDecimal(-10100))
+    )
+    val resStruct = MilmInsight.resolutionStructure(resEvents)
+    assert(near(resStruct("CELL_1").cancelledActivity, 0.0))
+    assert(resStruct("CELL_2").cancelledActivity > 0.6) // 1 - 10000/30200 = 0.6688 -> Separates!
+
+    // 3. Peer pair: same Trajectory (delta=10k), same Residual (0), same Resolution (0), different Peer medians
+    val peerKey1 = ("CLASS_P1", "COMMITMENT", "AGY_P1")
+    val peerKey2 = ("CLASS_P2", "COMMITMENT", "AGY_P2")
+    val peerDist1 = peerKey1 -> CellDistribution("CLASS_P1", "COMMITMENT", "AGY_P1", 6, Vector.fill(6)(BigDecimal(10000)))
+    val peerDist2 = peerKey2 -> CellDistribution("CLASS_P2", "COMMITMENT", "AGY_P2", 6, Vector.fill(6)(BigDecimal(1000)))
+    val peerIndex = new Index(Map(peerDist1, peerDist2))
+    val pObs1 = TupleObservation("V1", 2014, "COMMITMENT", "AGY_P1", "94031", "CLASS_P1", BigDecimal(10000))
+    val pObs2 = TupleObservation("V2", 2014, "COMMITMENT", "AGY_P2", "94032", "CLASS_P2", BigDecimal(10000))
+    val pScore1 = peerIndex.score(pObs1)
+    val pScore2 = peerIndex.score(pObs2)
+    assert(pScore1.anomalyScore == BigDecimal(0))
+    assert(pScore2.anomalyScore == BigDecimal(9000)) // Separates!
+    assert(pObs1.amount == pObs2.amount)
+
+    // 4. Trajectory pair: same Peer (both against median 5000, amount 10000 -> peer score 5000), same Resolution (0)
+    val trajKey = ("CLASS_T", "COMMITMENT", "AGY_T")
+    val trajDist = trajKey -> CellDistribution("CLASS_T", "COMMITMENT", "AGY_T", 6, Vector.fill(6)(BigDecimal(5000)))
+    val trajIndex = new Index(Map(trajDist))
+    val tObs1 = TupleObservation("V1", 2014, "COMMITMENT", "AGY_T", "94041", "CLASS_T", BigDecimal(10000))
+    val tObs2 = TupleObservation("V2", 2014, "COMMITMENT", "AGY_T", "94042", "CLASS_T", BigDecimal(10000))
+    assert(trajIndex.score(tObs1).anomalyScore == BigDecimal(5000))
+    assert(trajIndex.score(tObs2).anomalyScore == BigDecimal(5000))
+    val tRow1 = MilmFixture.MetricRow("METRIC_FLAT", "PROG1", "OBJ_FLAT", "2014/12", BigDecimal(10000), BigDecimal(10000), BigDecimal(0))
+    val tRow2 = MilmFixture.MetricRow("METRIC_SPIKE", "PROG1", "OBJ_SPIKE", "2014/12", BigDecimal(0), BigDecimal(10000), BigDecimal(0))
+    val tRanked = MilmRanker.rank(Vector(tRow1, tRow2))
+    assert(tRanked.find(_.metricId == "METRIC_SPIKE").get.delta.abs == BigDecimal(10000))
+    assert(tRanked.find(_.metricId == "METRIC_FLAT").get.delta.abs == BigDecimal(0)) // Separates!
+  }
 }
