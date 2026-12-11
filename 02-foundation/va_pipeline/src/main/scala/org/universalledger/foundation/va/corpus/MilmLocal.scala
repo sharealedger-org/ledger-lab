@@ -146,7 +146,7 @@ object MilmLocal {
 
       val benchmark = current.get("party").flatMap { _ =>
         val history = select(current - "year")
-        val driver = active.maxBy(index.score(_).keplerScore)
+        val driver = active.maxBy(index.score(_).residualFailureScore)
         val position = history.indexOf(driver)
         val peers = if (position >= 0) history.patch(position, Nil, 1) else history
         if (peers.size < 2) None
@@ -218,12 +218,12 @@ object MilmLocal {
         confirmed = BoundContext(dimensions.flatMap { case (key, dim) => current.get(key).map(dim -> _) }.toMap)
         selected = observations.filter(confirmed.bind(dimension, value).matches)
         if selected.nonEmpty
-        driver = selected.iterator.map(index.score).maxBy(_.keplerScore)
-      } yield s"\nVerified Kepler suggestion in current scope: $name=$value. Slice total USD ${selected.map(_.amount).sum}, " +
+        driver = selected.iterator.map(index.score).maxBy(_.residualFailureScore)
+      } yield s"\nVerified residual-failure suggestion in current scope: $name=$value. Slice total USD ${selected.map(_.amount).sum}, " +
         s"${selected.size} tuples. Driving tuple USD ${driver.obs.amount}, fixture comparison median USD ${driver.cellMedian} " +
         s"for the same event, agency and commodity class. Amount difference USD ${driver.amountResidual}, " +
         s"accounting residual USD ${driver.obs.residual.abs}, rarity multiplier ${driver.rarityPenalty + 1}, " +
-        s"Kepler score ${driver.keplerScore}. Supporting relationships for this slice can be inspected."
+        s"Residual-failure score ${driver.residualFailureScore}. Supporting relationships for this slice can be inspected."
       val steps = priorSteps(params.getOrElse("trail", "[]"))
       val promptContext = "Synthetic Virginia-style CCP fixture only, USD, FY2036 and FY2037, one cutoff. " +
         "Amounts are published debit-side tuples.\n" + catalog +
@@ -267,7 +267,7 @@ object MilmLocal {
         val groups = active.groupBy(row => context.valueOf(dim, row))
         val candidates = if (query.isEmpty) {
           session.completeWithResidual(dim).filter(_.value.nonEmpty).take(5).map { candidate =>
-            val driver = groups(candidate.value).iterator.map(index.score).maxBy(_.keplerScore)
+            val driver = groups(candidate.value).iterator.map(index.score).maxBy(_.residualFailureScore)
             label(name, candidate.value, candidate.observationCount, candidate.totalAmount, Some(driver))
           }
         } else {
@@ -304,7 +304,7 @@ object MilmLocal {
     private def label(dimension: String, value: String, count: Int, total: BigDecimal,
                       driver: Option[TupleAnomalyScore]): String =
       obj("dimension" -> quoted(dimension), "value" -> quoted(value), "count" -> count.toString,
-        "amount" -> amount(total), "score" -> driver.map(row => amount(row.keplerScore)).getOrElse("null"),
+        "amount" -> amount(total), "score" -> driver.map(row => amount(row.residualFailureScore)).getOrElse("null"),
         "driver" -> driver.map { row =>
           obj("tupleAmount" -> amount(row.obs.amount), "median" -> amount(row.cellMedian),
             "distance" -> amount(row.amountResidual), "residual" -> amount(row.obs.residual.abs),

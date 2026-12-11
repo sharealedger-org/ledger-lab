@@ -111,10 +111,10 @@ object MilmTupleIndex {
    * @param amountResidual    |obs.amount - cellMedian|: how far this observation is from typical
    * @param rarityPenalty     extra weight applied when the cell is structurally rare (< 5 observations)
    * @param anomalyScore      amountResidual * (1 + rarityPenalty): combined signal
-   * @param keplerScore       (amountResidual + |obs.residual|) * (1 + rarityPenalty):
+   * @param residualFailureScore       (amountResidual + |obs.residual|) * (1 + rarityPenalty). "Residual prediction-failure", the first member of the Kepler-type family (docs/MILM_STRUCTURAL_LOSS_DESIGN.md §3.6); formerly keplerScore:
    *                          Kepler-enhanced score that adds the accounting residual.
    *                          Equals anomalyScore when obs.residual == 0.
-   *                          A label completion ranked by keplerScore surfaces observations
+   *                          A label completion ranked by residualFailureScore surfaces observations
    *                          where the accounting system's own gap amplifies the investigation
    *                          priority — the label leads to the metric leads back to the label.
    */
@@ -126,7 +126,7 @@ object MilmTupleIndex {
     amountResidual: BigDecimal,
     rarityPenalty:  BigDecimal,
     anomalyScore:   BigDecimal,
-    keplerScore:    BigDecimal
+    residualFailureScore:    BigDecimal
   )
 
   // ── Index ──────────────────────────────────────────────────────────────────
@@ -172,7 +172,7 @@ object MilmTupleIndex {
         amountResidual = amtResidual,
         rarityPenalty  = rarity,
         anomalyScore   = amtResidual * factor,
-        keplerScore    = (amtResidual + obs.residual.abs) * factor
+        residualFailureScore    = (amtResidual + obs.residual.abs) * factor
       )
     }
 
@@ -187,7 +187,7 @@ object MilmTupleIndex {
       }
 
     /**
-     * Rank by keplerScore: (amountResidual + |accountingResidual|) × (1 + rarityPenalty).
+     * Rank by residualFailureScore: (amountResidual + |accountingResidual|) × (1 + rarityPenalty).
      *
      * This is the full label→metric→label loop:
      *   - The user supplies a partial label (e.g. "medical commitments")
@@ -197,12 +197,12 @@ object MilmTupleIndex {
      *   - The amplified score produces a different label completion ranking —
      *     surfacing observations that are both structurally rare AND accounting-unsettled
      *
-     * When all obs.residual fields are zero, rankWithResidual == rank (identical results).
+     * When all obs.residual fields are zero, rankByResidualFailure == rank (identical results).
      */
-    def rankWithResidual(observations: Vector[TupleObservation]): Vector[TupleAnomalyScore] =
+    def rankByResidualFailure(observations: Vector[TupleObservation]): Vector[TupleAnomalyScore] =
       observations.map(score).sortWith { (a, b) =>
-        a.keplerScore > b.keplerScore ||
-          (a.keplerScore == b.keplerScore && a.obs.amount > b.obs.amount)
+        a.residualFailureScore > b.residualFailureScore ||
+          (a.residualFailureScore == b.residualFailureScore && a.obs.amount > b.obs.amount)
       }
 
     /**

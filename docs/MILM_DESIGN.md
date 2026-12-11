@@ -2,7 +2,23 @@
 
 **December 7 review.** Retain as an AIM design and mechanism record. Use the next-session plan for the current exercise and evidence boundaries.
 
-Status — **mechanism verified, 2026-12-02. Kepler Scoring introduced. Corpus-wide unsupervised scan complete.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down passes. Corpus-wide scan of 368,733 steps across 72,631 vendors surfaces unexpected result at rank 10. Scorer training and live-data residual remain open.
+Status — **mechanism verified, 2026-12-02. Kepler Scoring (now residual prediction-failure, the first Kepler-type score) introduced. Corpus-wide unsupervised scan complete.** The constructed-ledger check passes. The real-data probe on the Virginia corpus passes. Two-level linked drill-down passes. Corpus-wide scan of 368,733 steps across 72,631 vendors surfaces unexpected result at rank 10. Scorer training and live-data residual remain open.
+
+## Abstract (proposed; owner edits 2026-12-10 and 2026-12-11)
+
+**Metric-Informed Language Model (MILM): Scoring Metrics in a Business-Event Repository**
+
+Financial reporting systems answer questions someone already knows to ask. Posting reduces business events to account-period balances, so the counterparty, the order of events and the contract context are gone before any analyst arrives. We propose MILM, a ranking and interaction layer over a business-event repository. It starts from the data's structure, before a question is posed, and it follows the user once they begin to interact. MILM stands on its own as a method: it needs no legacy posted ledger to run.
+
+MILM is the statement that scoring is done on the metric. It does not fix which scores are used. The data available decides which scores apply, and each score belongs to a class defined by what it asks:
+
+1. **Prediction-failure scoring (Kepler-type).** A metric is ranked by how far it lies from a stated expectation, judged against how well that expectation usually holds. The first member, residual prediction-failure, treats an unresolved reconciliation residual as evidence: a cell with an open gap can outrank a larger movement that is fully reconciled.
+2. **Resolution scoring (Insight Score).** A measure computed from the cell's structure alone, before any interaction. Each member compares a coarser view of the data with a finer one. Cancelled Activity measures what netting removed, and instrument structure measures how the net spreads over instruments. Attribute structure applies the same measure to the pivot attributes of the reference data when the data carries them. It points the user toward where to look first and says nothing about why.
+3. **Peer and trajectory scoring.** A metric is ranked by how unusual it is among comparable cells, or by how unusual its movement is over time.
+
+The scorer receives metric IDs, units, dimensions, periods and exact values directly. Labels and verbalized names stay out of the economic scorer, so language similarity cannot stand in for economic similarity. Insight Seeding sets the first ranking from the structural scores. As the user interacts, live scores count toward the ranking and the seed is not overwritten. Every ranked item links to a bounded detail slice that ties back to its parent in exact units.
+
+*Status of the terms:* typed values, residual prediction-failure (formerly "Kepler Scoring" in the code and in earlier records), peer and trajectory scoring, and linked drill-down are implemented and checked as described below. **Resolution scoring (Insight Score, Cancelled Activity, instrument structure) and Insight Seeding are design proposals checked on a constructed fixture only. They have not been run on real data.** The classes, the naming, the combination problem and the exit gate are in [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) §3.1 to §3.6. The class list is a working classification and not a claim that these are the only classes.
 
 ## Evidence — 2026-12-02 16:51 AZT (UTC−07:00)
 
@@ -179,11 +195,18 @@ A Kepler-scored version of this scan would additionally weight any vendor×year 
 9. Cross-instrument co-movement ranker: given a partial tuple (agency, commodity class), surface all vendor×year cells with anomalous cross-hierarchy scores — the "inventory/loss" analog.
 10. Python tuple model: train on (nigpClass, event, agencyName, year) → predict amount quantile; score held-out cells; validate that the model's prediction error correlates with the tuple anomaly score from the Scala index.
 11. **Goal (owner, 2026-12-10): what the IL or SJE stream shows that a posted (GL) view hides.** Three levels (constructed, real-data labelling, blind recovery) are specified in the top entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Level 2's visibility criterion may serve as item 6's falsifiable criterion.
-12. **Structural-loss signal, IL pivot cuts and PostLoss/SpotTest (design record, 2026-12-10):** a third MILM input that points to where posting collapsed the most distinguishable events, not tied to any attribute. The IL pivot (CAR cuts) has not yet been tested in MILM, and the next scan needs views to produce those cuts. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md). It also corrects the physician-case reading: at GL grain that cell ranks 4th of 276,640 commitment cells, so the case is a magnitude-in-a-sparse-cell signal, not a within-cell loss signal.
+12. **Structural-loss signal, IL pivot cuts and PostLoss/SpotTest (design record, 2026-12-10):** a third MILM input that points to where posting collapsed the most distinguishable events, not tied to any attribute. The IL pivot (CAR cuts) has not yet been tested in MILM, and the next scan needs views to produce those cuts. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md). It also corrects the physician-case reading: at GL grain that cell ranks 4th of 276,640 commitment cells, so the case is a magnitude-in-a-sparse-cell signal, not a within-cell loss signal. **Update 2026-12-11 (owner):** the programme is the "MILM Feasibility Study", the tests are the Substrate test (was PostLoss) and the Encoding test (was SpotTest), and MILM is scoring on the metric, with the score set decided by the data. Scores fall into working classes (prediction-failure, resolution, peer, trajectory). "Kepler scoring" is now the Kepler-type family, and the coded form is residual prediction-failure (identifiers renamed). See §3.1 to §3.6 of the design record.
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
 
 ## Kepler Scoring
+
+> **Renamed 2026-12-11 (owner).** "Kepler scoring" is now the name of a **family**: Kepler-type, or prediction-failure, scoring. A
+> member names a stated expectation and an error scale. Everything in this section describes the first member, **residual
+> prediction-failure**, and the identifiers `keplerScore`, `rankWithResidual`, `rankedCandidatesKepler` and `useKepler` were renamed
+> to `residualFailureScore`, `rankByResidualFailure`, `rankedCandidatesResidualFailure` and `useResidualFailure` with no change in
+> behaviour. The text below keeps the earlier wording because it is the dated record of the Dec 2 result. See
+> [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) §3.6 for the classes of score.
 
 *Named after Kepler's refusal to dismiss the 8 arc-minute discrepancy in Mars's orbit — the gap that redirected his inquiry from circular to elliptical motion.*
 

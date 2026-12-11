@@ -159,9 +159,9 @@ function renderResult(data) {
   return years.length >= 2;
 }
 
-function keplerExplanation(next) {
+function residualFailureExplanation(next) {
   const driver = next.driver;
-  const explanation = element("div", undefined, "kepler-explanation");
+  const explanation = element("div", undefined, "residual-failure-explanation");
   const scope = Object.entries(bindings).map(([dimension, value]) =>
     `${names[dimension]}: ${display(dimension, value)}`).join(" · ");
   const ratio = Number(driver.median) > 0 ? Number(driver.tupleAmount) / Number(driver.median) : null;
@@ -173,8 +173,8 @@ function keplerExplanation(next) {
       "score-reason"),
     element("h4", "Labels in scope", "score-heading"),
     element("p", scope, "score-reason"),
-    element("p", "These labels filter the candidates. Kepler ranks the remaining choices by their highest-scoring tuple.", "score-reason"),
-    element("h4", "Kepler score breakdown", "score-heading")
+    element("p", "These labels filter the candidates. Residual-failure scoring ranks the remaining choices by their highest-scoring tuple.", "score-reason"),
+    element("h4", "Residual-failure score breakdown", "score-heading")
   );
 
   const factors = element("dl", undefined, "score-factors");
@@ -182,7 +182,7 @@ function keplerExplanation(next) {
     ["Difference from median", money.format(driver.distance)],
     ["+ Accounting residual", money.format(driver.residual)],
     ["× Rarity multiplier", `${driver.rarityMultiplier}×`],
-    ["= Kepler score", money.format(next.score)]
+    ["= Residual-failure score", money.format(next.score)]
   ]) {
     factors.append(element("dt", name), element("dd", value));
   }
@@ -204,12 +204,12 @@ function renderNext(data, show) {
   button.append(
     element("strong", `Explore ${names[next.dimension].toLowerCase()}: ${display(next.dimension, next.value)} ›`),
     element("span", `${money.format(next.amount)} in this slice · ${next.count.toLocaleString()} tuples`),
-    element("span", `Kepler score ${money.format(next.score)}`)
+    element("span", `Residual-failure score ${money.format(next.score)}`)
   );
   button.addEventListener("click", () => change({ ...bindings, [next.dimension]: next.value }));
   $("next-choice").append(
     button,
-    keplerExplanation(next),
+    residualFailureExplanation(next),
     element("p", "Select it to narrow the total, then open the supporting rows to inspect what contributed.", "score-reason")
   );
   return next;
@@ -458,7 +458,7 @@ function render(data, text, inspect, focusResult) {
   $("discovery-title").textContent = text ? "Matching labels" : "Explore the data";
   $("discovery-description").textContent = text
     ? "These suggestions match what you typed. Choose one to add it to your context."
-    : "Choose a label to narrow your view. Suggestions within each dimension are Kepler-ranked.";
+    : "Choose a label to narrow your view. Suggestions within each dimension are residual-failure-ranked.";
   $("status").textContent = `${data.count.toLocaleString()} tuples in scope`;
   const hasYearBreakdown = renderResult(data);
   renderMode(data, focusResult, inspect);
@@ -483,7 +483,7 @@ function render(data, text, inspect, focusResult) {
       card.append(element("strong", display(label.dimension, label.value)));
       card.append(element("small", `${money.format(label.amount)} · ${label.count.toLocaleString()} tuples`));
       if (label.driver) {
-        card.append(element("small", `Kepler score ${money.format(label.score)}`, "kepler-score"));
+        card.append(element("small", `Residual-failure score ${money.format(label.score)}`, "residual-failure-score"));
       }
       card.addEventListener("click", () => change({ ...bindings, [label.dimension]: label.value }));
       section.append(card);
