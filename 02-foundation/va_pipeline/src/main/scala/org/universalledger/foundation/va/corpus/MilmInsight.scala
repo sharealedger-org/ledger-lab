@@ -72,4 +72,37 @@ object MilmInsight {
         if (instTotal == 0) 0.0 else 1.0 - instNets.map { n => val t = (n / instTotal).toDouble; t * t }.sum
       cell -> CellStructureV2(cell, es.size, instNets.size, cancelledActivity, instStruct)
     }
+
+  // ── Generalized Resolution Scoring over any Coarse and Fine Key Pair (design record §3.5 & §8.2 step 1) ──
+  // Enables structural scoring at any resolution boundary (e.g. Coarse=Instrument, Fine=Event;
+  // Coarse=Instrument, Fine=Commodity/NIGP; Coarse=Agency, Fine=Instrument) with NO legacy GL present.
+  //
+  //   gross             = sum |amount|
+  //   net               = sum amount
+  //   cancelledActivity = 1 - |net| / gross
+  //   fineStructure     = 1 - sum(t_i^2), where t_i = |fineNet_i| / sum|fineNet|
+
+  case class KeyedEvent[C, F](coarseKey: C, fineKey: F, amount: BigDecimal)
+
+  case class ResolutionStructure[C](
+    coarseKey:         C,
+    events:            Int,
+    fineKeyCount:      Int,
+    gross:             BigDecimal,
+    net:               BigDecimal,
+    cancelledActivity: Double,
+    fineStructure:     Double
+  )
+
+  def resolutionStructure[C, F](events: Iterable[KeyedEvent[C, F]]): Map[C, ResolutionStructure[C]] =
+    events.groupBy(_.coarseKey).map { case (coarse, es) =>
+      val gross = es.map(_.amount.abs).sum
+      val net   = es.map(_.amount).sum
+      val cancelledActivity = if (gross == 0) 0.0 else 1.0 - (net.abs / gross).toDouble
+      val fineNets = es.groupBy(_.fineKey).values.map(_.map(_.amount).sum.abs).toVector
+      val fineTotal = fineNets.sum
+      val fineStruct =
+        if (fineTotal == 0) 0.0 else 1.0 - fineNets.map { n => val t = (n / fineTotal).toDouble; t * t }.sum
+      coarse -> ResolutionStructure(coarse, es.size, fineNets.size, gross, net, cancelledActivity, fineStruct)
+    }
 }

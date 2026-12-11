@@ -438,22 +438,76 @@ of this study.
 scorer. At GL grain the same cell ranks 4th of 276,640 commitment cells by amount, which is a peer-type view (§4). Neither
 scorer was built for it.
 
-| Step | What | Physical pass? | Exit criterion (written first) |
-|---|---|---|---|
-| 0 | Commit the current work on `milm-reporting-views` | No | Clean tree |
-| 1 | Define the structural scores over a **coarse and fine key pair**, with a fixture test and predictions written before the run | No | Predicted values match; no GL needed to compute the score |
-| 2 | Freeze the baselines (peer, trajectory) as coded, record parameters | No | Parameters listed; existing tests unchanged |
-| 3 | A constructed pair for each of the four classes, where the other classes rate the two cells the same | No | Each pair separates as predicted |
-| 4 | Counts-only profile of `PERM_TBL<yyyy>.csv` for all years, and of the real CAR columns (populated, distinct) | No | The §3.4 bounds recorded for every year; score quantiles read |
-| 5 | Freeze thresholds, comparison rules and the held-out split | No | Written and timestamped before any ranking is seen |
-| 6 | Bounded whole-cell slice (about 40,000 events), the four classes scored side by side | **Owner approves the extraction method first** | Controls tie; rank agreement and top-N overlap reported against step 5 |
-| 7 | Held-out pointer value on the Dec 9 survival data (existing outputs) | No | Gain reported against its own noise |
-| 8 | Gate on the stand-alone claim: go, revise or stop | No | Owner decision |
+| Step | What | Physical pass? | Exit criterion (written first) | Status (2026-12-11) |
+|---|---|---|---|---|
+| 0 | Commit the current work on `milm-reporting-views` | No | Clean tree | **Done** |
+| 1 | Define the structural scores over a **coarse and fine key pair**, with a fixture test and predictions written before the run | No | Predicted values match; no GL needed to compute the score | **Done** (`MilmInsight.resolutionStructure`, Test 13) |
+| 2 | Freeze the baselines (peer, trajectory) as coded, record parameters | No | Parameters listed; existing tests unchanged | **Done** (§8.3) |
+| 3 | A constructed pair for each of the four classes, where the other classes rate the two cells the same | No | Each pair separates as predicted | **Done** (`MilmInsightSpec` Test 14) |
+| 4 | Counts-only profile of `PERM_TBL<yyyy>.csv` for all years, and of the real CAR columns (populated, distinct) | No | The §3.4 bounds recorded for every year; score quantiles read | **Done** (`MilmCorpusProfile`, §8.4) |
+| 5 | Freeze thresholds, comparison rules and the held-out split | No | Written and timestamped before any ranking is seen | **Done** (§8.5) |
+| 6 | Bounded whole-cell slice (about 40,000 events), the four classes scored side by side | **Owner approves the extraction method first** | Controls tie; rank agreement and top-N overlap reported against step 5 | Pending owner approval of slice method |
+| 7 | Held-out pointer value on the Dec 9 survival data (existing outputs) | No | Gain reported against its own noise | Next |
+| 8 | Gate on the stand-alone claim: go, revise or stop | No | Owner decision | Final |
 
-**Critical path and parallelism (AGENTS.md elapsed-time review).** Steps 1 and 2 and step 4 do not depend on each other and can
-run together. Step 3 needs steps 1 and 2. Step 5 waits for steps 3 and 4. Step 6 is the first step that waits on an owner approval, and
-it is the first possible new physical pass. No step before step 6 adds one. Level 3 planted cases, the Encoding test and CCP are
-outside this study. The slice must keep whole GL cells (§8.1 stage 4 and the 40,000-event discussion).
+### 8.3 Frozen baseline scorers and parameters (Step 2, 2026-12-11 02:36:24 AZT)
+
+| Class | Scorer implementation | Exact formula | Key / Scope | Parameters |
+|---|---|---|---|---|
+| **Peer** | `MilmTupleIndex.Index.score` | `\|amount − cellMedian\| × (1 + rarityPenalty)` | `(nigpClass, event, agencyName)` | Reference: median; threshold: 5 observations; `rarityPenalty = max(0, 5 - count)` |
+| **Trajectory** | `MilmRanker.rank` | `\|current − prior\|` | `(programId, objectCode, period)` | Window: 1 prior year YoY step; scale: unscaled dollar delta |
+| **Prediction-Failure** (Kepler-type) | `TupleAnomalyScore.residualFailureScore` / `MilmRanker.rankByResidualFailure` | `\|delta\| + \|residual\|` (or `(\|amount − median\| + \|residual\|) × (1 + rarity)`) | Cross-hierarchy cell or metric | Expectation: commitment settles within year; error scale: $1 |
+| **Resolution** (Structure) | `MilmInsight.resolutionStructure` | `cancelledActivity = 1 − \|net\|/gross`<br>`fineStructure = 1 − Σ tᵢ²` | Coarse key `C`, Fine key `F` | Dimensionless [0, 1]; `tᵢ = \|fineNet_i\| / Σ\|fineNet\|` |
+
+### 8.4 Counts-only profile of PERM_TBL and CAR across all 14 years (Step 4, 2026-12-11 02:36:24 AZT)
+
+Run via pure Scala `MilmCorpusProfile.scala` over Gold outputs (`PERM_TBL2003.csv`–`PERM_TBL2016.csv`) and `data/VendorMaster_full.csv`. No new physical pass.
+
+**1. PERM_TBL collapse structure across all 14 years (FY2003–FY2016):**
+
+| FY | Total GL Keys | Single Event (`row_count=1`, Bound CA=0) | Multi Inst (`d_transIPID>1`, Max non-zero IS) | Max Events in 1 Cell | Max Inst in 1 Cell |
+|---|---|---|---|---|---|
+| 2003 | 292,669 | 86,310 (29.49%) | 58,125 (19.86%) | 216,963 | 214 |
+| 2004 | 276,850 | 77,346 (27.94%) | 56,780 (20.51%) | 149,825 | 125 |
+| 2005 | 278,266 | 79,760 (28.66%) | 54,173 (19.47%) | 57,662 | 109 |
+| 2006 | 489,394 | 172,773 (35.30%) | 104,760 (21.41%) | 113,940 | 1,039 |
+| 2007 | 498,964 | 174,570 (34.99%) | 107,148 (21.47%) | 131,066 | 989 |
+| 2008 | 502,740 | 173,987 (34.61%) | 101,218 (20.13%) | 110,566 | 1,237 |
+| 2009 | 280,064 | 78,905 (28.17%) | 42,716 (15.25%) | 115,266 | 116 |
+| 2010 | 495,350 | 175,413 (35.41%) | 107,470 (21.70%) | 185,594 | 1,146 |
+| 2011 | 540,280 | 189,531 (35.08%) | 107,444 (19.89%) | 161,410 | 1,029 |
+| 2012 | 551,061 | 199,994 (36.29%) | 109,725 (19.91%) | 140,618 | 975 |
+| 2013 | 558,663 | 207,639 (37.17%) | 109,641 (19.63%) | 163,918 | 1,481 |
+| 2014 | 564,242 | 213,723 (37.88%) | 106,545 (18.88%) | 130,432 | 1,506 |
+| 2015 | 553,438 | 207,855 (37.56%) | 103,371 (18.68%) | 131,902 | 1,695 |
+| 2016 | 551,733 | 209,092 (37.90%) | 96,718 (17.53%) | 146,113 | 2,006 |
+
+**2. CAR column richness (`VendorMaster_full.csv`, 77,153 rows):**
+- `instID`: 77,153 populated (100%), 59,939 distinct.
+- `instHolderName`: 77,153 populated (100%), 76,800 distinct.
+- `instTypeID`: 77,153 populated (100%), 903 distinct.
+- `instVendorAddress`: 77,153 populated (100%), 57,349 distinct.
+- `instVendorCity`: 77,143 populated (100%), 22,857 distinct.
+- `instVendorState`: 76,555 populated (99.2%), 4,462 distinct.
+- `instVendorPostalCode`: 77,095 populated (99.9%), 21,680 distinct.
+- `instAuditTrail`: 17,304 populated (22.4%), 5,289 distinct.
+- `instEffectDate`, `instEffectEndDate`: 1 distinct value each.
+
+### 8.5 Frozen thresholds, comparison rules, and held-out split (Step 5, 2026-12-11 02:36:24 AZT)
+
+**1. Structural bounds (falsifiers):**
+- Cancelled Activity MUST be 0.0 for ≥ 27.9% of GL cells in every year.
+- Instrument Structure can be non-zero for at most ≤ 21.7% of GL cells in every year.
+- Any slice or extraction exceeding these bounds fails immediately as a data/pipeline bug.
+
+**2. Comparison rules (pre-registered evaluation protocol):**
+- **Distinctness null test:** Compare rank agreement (Spearman $\rho$ and top-100 overlap) between Resolution pointers and magnitude/residual-failure score against a null distribution generated by shuffling instrument labels within cells ($N=1,000$ permutations). Distinctness is confirmed if real $\rho$ lies strictly outside the empirical 95% null envelope.
+- **Non-trivial coverage:** At least 1.0% of evaluated cells must exhibit non-zero Resolution score.
+- **Held-out gain:** Evaluation on survival data compares 1-year survival predictive gain between top-quartile vs bottom-quartile Resolution score cells against bootstrap noise ($B=1,000$ resamples) on held-out years.
+
+**3. Held-out time split:**
+- **Calibration / Discovery window:** FY2003–FY2012 (10 years).
+- **Held-out Evaluation window:** FY2013–FY2016 (4 years).
 
 **How the classes are compared (frozen at step 5, not set now):** rank correlation and top-N overlap compare orderings. Held-out gain
 compares usefulness. The study uses both. Real score quantiles come from step 4. No numbers are guessed here.

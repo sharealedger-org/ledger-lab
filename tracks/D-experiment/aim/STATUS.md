@@ -60,6 +60,17 @@ session. Comparisons retain the active context and show both values. This
 is the detailed discovery capability to build on for broader questions where
 metrics can constrain the answer.
 
+**2026-12-11 02:36:24 AZT (UTC−07:00) — MILM Feasibility Study: Steps 1–5 complete; structural scores defined over coarse/fine keys, 4-class constructed pairs verified, PERM_TBL profiled for all 14 years, evaluation protocol frozen.**
+
+**Author: Bob (agent session, Dec 11 2026).**
+
+1. **Step 1 (Generalized Resolution Scoring):** `MilmInsight.resolutionStructure` implemented over generic coarse key `C` and fine key `F` without requiring any legacy GL (`02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmInsight.scala`). Verified via pre-written predictions in `MilmInsightSpec.scala` Test 13.
+2. **Step 2 (Baseline Freezing):** Peer (`MilmTupleIndex`), Trajectory (`MilmRanker`), Prediction-Failure (`residualFailureScore`), and Resolution (`resolutionStructure`) baselines and exact parameters frozen and documented in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §8.3.
+3. **Step 3 (Constructed Pair Separation):** Four-class pairwise separation test implemented in `MilmInsightSpec.scala` Test 14. Each scoring class separates its designated pair while other classes rate the cells identically.
+4. **Step 4 (Counts-Only Profile):** Pure Scala `MilmCorpusProfile.scala` profiled Gold `PERM_TBL2003.csv`–`PERM_TBL2016.csv` across all 14 years and CAR vendor masters (`VendorMaster_full.csv`, 77,153 rows). Established empirical structural bounds: Cancelled Activity must be 0 for ≥ 27.9% to 37.9% of cells; Instrument Structure can be non-zero for at most ≤ 15.2% to 21.7% of cells.
+5. **Step 5 (Evaluation Protocol Frozen):** Pre-registered comparison rules (Spearman rank correlation, top-100 overlap, distinctness null test via within-cell label permutation, non-trivial coverage threshold, held-out survival gain against bootstrap noise) and time split (Calibration FY2003–FY2012, Held-out Evaluation FY2013–FY2016) recorded in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §8.5.
+6. **Test status:** `sbt "testOnly *Milm*"`: 86 passed, 0 failed, 7 canceled (retained report fixtures).
+
 **2026-12-07 — Model-backed question interpretation.** The primary input checks for label matches
 locally. When input needs interpretation, MILM sends it and the confirmed
 context to the OpenAI API after a pause, or immediately on Enter. The user can apply a single proposed context or choose among multiple
