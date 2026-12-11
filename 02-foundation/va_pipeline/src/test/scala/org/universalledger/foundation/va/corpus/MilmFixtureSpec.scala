@@ -120,10 +120,10 @@ class MilmFixtureSpec extends AnyFunSuite {
       "delta-only ranking must ignore residual field")
   }
 
-  // ── 12. Version C: rankWithResidual puts overtime #1 — Kepler's Mars ─────────
+  // ── 12. Version C: rankByResidualFailure puts overtime #1 — Kepler's Mars ─────────
   // Overtime effective score = |+$25| + |$30| = $55 > Retirement $50 + $0 = $50
   test("Version C with residual: OBJ_OVERTIME ranks #1 (residual redirects inquiry)") {
-    val top = MilmRanker.rankWithResidual(versionC).head.objectCode
+    val top = MilmRanker.rankByResidualFailure(versionC).head.objectCode
     assert(top == OBJ_OVERTIME,
       s"residual-aware ranking must redirect to OBJ_OVERTIME, got $top")
   }
@@ -140,10 +140,10 @@ class MilmFixtureSpec extends AnyFunSuite {
 
   // ── 14. residual-redirect: without residual field the pure-delta ranker is unaffected
   test("rank() (delta only) is unaffected by residual field — versionA still correct") {
-    // versionA has no residuals; both rank() and rankWithResidual must agree
+    // versionA has no residuals; both rank() and rankByResidualFailure must agree
     assert(MilmRanker.rank(versionA).head.objectCode ==
-           MilmRanker.rankWithResidual(versionA).head.objectCode,
-      "rank and rankWithResidual must agree when all residuals are zero")
+           MilmRanker.rankByResidualFailure(versionA).head.objectCode,
+      "rank and rankByResidualFailure must agree when all residuals are zero")
   }
 
   // ── 15. drill-down on residual-carrying metric includes residual in result ────

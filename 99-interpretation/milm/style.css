@@ -129,7 +129,7 @@ button.metric {
 }
 button.metric:focus-visible { outline-offset: -3px; }
 .next-candidate { display: grid; width: 100%; gap: .35rem; text-align: left; color: var(--ink); overflow-wrap: anywhere; }
-.next-candidate strong, .candidate .kepler-score { color: var(--brand); }
+.next-candidate strong, .candidate .residual-failure-score { color: var(--brand); }
 .next-candidate span, .score-reason { font-size: .82rem; color: var(--muted); }
 .score-reason { margin: .6rem 0 0; }
 .result-labels { display: flex; flex-wrap: wrap; gap: .4rem; margin: .65rem 0 .35rem; }
@@ -157,7 +157,7 @@ button.result-amount {
 .score-heading { font-size: .9rem; margin: .65rem 0 0; }
 .score-heading + .score-reason { margin: .25rem 0 .6rem; }
 .ask-suggestion { margin-top: .65rem; }
-.kepler-explanation { margin-top: .8rem; }
+.residual-failure-explanation { margin-top: .8rem; }
 .score-factors { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem .7rem; margin: .45rem 0 .7rem; padding: .6rem .75rem; background: var(--wash); border: 1px solid var(--line); border-radius: .4rem; font-size: .82rem; }
 .score-factors dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
 .score-factors dt:last-of-type, .score-factors dd:last-child { font-weight: 700; color: var(--brand); }

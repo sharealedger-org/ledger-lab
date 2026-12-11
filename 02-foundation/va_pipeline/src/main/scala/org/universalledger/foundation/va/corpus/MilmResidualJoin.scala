@@ -11,7 +11,7 @@ import scala.collection.mutable
  * committed and what was posted for each vendor×year.  This gap — the Kepler
  * residual at the tuple level — feeds back into the label completion ranking:
  * an observation that is both cross-hierarchy anomalous AND accounting-unsettled
- * surfaces above a larger but fully-reconciled observation when ranked by keplerScore.
+ * surfaces above a larger but fully-reconciled observation when ranked by residualFailureScore.
  *
  * Residual definition:
  *   residual(vendorId, fiscalYear) = |committedAmount − |postedDebit||

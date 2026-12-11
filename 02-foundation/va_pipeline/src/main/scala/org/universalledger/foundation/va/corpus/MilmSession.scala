@@ -193,8 +193,8 @@ object MilmSession {
       index.rank(activeObservations)
 
     /** All active observations scored and ranked by Kepler score (includes accounting residual). */
-    lazy val rankedCandidatesKepler: Vector[MilmTupleIndex.TupleAnomalyScore] =
-      index.rankWithResidual(activeObservations)
+    lazy val rankedCandidatesResidualFailure: Vector[MilmTupleIndex.TupleAnomalyScore] =
+      index.rankByResidualFailure(activeObservations)
 
     /** Total number of active observations. */
     def candidateCount: Int = activeObservations.length
@@ -223,7 +223,7 @@ object MilmSession {
      * Use completeWithResidual for the full label→metric→label loop.
      */
     def complete(dim: Dimension): Vector[Completion] =
-      completeBy(dim, useKepler = false)
+      completeBy(dim, useResidualFailure = false)
 
     /**
      * For an open dimension, return candidate values ranked by the maximum Kepler score —
@@ -240,14 +240,14 @@ object MilmSession {
      * When all obs.residual == 0, returns the same ranking as complete().
      */
     def completeWithResidual(dim: Dimension): Vector[Completion] =
-      completeBy(dim, useKepler = true)
+      completeBy(dim, useResidualFailure = true)
 
-    private def completeBy(dim: Dimension, useKepler: Boolean): Vector[Completion] = {
+    private def completeBy(dim: Dimension, useResidualFailure: Boolean): Vector[Completion] = {
       if (context.isBound(dim)) return Vector.empty
       val grouped = activeObservations.groupBy(obs => context.valueOf(dim, obs))
       grouped.map { case (value, obs) =>
         val scores    = obs.map(index.score)
-        val topScore  = if (useKepler) scores.map(_.keplerScore).max
+        val topScore  = if (useResidualFailure) scores.map(_.residualFailureScore).max
                         else           scores.map(_.anomalyScore).max
         Completion(
           value            = value,
@@ -296,12 +296,12 @@ object MilmSession {
      * Render the anomaly surface: same observations, sorted by cross-hierarchy anomaly
      * score instead of raw YoY delta.  This is what the BI table buries.
      *
-     * @param useResidual  when true, sort by keplerScore (includes accounting residual);
+     * @param useResidual  when true, sort by residualFailureScore (includes accounting residual);
      *                     when false (default), sort by anomalyScore (structural rarity only).
      *                     Use true for the full label→metric→label loop.
      */
     def renderAnomalySurface(useResidual: Boolean = false): Vector[AnomalySurfaceRow] = {
-      val ranked = if (useResidual) rankedCandidatesKepler else rankedCandidates
+      val ranked = if (useResidual) rankedCandidatesResidualFailure else rankedCandidates
       ranked.zipWithIndex.map { case (s, i) =>
         AnomalySurfaceRow(
           rank         = i + 1,
@@ -314,7 +314,7 @@ object MilmSession {
           amount       = s.obs.amount,
           cellObs      = s.cellObs,
           cellMedian   = s.cellMedian,
-          anomalyScore = if (useResidual) s.keplerScore else s.anomalyScore
+          anomalyScore = if (useResidual) s.residualFailureScore else s.anomalyScore
         )
       }
     }

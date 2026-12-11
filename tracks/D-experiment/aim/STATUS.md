@@ -250,8 +250,8 @@ Accumulators use `var Long` counters + `HashSet[agencyCode]` (~324 distinct valu
 Session closed. See [December 3 MILM plan](../../../docs/archive/NEXT_SESSION_PLAN_2026-12-03.md) for the full next-session plan.
 
 **What was built this session (2026-12-03):**
-- `MilmTupleIndex` — cross-hierarchy joint distribution, `rank` + `rankWithResidual` (Kepler), `residual` field on `TupleObservation`. 13 tests pass.
-- `MilmResidualJoin` — one-pass join of `aim_movements.csv` × `aim_balances.csv` → Kepler residual per vendor×year.
+- `MilmTupleIndex` — cross-hierarchy joint distribution, `rank` + `rankByResidualFailure` (was `rankWithResidual`; residual prediction-failure, formerly "Kepler"), `residual` field on `TupleObservation`. 13 tests pass.
+- `MilmResidualJoin` — one-pass join of `aim_movements.csv` × `aim_balances.csv` → residual prediction-failure input per vendor×year (formerly "Kepler residual").
 - `MilmSession` — stateful exploration session with three render modes: `renderBiTable` (Output A — standard BI variance table), `renderAnomalySurface` (Output B — cross-hierarchy anomaly ranking), `renderNarrative` (Output C — typed facts for LLM narration). `complete()` and `completeWithResidual()` for progressive dimension binding.
 - `MilmSessionSpec` — 15 fixture tests pass. Live gate deferred (requires `aim_tuples.csv` from next corpus pass).
 - `MilmCrossInstrumentRankerSpec` — written but not yet run (live gates require `aim_tuples.csv`).
@@ -436,6 +436,8 @@ single-task tests remain evidence for their stated tasks. See the
 [attributed reflection](../CODEX_REFLECTIONS.md#2026-11-14--native-ai-for-financial-exploration-owners-correction-and-codex-reflection).
 Earlier "Phase 1b" wording is historical; current synthetic work is Phase 2.
 
+
+**2026-12-11 - MILM Feasibility Study plan (Bob, agent session).** The two tests are now the Substrate test (was PostLoss, first) and the Encoding test (was SpotTest). MILM is scoring on the metric, with the score set decided by the data; working classes are prediction-failure, resolution, peer and trajectory. The coded Kepler form is now "residual prediction-failure" (identifiers renamed, behaviour unchanged, 401 tests pass). Start at §8.2 of [`../../../docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](../../../docs/MILM_STRUCTURAL_LOSS_DESIGN.md) and the top entry of [`../../../SESSION_HANDOFF.md`](../../../SESSION_HANDOFF.md). Nothing has run on real data in this phase.
 
 **2026-12-10 (later) - Next focus: MILM structural-loss design (Bob, agent session).** Loss is now PostLoss and Prior is now SpotTest; both kept, PostLoss first. The IL pivot has not been tested in MILM, and the next scan needs views for it. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](../../../docs/MILM_STRUCTURAL_LOSS_DESIGN.md).
 

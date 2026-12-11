@@ -35,7 +35,7 @@ private[corpus] object MilmLanguage {
     one. If the requested scope exceeds the fixture, explain the limit and offer applicable fixture
     starting points where useful. Return no choices only when no supported starting point is useful.
     Distinguish synthetic fixture coverage from actual statewide
-    totals. Use numerical amounts only if supplied in a verified Kepler suggestion or verified related slice or prior Discovery step. Explain that
+    totals. Use numerical amounts only if supplied in a verified residual-failure suggestion or verified related slice or prior Discovery step. Explain that
     suggestion's factual link to the current total, what makes it stand out and a supported check.
     Draw no causal conclusions or claims beyond the supplied evidence. Explain in at most three sentences
     what can be explored and any material coverage limitation. Do not silently narrow a requested scope."""

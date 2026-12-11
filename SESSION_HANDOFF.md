@@ -1,6 +1,199 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-11 02:15:19 AZT (UTC−07:00) — SESSION HANDOFF: MILM Feasibility Study plan (§8.2); start the work here
+
+**Author: Bob (agent session). Session type: DESIGN, a constructed-data check and an identifier rename.** The clock was read in
+`America/Phoenix` at 02:15:19 just before this entry was written. Read this entry first, then
+[`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md), in particular §3.5, §3.6, §3.4 and §8.2.
+
+**State of the work.** `sbt test`: 401 passed, 0 failed, 10 canceled (they skip for want of saved corpus data). Nothing has run on
+real Virginia data in this session beyond the read-only Gold queries recorded in §4 of the design record. No new physical pass.
+No Python. Everything below the commit marker is on branch `milm-reporting-views`, not pushed.
+
+**Owner decisions this session (2026-12-10 to 2026-12-11)**
+- AIM1–5 closed. The programme is the **MILM Feasibility Study**. The tests are the **Substrate test** (was PostLoss, goes first)
+  and the **Encoding test** (was SpotTest). CCP stays separate and last.
+- MILM is **scoring on the metric**. The data decides which scores apply. It must stand alone as a method, with no legacy ledger.
+  Two claims are reported separately: stand-alone (primary, and the gate's Go condition) and transition (secondary).
+- Names: **Insight Score** (resolution scoring), **Event Insight**, **Pivot Insight**, **Insight Seeding**, **Cancelled Activity**
+  (`1 − |net|/gross`), and **instrument structure**. "Kepler scoring" is the **Kepler-type (prediction-failure) family**, and the
+  coded form is **residual prediction-failure**.
+- **Working classes of score:** prediction-failure, resolution, peer, trajectory. This is a working classification, not a
+  taxonomy: nothing shows these are the only classes.
+- **Peer and trajectory scorers are frozen as coded and used as baselines.** Do not redesign them first.
+- The explanation check (inventory loss against transfer) is **not** to be tested now.
+
+**Code changes (all uncommitted before this commit)**
+- New: `MilmInsight.scala` (v1 Event Insight; v2 Cancelled Activity and instrument structure) and `MilmInsightSpec.scala`
+  (12 tests; v2 predictions were worked out by hand before the run and matched).
+- Renamed, behaviour unchanged: `keplerScore` → `residualFailureScore`, `rankWithResidual` → `rankByResidualFailure`,
+  `rankedCandidatesKepler` → `rankedCandidatesResidualFailure`, `useKepler` → `useResidualFailure`. The old names stay in earlier
+  records on purpose. See §3.6 for the table.
+
+**What the Level 1 fixture showed (constructed by the author, not blind, not real data):** the GL cannot separate cells with
+identical posted totals. IL balances separate some but not a one-instrument cell of offsetting events. Only the event sequence
+separates all three. The residual-failure score alone scores them identically. Splitting v1 Event Insight into Cancelled Activity and
+instrument structure removed a conflation: v1 scored the one-instrument cell at 0.99995 although IL balances add nothing there.
+
+**Problems that remain open (owner decisions needed)**
+1. **Cold-start combination.** `score × (1 + w·I)` cannot lift a cell whose score is 0. Two separate pointers may serve better than
+   one blended seed. Not resolved.
+2. **Structural scores still take a cell of events,** not a coarse and fine key pair, so they do not yet run at IL against SJE with
+   no GL. That is step 1 of the plan.
+3. **The real CAR.** `VendorMaster_full.csv` (77,153 rows, 10 columns) is mostly name and address. `VendorMaster.csv` (1,249 rows,
+   23 columns) may be real or a fixture. Unconfirmed.
+4. **Step 6 extraction method** for a bounded whole-cell slice of about 40,000 events. Gold has no merged SJE (56.7 GB, not
+   retained), so the slice must be regenerated from source. I did not check whether the pipeline accepts an agency filter.
+   **Owner approval of the method is required before it runs.**
+5. **`99-interpretation/milm/app.js` is unchecked.** It was edited for the rename and not run, because the local `node` fails to load
+   `libicui18n.73.dylib`. Please open the page once.
+6. **The Dec 2 run** `run_20261202_082648` (views pass about 2 hours, no `corpus_end`) is still uninvestigated.
+
+**Plan, from §8.2 (next steps in order).** 0 commit; 1 structural scores over a coarse and fine key pair, fixture first;
+2 freeze the peer and trajectory baselines; 3 a constructed pair for each class; 4 counts-only profile of `PERM_TBL<yyyy>.csv` for all
+years and of the real CAR; 5 freeze thresholds and the held-out split; 6 bounded slice, after approval; 7 held-out value on the
+Dec 9 survival data; 8 the gate. Steps 1, 2 and 4 are independent and can run together. Nothing before step 6 adds a physical pass.
+
+**First action for the next session:** step 1 and step 4 together. Step 4 in Scala needs no approval. **Ask the owner before any
+Python.** The blindness rule still stands: do not read the generator, truth sidecars or the closed AIM files
+(`docs/restricted/`, `docs/AIM_GENERATOR_V3_GATE.md`, `docs/AIM_RUN_PLAN.md`, `data/aim_source_prep_v1/`).
+
+**Timestamp caveat.** One shell read earlier in the session (2026-12-11 01:04) looked like a clock jump of about 8.6 hours inside a
+turn. The system timestamps later agreed with the shell. The cause is unknown, and times in earlier entries from the same session
+may be off.
+
+## 2026-12-11 02:05:51 AZT (UTC−07:00) — MILM Feasibility Study: plain names, scoring classes, Kepler renamed to residual prediction-failure
+
+**Author: Bob (agent session). Session type: DESIGN plus an identifier rename.** The `America/Phoenix` clock read 02:05:51 just before
+this entry was written (an earlier read in the session was 02:03:09).
+
+**Owner decisions**
+- Name: **Cancelled Activity** for `1 − |net|/gross` (replaces "churn"). Yes to recording the two-claim split.
+- MILM is **scoring on the metric**. It does not fix which scores are used. The data decides. Kepler, instrument structure and
+  Cancelled Activity are the demonstration set. No claim of exhaustiveness.
+- Two claims: a **stand-alone** claim (primary: MILM on the IL and SJE finds signal with no legacy ledger) and a **transition**
+  claim (secondary: what is lost by keeping only the posted view, using a GL derived from or tied to the IL).
+- "Kepler scoring" is the **Kepler-type (prediction-failure) family**; the coded form is **residual prediction-failure**. The
+  owner chose to rename now ("be bolder") because the cost is small. The owner agreed that the Cancelled Activity and
+  instrument-structure scores are not Kepler-type, and asked for a second class: **resolution scoring**. The explanation check
+  (inventory loss against transfer) is **not** to be tested now.
+
+**Done (direct observation)**
+- Renamed in code, behaviour unchanged: `keplerScore` → `residualFailureScore`, `rankWithResidual` → `rankByResidualFailure`,
+  `rankedCandidatesKepler` → `rankedCandidatesResidualFailure`, `useKepler` → `useResidualFailure`. Seven Scala files changed in
+  `02-foundation/va_pipeline` (10 files hold the word; the other changes are comments). User-facing strings in `MilmLocal`,
+  `MilmLanguage` and `99-interpretation/milm` (`app.js`, `style.css`, `README.md`) now read "residual-failure".
+- `sbt "testOnly *Milm*"`: **83 passed, 0 failed, 7 canceled** (the same 7 skip for want of saved corpus data). A full `sbt test`
+  was not run.
+- **`app.js` was edited but not run.** The local `node` fails to load `libicui18n.73.dylib`. The edit is limited to label text, one
+  function name and CSS class names, but the page is **unchecked**.
+- Docs: `MILM_STRUCTURAL_LOSS_DESIGN.md` §3.3 and §3.4 reworded and **§3.5, §3.6 added** (two claims; classes; code-rename table;
+  taxonomy caveat). `MILM_DESIGN.md`: abstract rewritten (title now "Scoring Metrics in a Business-Event Repository"), a rename
+  note at the top of the "Kepler Scoring" section, open-work item 12 updated. Track `STATUS.md` and `NEXT_SESSION_PLAN.md`
+  updated.
+
+**Mapping for readers of earlier records (the old names are kept there on purpose):** `keplerScore` = `residualFailureScore`;
+`rankWithResidual` = `rankByResidualFailure`; "Kepler Scoring" = the Kepler-type family, with residual prediction-failure its first
+member. The audit register and earlier handoff entries were not edited.
+
+**Not done, still open:** structural scores defined over any coarse and fine key pair (needed to run with no GL); the combination
+form at cold start; the CAR check; the slice
+extraction method. (The abstract title was reworded in this session.) Python still needs owner approval and none was used. Nothing committed.
+
+## 2026-12-11 01:19:30 AZT (UTC−07:00) — Event Insight split into churn and instrument structure (v2); exit gate and predictions for the MILM Feasibility Study
+
+**Author: Bob (agent session). Session type: DESIGN plus a constructed-data check.** Clock read in `America/Phoenix` at 01:19:30.
+No corpus data read, no new physical pass, no Python. `sbt "testOnly *MilmInsightSpec"`: **12 tests pass**. The full `sbt test` was
+not run.
+
+**Owner decisions:** test the split. The programme name proposed is **MILM Feasibility Study** (owner question; recorded as the
+working title, not as a final decision).
+
+**The conflation (owner's question, confirmed on the fixture):** v1 Event Insight blended **churn** (activity inside the net) with
+**instrument structure** (what IL balances can recover and what carries the pivot join). v1 scored the one-instrument cell F at
+0.99995 although IL balances add nothing there.
+
+**v2 (added beside v1; v1 and its results unchanged):** `churn = 1 − |net|/gross`; `instrumentStructure = 1 − Σ tᵢ²` over
+instrument net shares. Predictions were worked out by hand before the run and all matched (B 0.98741 and 0.975, F 0.995 and 0,
+D 0 and 0.8, C and A 0). Constructed data, so this confirms arithmetic and separation only.
+
+**Exit gate (proposal, §3.4 of the design record):** go, revise or stop, decided by the owner. It decides whether to ask for
+approval of the next scan (a new physical pass). **No guessed thresholds:** criteria use bounds from counts already read (FY2012:
+at least 36.3% of keys must score churn 0; at most 19.9% can score non-zero on instrument structure), a shuffled-label null for
+distinctness, and bootstrap noise for held-out gain. Real thresholds are set as quantiles of the counts-only profile before any
+ranking is seen.
+
+**Still open:** the cold-start combination form (the multiplier cannot lift zero Kepler; two separate pointers may serve better),
+the CAR for Pivot Insight, the slice extraction method, and the pass-plan approval. Python still needs approval. Nothing committed.
+
+## 2026-12-10 16:27:20 AZT (UTC−07:00) — Level 1 fixture for Event Insight; plain names; cycle for the two tests
+
+**Author: Bob (agent session). Session type: DESIGN plus a small constructed-data check.** The last clean `America/Phoenix`
+read was 16:27:20. A later shell read showed 2026-12-11 01:04 MST. I first called that a disagreement with the system timestamps (about 16:23 on
+Dec 10). It was not: the next turn's timestamp agrees with the shell. The clock advanced about 8.6 hours inside that turn (cause unknown). Times after 16:27 in this entry remain unmeasured.
+
+**Owner decisions:** the plain names are preferred. **Substrate test** replaces PostLoss and **Encoding test** replaces SpotTest.
+The owner proposed building constructed data first, to see whether MILM can do something with it, before any 40,000-event scan.
+
+**Done (direct observation).** Wrote [`MilmInsight.scala`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmInsight.scala)
+(pure in-memory Event Insight) and [`MilmInsightSpec.scala`](02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/MilmInsightSpec.scala).
+`sbt "testOnly *MilmInsightSpec"`: **9 tests pass**. No corpus data read, no new physical pass, no Python. The full `sbt test`
+was not run.
+
+**What the fixture shows (constructed by the author, so not blind):** three cells with the same posted net separate by
+substrate. The GL cannot tell them apart. IL balances separate one but not the cell with 100 offsetting events on one
+instrument. The event sequence separates all three. Kepler alone scores them identically. Seeding ranks the cells with hidden
+events above the single-event cell.
+
+**Two problems found:** (1) `Kepler × (1 + w·I)` cannot lift a cell whose Kepler is 0, which is the cold-start case, so the
+earlier proposal fails exactly where the seed should act. The combination form is reopened. (2) A cell of 50 equal same-sign
+events scores 0.98 although nothing cancels, so the definition may over-score it. The definition was not changed after the run.
+Both are owner decisions. The sparse-cell magnitude case scores 0 as expected.
+
+**Cycle:** [`MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §8.1 sets six stages for each test. The
+Encoding test consumes the frozen result of the Substrate test, one direction only. "Phase 2 Revised AIM" was not used because
+AIM1–5 are closed.
+
+**Not done:** no 40,000-event slice (needs owner approval of the extraction method), no profile of the permutation tables, no
+CAR check. Python still needs approval.
+
+## 2026-12-10 16:04:08 AZT (UTC−07:00) — Names for the third MILM input: Insight Score and Insight Seeding; MILM abstract recorded
+
+**Author: Bob (agent session). Session type: DESIGN (documentation only; no code changed, nothing run).** The clock was read in
+`America/Phoenix` before writing and read 16:04:08. Observations are from the owner's direction in this session and from reading the
+owner's book. Ideas are marked as proposals.
+
+**Owner decisions**
+- The name "Loss Pointer" and the earlier "Restore Score" were rejected. "Loss" reads as financial loss. The owner pointed to
+  the book's phrase "business event based insight". The structure below was accepted.
+- The owner said "Insight Viewer" is no longer used, so there is no collision with it.
+- The owner edited the proposed MILM abstract: it ends at the sentence about linked drill-down. The "We report these results"
+  paragraph and everything after it were dropped.
+
+**Names (design proposals, nothing implemented):** **Insight Score** (per-cell, computed from structure alone before any
+interaction), **Event Insight** and **Pivot Insight** (its two components), **Insight Seeding** (the Insight Score sets the
+first ranking, live scores count toward it as the user interacts, and the seed is not overwritten).
+
+**Observation on the book:** the phrase "business event based insight system" occurs once, in
+[Chapter 25](https://ledgerlearning.com/books/balancing-act-financial-systems-textbook/on-line-balancing-act-text-book/chapter-25-find-the-event-file/),
+as a description. It is not a defined term, and "BEBI" does not appear. I fetched the 59 chapter pages and searched them.
+
+**Kepler and Insight:** Kepler is a complementary input, not a component of Insight Score (different question, different
+units). Proposed combination, untested: `rank = Kepler × (1 + w · insight_seed)`. With no Insight data the factor is 1, which
+reproduces today's Kepler ranking. **The weight `w` and the scale of `insight_seed` are open and must be frozen before any
+ranking is seen.** Insight Score is not a general anomaly score: the physician case is a large amount in a sparse cell and
+scores zero on it; `MilmTupleIndex` already surfaces it.
+
+**Where recorded:** [`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §3.1 (names, seeding rules,
+Kepler comparison, combination, limit) and [`docs/MILM_DESIGN.md`](docs/MILM_DESIGN.md) (new Abstract section, with a status
+line saying the Insight terms are proposals).
+
+**Not done:** no code, no run. Earlier open questions in §10 of the design record still stand, including whether the real CAR
+is rich enough for Pivot Insight and which reading of model training (feature or target) comes first. Python still needs
+owner approval before any use.
+
+
 ## 2026-12-10 15:21:16 AZT (UTC−07:00) — PostLoss and SpotTest; structural-loss signal; IL pivot untested in MILM; view design for the next scan
 
 **Author: Bob (agent session). Session type: DESIGN/INVESTIGATION (generator-blind; read-only queries of the Gold copy, nothing

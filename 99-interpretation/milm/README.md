@@ -14,7 +14,7 @@ server reads the published files. No corpus run or OneDrive sync is needed.
 
 Type an event, fiscal year, agency, party ID, or recorded NIGP code. A phrase
 such as “show me payroll in 2036” searches for its label terms and presents
-choices for confirmation. Choose a label to bind it and see the Kepler-ranked
+choices for confirmation. Choose a label to bind it and see the residual-failure-ranked
 completions in the remaining dimensions. Remove a choice or use Undo to return
 to a broader context. Use **Copy context** to save the confirmed labels in the page address and
 copy the link. Open it in a new tab or refresh to restore those labels.
@@ -37,10 +37,10 @@ helped build the prototype. Set `MILM_OPENAI_MODEL` to choose a supported
 model available to your API project.
 
 The amounts are published debit-side tuple amounts in USD. When the annual breakdown is no longer open, the strongest available
-narrowing suggestion appears beside the selected total. Its Kepler score
+narrowing suggestion appears beside the selected total. Its residual-failure score
 shows the driving tuple and comparison median, plus a residual or rarity
 multiplier where applicable. The suggestion updates the same session
-context when selected. Kepler ranks each
+context when selected. Residual-failure scoring ranks each
 candidate by its highest tuple score within that dimension. The baseline is
 the bounded fixture itself. A score is an exploration signal. Inspecting the
 supporting rows compares the sum of the matching retained relationships against

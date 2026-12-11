@@ -1,4 +1,6 @@
-# MILM Structural-Loss Signal, PostLoss and SpotTest
+# MILM Feasibility Study: Structural-Loss Signal, Substrate test and Encoding test
+
+*(Owner-proposed name, 2026-12-11. File name unchanged so links stay stable. "Structural loss" is the earlier term for what §3.1 names Insight Score.)*
 
 **Written:** 2026-12-10 15:19 AZT (UTC−07:00), clock read at writing. **Author:** Bob (agent session), recording a design
 discussion with the owner on 2026-12-10. **Status:** design record only. Nothing here is implemented or run. No code changed.
@@ -12,8 +14,8 @@ Items marked **OWNER** need a decision. Observations are marked with their sourc
 
 | New name | Old name | What varies | Held fixed |
 |---|---|---|---|
-| **PostLoss** | Loss | The **substrate**: GL, IL balances, IL plus SJE event sequence | The MILM scorer, the questions it may answer, rows, split |
-| **SpotTest** | Prior | The **encoding** (language-prior text model against typed numbers) | The substrate (the best MILM output), task, rows, split |
+| **Substrate test** (formerly PostLoss) | Loss | The **substrate**: GL, IL balances, IL plus SJE event sequence | The MILM scorer, the questions it may answer, rows, split |
+| **Encoding test** (formerly SpotTest) | Prior | The **encoding** (language-prior text model against typed numbers) | The substrate (the best MILM output), task, rows, split |
 
 - Both tests are needed.
 - **PostLoss goes first.** SpotTest consumes its best substrate. To avoid tuning on the test data, SpotTest uses held-out years
@@ -48,19 +50,244 @@ What the encoder discards is known from its design. Comparing raw with decoded s
 | Input | Question it answers | Needs an expectation? |
 |---|---|---|
 | Label rank | Which labels relate to what the user typed? | No |
-| Kepler (`\|delta\| + \|residual\|`) | Where does what arrived differ from what the accounting path expected? | Yes (the residual) |
-| **Structural loss** (new) | Where did posting collapse the most distinguishable events into one number? | No |
+| Residual prediction-failure (`\|delta\| + \|residual\|`; the first Kepler-type score, §3.6) | Where does what arrived differ from what the accounting path expected? | Yes (the residual) |
+| **Structural loss** (new; named Insight Score in §3.1) | Where did posting collapse the most distinguishable events into one number? | No |
 
-A fully reconciled cell has a Kepler residual of zero and can still score high on structural loss. It covers a case Kepler
+A fully reconciled cell has a residual-failure score driven by magnitude alone, with no residual, and can still score high on structural loss. It covers a case the residual form
 cannot see. It is a pointer that says "look here", not a diagnosis.
 
-**Integration caution:** Kepler adds dollars to dollars. Any structural term must be commensurable or kept as a separate input,
+**Integration caution:** the residual-failure score adds dollars to dollars. Any structural term must be commensurable or kept as a separate input,
 and must degrade gracefully (zero structural loss reproduces today's ranking), as `rankWithResidual` does.
 
 **Two readings of "model training"** (owner: both are useful):
 1. **Feature.** The structural-loss profile is an input the scorer sees next to the typed values.
 2. **Target.** The scorer is trained to predict where the structure is high, or where the IL and SJE gain appears, so the posting
    structure becomes the supervision signal. Care: the target is computed from the same events the scorer reads.
+
+### 3.1 Names for the third input (owner decisions, 2026-12-10, later in the same session)
+
+"Loss" was rejected as a name because it reads as financial loss. The owner's book uses the phrase "business event based insight
+system" once, in [Chapter 25](https://ledgerlearning.com/books/balancing-act-financial-systems-textbook/on-line-balancing-act-text-book/chapter-25-find-the-event-file/).
+It is a description there, not a defined term. The names below take its positive framing. The owner said the "Insight Viewer"
+term is no longer used, so there is no collision with it.
+
+| Name | Meaning |
+|---|---|
+| **Insight Score** | A per-cell measure computed from the cell's structure alone, before any interaction. It estimates how much more the event sequence or the pivot attributes would show than the posted cell does. It points ("look here") and does not diagnose. Replaces "structural loss" in §3 and "Loss Pointer" in earlier drafts. |
+| **Event Insight** | The component from restoring the event sequence (for example gross against net, largest-event share, instrument count per cell). |
+| **Pivot Insight** | The component from restoring the pivot attributes of the CAR (how many attributes describe the cell, and how spread out they are). |
+| **Insight Seeding** | The behavior. The Insight Score sets the first ranking. As the user interacts, live scores count toward it. |
+
+**Insight Seeding rules (proposal; freeze before any ranking is seen):**
+1. **Cold start.** With no interaction, the ranking is driven by Insight Score.
+2. **Counted, not overwritten.** Live scores (residual-failure score, selection context) add to the ranking. The seed value stays in the log, so
+   its contribution can be measured.
+3. **Fixed schedule.** Any weight that changes with interaction is fixed first and not tuned afterwards
+   ([`AIM_VIEW_CONTRACT.md`](AIM_VIEW_CONTRACT.md) §3 and §5).
+
+**The residual-failure score is a complementary input, not a component of Insight Score.** They answer different questions and use different units.
+
+| | Residual-failure score | Insight Score |
+|---|---|---|
+| Question | Where is the books' account of this cell unsettled? | Where would more detail show the most that the posted view hides? |
+| Needs | A residual, or a deviation from the cell median | Only the cell's structure |
+| Units | Dollars | Dimensionless (shares and counts) |
+| At cold start | Magnitude only (equals the anomaly score; no residual yet) | Fully available |
+| Fires on | Gaps and magnitude, boosted by the rarity penalty on sparse cells | Dense cells that collapsed many events |
+
+- High residual-failure score with high Insight: the gap can probably be explained from the events.
+- High residual-failure score with zero Insight (a one-event cell): more detail cannot explain it, so it is likelier a data or rule problem.
+- Zero residual-failure score with high Insight: nothing is flagged, but the cell hides a lot. This is the cold-start case. **The multiplier below cannot serve it** (see "Level 1 result"): `0 × (1 + w·I) = 0`.
+
+**Proposed combination (tested on the Level 1 fixture only; found insufficient for cold start):** `rank = residualFailure × (1 + w · insight_seed)`, the same shape as the existing rarity penalty
+in [`MilmTupleIndex.scala`](../02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmTupleIndex.scala).
+A multiplier avoids converting units (open question 5, §10), and with no Insight data the factor is 1, which reproduces today's
+residual-failure ranking. **Open:** the weight `w` and the scale of `insight_seed` must be frozen before any ranking is seen.
+
+**Limit to state in the definition:** Insight Score measures what is recoverable inside a cell. The physician case (§4) is a
+large amount in a sparse cell and scores zero on it. `MilmTupleIndex` already surfaces that case through magnitude and
+rarity. Insight Score is not a general anomaly score.
+
+**PostLoss measures the contribution:** the residual-failure score alone against residualFailure × Insight on the same data.
+
+### 3.2 Level 1 result (2026-12-10 16:27 AZT; constructed data written by the author, mechanism check only)
+
+Code: [`MilmInsight.scala`](../02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmInsight.scala)
+and [`MilmInsightSpec.scala`](../02-foundation/va_pipeline/src/test/scala/org/universalledger/foundation/va/corpus/MilmInsightSpec.scala).
+`sbt "testOnly *MilmInsightSpec"`: 9 tests, all pass. The author knows where the structure is, so this is **not** a blind test and
+says nothing about real Virginia data.
+
+**Definition frozen before the first run:** `spread = 1 − Σ share²`, `offset = 1 − |net|/gross`,
+`eventInsight = 1 − (1 − spread)(1 − offset)`. Dimensionless, 0 to 1. A one-event cell scores 0.
+
+| Cell | What it is | GL net | Event Insight | Notes |
+|---|---|---|---|---|
+| C | one event | 10,000 | 0 | |
+| B | 200 offsetting events, 40 instruments | 10,000 | 0.99994 | GL cannot tell B from C |
+| F | 100 offsetting events, **one** instrument | 10,000 | 0.99995 | IL balances cannot tell F from C either; only the event sequence can |
+| D | 50 equal +100 events, 5 instruments | 5,000 | 0.98 | `offset = 0` |
+| A | one +5,000,000 event, never-seen cell | 5,000,000 | 0 | the residual-failure score and the rarity penalty surface it; Insight does not |
+
+**What the fixture supports:**
+- The three substrates separate as designed: GL fails on B, C, F; IL balances separate B from C but not F from C; the event
+  sequence separates all three.
+- The residual-failure score alone scores B, C and F identically (same posted amount, same cell median). Seeding at `w = 1` ranks B and F above C.
+  With `w = 0` it reproduces the residual-failure score exactly. A stays first.
+
+**Two problems the fixture exposed (both need an owner decision before the real-data scan):**
+1. **The multiplier cannot lift a cell with zero residual-failure score.** `residualFailure × (1 + w·I)` is 0 when the score is 0. The cold-start case
+   (no residual, amount at the cell median) is exactly where the seed should act, and the multiplier fails there. The seed needs
+   a form that is not purely multiplicative, for example Insight as the primary key at cold start with the residual-failure score as the tie-break,
+   or a normalised sum. That brings back the commensurability question (§10, item 5). §3.1's earlier claim that the multiplier
+   serves the cold-start case is withdrawn.
+2. **Cell D scores 0.98 although nothing cancels.** `spread` measures how many comparably sized events were summed, not whether
+   anything was hidden by cancellation. Whether D deserves a high score is a definition question: instrument identity is still lost
+   (5 instruments in one cell), so there may be something to recover. If the owner decides that only cancellation or
+   instrument-level difference counts, `spread` should be weighted by the instrument count or replaced. I have not changed the
+   definition.
+
+### 3.3 Split into Cancelled Activity and instrument structure: v2 (2026-12-11 01:19 AZT clock read)
+
+**Why:** v1 Event Insight blended two properties that the substrates recover differently. **Cancelled Activity** (the share of gross that cancelled inside the net) is
+recovered only by the event sequence. **Instrument structure** (how unevenly the net spreads over instruments) is recovered by IL
+balances and carries the pivot join into the CAR. v1 scored F (100 offsetting events on one instrument) at 0.99995 although IL
+balances add nothing for it, and D (50 equal events over 5 instruments) at 0.98 mostly on activity.
+
+**v2 definition (v1 code and results are unchanged):** `cancelledActivity = 1 − |net|/gross`;
+`instrumentStructure = 1 − Σ tᵢ²`, `tᵢ = |instrument net i| / Σ|instrument net|`. Both dimensionless, 0 to 1.
+
+**Predictions written before the run (arithmetic on the fixture), and results:**
+
+| Cell | Cancelled Activity predicted / observed | Instrument structure predicted / observed |
+|---|---|---|
+| C, A | 0 / 0 | 0 / 0 |
+| B | 0.98741 / 0.98741 | 0.975 / 0.975 |
+| F | 0.995 / 0.995 | 0 / 0 |
+| D | 0 / 0 | 0.8 / 0.8 |
+
+`sbt "testOnly *MilmInsightSpec"`: 12 tests pass (tests 10 to 12 are v2). Constructed data, so the predictions confirm the
+arithmetic and the separation. They are not evidence about Virginia data. The cold-start combination problem (§3.2, item 1) is
+**not** addressed by v2. It stays open, and the split suggests two separate pointers may serve better than one blended seed.
+
+### 3.4 Gate on exit from the MILM Feasibility Study (proposal)
+
+**What the gate decides:** whether to ask for approval of the next scan (new views, so a new physical pass under the AGENTS.md
+launch gate). It does not decide whether the idea is true. The gate is a go, revise or stop decision, and it is the owner's.
+
+| Outcome | Condition (all written before any real-data ranking) |
+|---|---|
+| **Go** | (on the stand-alone claim, §3.5) Controls tie, and distinctness holds, and non-trivial coverage holds, and (if a held-out outcome is available) pointer value holds |
+| **Revise** | Controls tie but one criterion fails. Define v3, record why, rerun the slice once |
+| **Stop** | Controls do not tie, or the pointers add nothing beyond magnitude and the residual-failure score on the slice. Record as a negative result |
+
+**No guessed numbers are needed.** Criteria are one of three kinds, none requiring a number someone does not know:
+1. **Upper bounds from existing counts (predicted now).** In the FY2012 permutation table, 199,994 of 551,061 GL keys (36.3%) hold
+   one event, so Cancelled Activity must be 0 for at least 36.3% of keys. 109,725 keys (19.9%) hold more than one instrument, so instrument
+   structure can be non-zero for at most about 19.9%. A slice that exceeds either bound has a bug. These come from counts already
+   read (§4), and the same bounds can be read for the other years at no cost.
+2. **Comparison to a null built from the same data.** For distinctness, report rank agreement between each pointer and magnitude,
+   and with the residual-failure score, against the agreement obtained when instrument labels are shuffled within cells. The pointer is distinct if it
+   lies outside the shuffled range. The shuffle needs no prior number.
+3. **Held-out gain against its own noise.** Pointer value is the difference in survival gain between high-score and low-score cells
+   on held-out years, against the spread of that difference over bootstrap resamples of the low-score half. Written as a rule,
+   not a number.
+
+**What I cannot predict now:** the distribution of real scores, and how many cells exceed any cut. Those are read from the
+counts-only profile (stage 3) before the slice, and thresholds are set as quantiles of that profile, before looking at which
+cells rank highest.
+
+### 3.5 MILM is scoring on the metric; two claims (owner, 2026-12-11)
+
+**Definition.** MILM is the method: typed metrics are scored, the user follows the ranking, and each ranked item links down to
+bounded detail. It does not fix which scores are used. The data available decides which scores apply. Residual prediction-failure, instrument
+structure and Cancelled Activity are the **demonstration set** this data supports, chosen to test feasibility. Others can be added
+when the data supports them. No claim of exhaustiveness is made.
+
+**Admission rule for a demonstration score (proposal, so that "any score" stays falsifiable):** a constructed pair of cells that
+the existing scores rate the same and the new score separates, and a definition frozen before any ranking is seen. The result
+is negative if no score beats magnitude on held-out data.
+
+**Name (owner, 2026-12-11):** **Cancelled Activity** replaces "churn" (v1 "offset"): the share of gross activity that cancelled
+inside the net, `1 − |net|/gross`. "Activity" alone would be wrong because cell D (50 equal events) is very active and scores 0.
+An event-count or timing measure would be a separate score and does not exist yet.
+
+**Two claims, reported separately:**
+1. **Stand-alone claim (primary).** MILM scoring on the IL and SJE stream finds signal with no legacy ledger present. A company
+   that adopts an IL does not need to keep the old GL running to show the GL's weakness. The gate's Go condition (§3.4) depends on this
+   claim.
+2. **Transition claim (secondary).** What is lost by keeping only the posted view. The GL arm of the Substrate test is a
+   coarse view of the IL: taken from the Virginia GL where it ties to the IL (as in the Dec 9 pilot for expenditure debits), or
+   derived by summing the IL. It is a comparison arm, not a rival system.
+
+**Cold start in this reading** is a day-one test of the method: no question, no interaction history and no legacy comparison. It is
+distinct from the other sense, a cell with no peer history, which the rarity penalty already handles.
+
+**Open:** whether the structural scores should be defined over any coarse and fine key pair, so they run at IL against SJE with no GL
+present (the owner did not answer this on 2026-12-11).
+Abstract title reworded 2026-12-11 to "Scoring Metrics in a Business-Event Repository" so it no longer ties MILM to the legacy ledger.
+
+### 3.6 Score classes and the Kepler-type family (owner decisions, 2026-12-11)
+
+**Kepler's case (owner).** A model, a circular orbit, was confounded by observation. A Kepler-type score is a **prediction
+failure**: how far a metric lies from a stated expectation, judged against how well that expectation usually holds. Kepler's 8
+arc-minutes mattered because the model was tight, not because the miss was large.
+
+**Naming (owner: "be bolder"):**
+
+| Level | Name | Meaning |
+|---|---|---|
+| Family | **Kepler-type scoring** (formal: **prediction-failure scoring**) | Any score defined by a stated expectation and an error scale |
+| First member | **Residual prediction-failure** | The form already coded: commitment against posted debit, `|delta| + |residual|`. It was the first example, and its expectation is hard-wired |
+
+A family member must **name its expectation and its error scale**. The residual form's expectation is "commitments settle as
+postings within the year" and its error scale is 1 (dollars). The code does not state either, and the family name does not
+change that.
+
+**Code rename done 2026-12-11 (behaviour unchanged; 83 MILM tests pass, 7 canceled for want of saved corpus data):**
+
+| Old | New |
+|---|---|
+| `keplerScore` (field of `TupleAnomalyScore`) | `residualFailureScore` |
+| `rankWithResidual` | `rankByResidualFailure` |
+| `rankedCandidatesKepler` | `rankedCandidatesResidualFailure` |
+| `useKepler` | `useResidualFailure` |
+
+User-facing strings in `MilmLocal`, `MilmLanguage` and the `99-interpretation/milm` page were changed to "residual-failure".
+`app.js` was edited and not run (the local `node` fails to load a library), so the page is **unchecked**; the edit is limited to
+labels, one function name and CSS class names. **Old names remain in earlier records on purpose** (the audit register,
+the Dec 2 evidence and earlier handoff entries). They refer to the same objects: `keplerScore` is `residualFailureScore`.
+"Kepler Scoring" in `MILM_DESIGN.md` is now the family name, with the residual form as its first member.
+
+**Classes of MILM score (working classification, not a taxonomy).** A class is defined by what its scores ask and what they need.
+
+| Class | Asks | Needs | Existing members |
+|---|---|---|---|
+| **Prediction-failure** (Kepler-type) | Does the metric miss a stated expectation? | An expectation and an error scale | Residual prediction-failure |
+| **Resolution** (structure) | What does a coarser view hide? | A coarse and a fine grouping of the same data | Cancelled Activity, instrument structure; attribute structure from the CAR when the data has one |
+| **Peer** | Is this cell unusual among comparable cells? | A peer definition | `MilmTupleIndex` magnitude and rarity |
+| **Trajectory** | Is its movement over time unusual? | A history | `MilmRanker` year-over-year delta |
+
+- **Cancelled Activity and instrument structure are not Kepler-type.** They need no expectation. `1 − |net|/gross` is a fact about
+  the cell. Forcing an expectation onto it ("a cell like this should net to about its gross") would add one it does not need.
+- **Resolution scoring** names the class that §3.1 calls the Insight Score. "Insight Score" stays the user-facing name.
+  Each member compares a coarse view with a finer one of the same data. The coarse view need not be the GL: it can be the IL against
+  the SJE, so the class runs with no legacy ledger (§3.5). **Not yet built:** the code defines the structural scores against a cell
+  of events and does not take a coarse and fine key pair.
+- **A resolution score can only fall when the grouping coarsens** (for non-negative weights), so an attribute score is at most
+  the instrument score. The claim is arithmetic, and I have not run the check.
+- The physician case is a **peer** score, which is why the resolution class scores it zero.
+- **Peer and trajectory scores exist in the code under other names.** The table reorganises what we have more than it adds.
+- **Caveat on the classification.** There are four classes because there are four existing examples. Nothing shows they are the
+  only classes. A taxonomy is only useful if a new score can fail to fit it, and nothing here tests that. The §3.5 admission rule
+  (constructed pair, definition frozen first) decides what enters.
+
+**Time and descriptor axes** have no score yet. A time-axis resolution score (when events fell inside the period) and an attribute
+structure score over a richer CAR are the candidates the classification points to.
+
+**The explanation check (idea, not tested, owner: not needed now).** The purpose behind prediction-failure scoring is to
+prevent unsupported explanations: an LLM that asserts what the data do not support, or an analyst who reads inventory loss where
+the data show a transfer. A check could test a stated explanation against instrument and event structure. It is recorded as the
+motivation for the family and has no test attached.
 
 ## 4. What the existing outputs show (read-only, 2026-12-10)
 
@@ -162,6 +389,82 @@ attribute and no cell-structure columns.
 6. **Level 3 (planted known cases)** only with owner approval. Generation and scoring are separate sessions and the scorer stays
    blind to where the cases are.
 
+### 8.1 Cycle for the two tests (proposal, 2026-12-10; last clean clock read 16:27:20 AZT)
+
+**Names (owner, 2026-12-10):** the plain names replace PostLoss and SpotTest: **Substrate test** and **Encoding test**. The old
+names remain in earlier records. The programme is not called "Phase 2 Revised AIM": AIM1–5 are closed, and reusing "AIM" would
+suggest their locked protocols still apply. Use "MILM test cycle" until the owner picks a label.
+
+Each test runs the same six stages, in order. A stage does not start until the one before it has a written exit criterion.
+
+| Stage | Substrate test | Encoding test | Exit criterion (written first) |
+|---|---|---|---|
+| 1. Construct | Author-known fixture (§3.2 is done) | Fixture where wording carries a false signal and the numbers a true one | Control totals tie; the case that must fail fails |
+| 2. Freeze | Insight definition, `w`, seeding form, thresholds, labelling rule, held-out split | Substrate (the Substrate test's best), encodings to compare, split | Recorded with a timestamp before any ranking is seen |
+| 3. Profile, counts only | `PERM_TBL<yyyy>.csv` (all years), real CAR column counts | Same rows, no new pass | No new physical pass; numbers match the control totals |
+| 4. Bounded scan | Whole-cell slice of about 40,000 events (Event Insight only) | Not before the Substrate test closes | Rank agreement against the residual-failure score and magnitude reported against the frozen thresholds |
+| 5. Held-out and blind | Pointer value on held-out years; Level 3 planted cases with separate generation and scoring sessions | Held-out years or entities; planted wording trap | Recall or gain reported against the frozen criterion |
+| 6. Gate | Owner decides: freeze the substrate and the scorer configuration | Owner decides: record the result | Nothing from the Encoding test may change the Substrate test's frozen items |
+
+**Order and dependency**
+- The Encoding test consumes the frozen output of the Substrate test (one direction only).
+- Stage 1 of the Encoding test can be written while the Substrate test is at stages 3 to 5. It is only a fixture, and it must not
+  use any Substrate-test result.
+- Inside the Substrate test there are two factors: the substrate (GL, IL balances, IL plus SJE) and the scorer inputs (residual-failure score
+  alone against the residual-failure score seeded by Insight). The Insight ablation lives inside it and is not a third test.
+- CCP stays separate and last (owner, 2026-12-10).
+
+**Critical path (AGENTS.md elapsed-time review):** stage 3 (counts only, no pass) and stage 1 for the Encoding test do not wait
+for each other. Stage 4 waits on the owner's approval of the slice method and, for Pivot Insight, on a real or synthetic CAR.
+Stage 5's Level 3 data needs a separate generation session before scoring can start. No stage here adds a physical pass.
+
+### 8.2 MILM Feasibility Study: next steps (owner-approved plan, 2026-12-11 02:14:54 AZT clock read)
+
+**Peer and trajectory scores are included as frozen baselines, not new ideas.** A feasibility claim that a resolution score adds
+something needs a baseline to be measured against, and the pair test in §3.6 needs the other classes to separate from.
+
+| Class | Existing scorer, frozen as coded | Parameters to record |
+|---|---|---|
+| Peer | `MilmTupleIndex` (`\|amount − cell median\| × (1 + rarity penalty)`) | Peer cell = (NIGP class, event, agency); rarity cut-off 5 observations; median as the reference |
+| Trajectory | `MilmRanker.rank` (absolute year-over-year delta) | One-year delta; no scale |
+
+**Owner decision (2026-12-11):** freeze both as coded. Do not redesign them first.
+
+**Observation to check, not settled:** a trajectory score with a scale, meaning the entity's own history as the expectation, would
+be a prediction-failure score (Kepler-type) whose expectation is the entity's own past. That is a design point for later, not part
+of this study.
+
+**Evidence that the classes cover something real (observation):** the Dec 2 rank-10 physician result came from the trajectory
+scorer. At GL grain the same cell ranks 4th of 276,640 commitment cells by amount, which is a peer-type view (§4). Neither
+scorer was built for it.
+
+| Step | What | Physical pass? | Exit criterion (written first) |
+|---|---|---|---|
+| 0 | Commit the current work on `milm-reporting-views` | No | Clean tree |
+| 1 | Define the structural scores over a **coarse and fine key pair**, with a fixture test and predictions written before the run | No | Predicted values match; no GL needed to compute the score |
+| 2 | Freeze the baselines (peer, trajectory) as coded, record parameters | No | Parameters listed; existing tests unchanged |
+| 3 | A constructed pair for each of the four classes, where the other classes rate the two cells the same | No | Each pair separates as predicted |
+| 4 | Counts-only profile of `PERM_TBL<yyyy>.csv` for all years, and of the real CAR columns (populated, distinct) | No | The §3.4 bounds recorded for every year; score quantiles read |
+| 5 | Freeze thresholds, comparison rules and the held-out split | No | Written and timestamped before any ranking is seen |
+| 6 | Bounded whole-cell slice (about 40,000 events), the four classes scored side by side | **Owner approves the extraction method first** | Controls tie; rank agreement and top-N overlap reported against step 5 |
+| 7 | Held-out pointer value on the Dec 9 survival data (existing outputs) | No | Gain reported against its own noise |
+| 8 | Gate on the stand-alone claim: go, revise or stop | No | Owner decision |
+
+**Critical path and parallelism (AGENTS.md elapsed-time review).** Steps 1 and 2 and step 4 do not depend on each other and can
+run together. Step 3 needs steps 1 and 2. Step 5 waits for steps 3 and 4. Step 6 is the first step that waits on an owner approval, and
+it is the first possible new physical pass. No step before step 6 adds one. Level 3 planted cases, the Encoding test and CCP are
+outside this study. The slice must keep whole GL cells (§8.1 stage 4 and the 40,000-event discussion).
+
+**How the classes are compared (frozen at step 5, not set now):** rank correlation and top-N overlap compare orderings. Held-out gain
+compares usefulness. The study uses both. Real score quantiles come from step 4. No numbers are guessed here.
+
+**What the study does not claim:** a time-axis resolution score and an attribute-structure score over a richer CAR have no
+members yet. They are added only if the step 4 profile shows the data supports one and a constructed pair (§3.5) exists. A fifth
+class is not sought now.
+
+**Open owner items:** the extraction method for step 6; whether the real `VendorMaster.csv` (1,249 rows, 23 columns) is real or a
+fixture; the cold-start combination form (the multiplier cannot lift a zero score; two separate pointers may serve better).
+
 ## 9. Constraints
 
 - Scala for mainline work. **Python needs prior owner approval for each new use.** The Dec 9 scripts were approved for AIM
@@ -178,7 +481,7 @@ attribute and no cell-structure columns.
    them?
 3. Is the IL key a refinement of the GL key? Check before stating the nested-kernel theorem.
 4. Can steps 20 or 21 emit gross, net and largest-event share as a by-product?
-5. Which commensurable form should a structural term take next to Kepler's `|delta| + |residual|`?
+5. Which commensurable form should a structural term take next to the residual form's `|delta| + |residual|`?
 6. Which reading of "model training" comes first, feature or target?
 7. N and labeller for the Level 2 labelling.
 8. The Dec 2 run `run_20261202_082648` (views pass about 2 hours, no `corpus_end`) is still uninvestigated.

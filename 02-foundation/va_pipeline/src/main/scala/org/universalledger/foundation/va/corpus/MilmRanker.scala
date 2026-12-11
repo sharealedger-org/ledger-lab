@@ -44,7 +44,7 @@ object MilmRanker {
    * @param rows  MetricRows for one program×period; residual field may be non-zero
    * @return      ranked sequence, rank 1 = highest effective score
    */
-  def rankWithResidual(rows: Vector[MilmFixture.MetricRow]): Vector[RankedMetric] =
+  def rankByResidualFailure(rows: Vector[MilmFixture.MetricRow]): Vector[RankedMetric] =
     rankBy(rows, _.effectiveScore)
 
   /** Shared sort kernel — score function is caller-supplied. */
