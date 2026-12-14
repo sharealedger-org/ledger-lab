@@ -114,6 +114,17 @@ private[ledger] object ExpandedInstrumentLedger {
             journalDigest.fold(stream)(digest => new DigestInputStream(stream, digest)), "UTF-8")
           input.getLines() -> input
         }
+        // Optional bounded slice (MILM Feasibility Study step 6): keep only SJE rows whose agency key
+        // (field 12, carried by both legs of every pair) equals agencyFilter. The whole journal is still
+        // read once, so the checksum and key-order controls are unchanged and no new pass is added.
+        val agencyFilter = params.get("agencyFilter")
+        val sliceWriter = params.get("sliceJournalOut").map { path =>
+          require(agencyFilter.nonEmpty, "sliceJournalOut requires agencyFilter")
+          require(!Files.exists(new File(path).toPath), s"Slice journal already exists: $path")
+          new BufferedWriter(new OutputStreamWriter(Files.newOutputStream(new File(path).toPath), StandardCharsets.UTF_8), 65536)
+        }
+        var readRows = 0L
+        var skippedRows = 0L
         var journalRows = 0L
         var ledgerRows = 0L
         var firstIpid = ""
@@ -147,6 +158,10 @@ private[ledger] object ExpandedInstrumentLedger {
           lines.foreach { line =>
             val fields = line.split(",", -1)
             require(fields.length == 39 && fields(0).nonEmpty, "Expanded IL requires canonical keyed SJEs")
+            readRows += 1
+            if (agencyFilter.exists(_ != fields(12))) skippedRows += 1
+            else {
+            sliceWriter.foreach { out => out.write(line); out.newLine() }
             val monthlyKey = KeyColumns.map(fields)
             // Period is the last key field. Projecting it to the file's fiscal year
             // preserves the order of every other key field and needs no new sort.
@@ -174,10 +189,18 @@ private[ledger] object ExpandedInstrumentLedger {
             }
             observer.foreach(_.journal(fields))
             journalRows += 1
+            }
           }
           flush()
+          agencyFilter.foreach { agency =>
+            require(journalRows > 0, s"Agency slice $agency kept no rows")
+            require((directTotal + offsetTotal).signum == 0, s"Agency slice $agency does not balance")
+            println(s"SLICE_CONTROL year=$year agency=$agency rows_read=$readRows rows_kept=$journalRows " +
+              s"rows_skipped=$skippedRows ledger_rows=$ledgerRows " +
+              s"net_amount=${(directTotal + offsetTotal).bigDecimal.stripTrailingZeros.toPlainString}")
+          }
         } finally {
-          try source.close() finally writer.close()
+          try source.close() finally try writer.close() finally sliceWriter.foreach(_.close())
         }
         journalDigest.foreach { observed =>
           require(observed.hex() == PartitionChecksum.expected(journalPath),

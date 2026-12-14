@@ -446,7 +446,7 @@ scorer was built for it.
 | 3 | A constructed pair for each of the four classes, where the other classes rate the two cells the same | No | Each pair separates as predicted | **Done** (`MilmInsightSpec` Test 14) |
 | 4 | Counts-only profile of `PERM_TBL<yyyy>.csv` for all years, and of the real CAR columns (populated, distinct) | No | The §3.4 bounds recorded for every year; score quantiles read | **Done** (`MilmCorpusProfile`, §8.4) |
 | 5 | Freeze thresholds, comparison rules and the held-out split | No | Written and timestamped before any ranking is seen | **Done** (§8.5) |
-| 6 | Bounded whole-cell slice (about 40,000 events), the four classes scored side by side | **Owner approves the extraction method first** | Controls tie; rank agreement and top-N overlap reported against step 5 | Pending owner approval of slice method |
+| 6 | Bounded whole-cell slice (about 40,000 events), the four classes scored side by side | **Owner approves the extraction method first** | Controls tie; rank agreement and top-N overlap reported against step 5 | Slice built 2026-12-11 (§8.6, option 3a: posting filter, payments only). **Instrument-structure bound failed; scoring not run; owner decision needed** |
 | 7 | Held-out pointer value on the Dec 9 survival data (existing outputs) | No | Gain reported against its own noise | Next |
 | 8 | Gate on the stand-alone claim: go, revise or stop | No | Owner decision | Final |
 
@@ -518,6 +518,132 @@ class is not sought now.
 
 **Open owner items:** the extraction method for step 6; whether the real `VendorMaster.csv` (1,249 rows, 23 columns) is real or a
 fixture; the cold-start combination form (the multiplier cannot lift a zero score; two separate pointers may serve better).
+
+
+### 8.5.1 Version 2 of the instrument bound (written 2026-12-14 00:26 AZT; **FROZEN 2026-12-14 00:27:38 AZT by owner sign-off**)
+
+**Author: Bob (agent session). Written before any score was run or read.** §8.5 above is kept unedited as version 1.
+
+**Why a new version.** The version 1 bound (instrument structure non-zero in at most 21.7% of GL cells) was measured on Gold output from
+run `20261111_014229`. That run predates `VendorMaster_full.csv` and had about 2,210 distinct instruments in FY2003. Current engine output
+has about 21,669. More distinct vendors means more cells with more than one vendor, so the old figure does not describe current output.
+This is a stale yardstick, not a data shortage; no extra years or volume are needed.
+
+**What was measured (current engine output, whole year, payments and revenue, vendor master loaded; direct counts of `PERM_TBL<yyyy>.csv`):**
+
+| Year | Cells | Single-event share | Multi-instrument share |
+|---|---|---|---|
+| FY2003 | 364,157 | 29.50% | 32.51% |
+| FY2004 | 351,678 | 28.05% | 33.53% |
+
+The legacy and opaque identity arms agree to within 0.01 percentage points, so the bound does not depend on the identity mode.
+
+**Version 2 rule (proposed):**
+- Instrument Structure non-zero for at most **40%** of GL cells in a year, for output made with `VendorMaster_full.csv` loaded.
+  The 40% is a judgment: the observed 32.5% to 33.5% plus about 6.5 points of room. It exists to catch a pipeline fault, not to test the hypothesis.
+- Cancelled Activity zero for at least 27.9% of cells: **unchanged**. Current output passes (single-event share 28.05% to 29.50%).
+- A run made without the vendor master is outside this rule and is not scored.
+
+**Limits (stated, not hidden):**
+- Only FY2003 and FY2004 exist in current output. FY2005 to FY2016 were deleted (2026-12-12) and have not been re-profiled. The 40% is
+  therefore provisional for those years. Each year is checked against it when it is generated, and a breach is reported, not silently re-set.
+- The profile of FY2003 and FY2004 was seen before this bound was set, so it is not a prediction. Its purpose is only to stop a faulty run being scored.
+
+**Owner decision (2026-12-14 00:27:38 AZT clock read): "40% is fine."** This section is now frozen version 2. Any further change is a new version.
+The heading time was first written as 00:30 from an estimate; the clock read 00:25:57 when the section was started, so it is corrected to 00:26.
+
+
+
+### 8.6 Step 6 slice: built, one frozen bound failed, scoring not run (2026-12-11 09:32 AZT clock read)
+
+**Author: Bob (agent session). Session type: IMPLEMENTATION and VERIFICATION. No generator, truth sidecar or closed AIM file was read.**
+
+**Method (owner chose option 3a, 2026-12-11):** no separate extractor. The filter sits in the posting process
+(`ExpandedInstrumentLedger.postFresh`, new optional params `agencyFilter` and `sliceJournalOut`). It keeps the SJE rows whose agency key
+(field 12; both legs of every pair carry it) equals the filter, and writes them to a slice file. Without `agencyFilter` the code path is
+unchanged. Fixture test: `ExpandedInstrumentLedgerSpec` "agency slice ..." (predictions written first: 8 read, 6 kept, 2 skipped,
+2 ledger rows, net 0; filter `ZZ` fails with "kept no rows"). 2 of 2 tests in that spec pass.
+
+**Run (FY2003, agency key 249, payments only; PO rows excluded, so commitments are out of scope for this slice):**
+- Prep `--steps ttl,2p,2m`, `--ttlType E`, opaque identity (`phase1_identity_upgrade_v1/identity_map.csv`), `VendorMaster_full.csv` by absolute
+  path (77,153 entries loaded). One full-year pass: 5,817,037 source rows, 11,738,914 merged SJE rows, ttl 278 s, 2m 79 s.
+- Post `--step 3 --agencyFilter 249`: read 11,738,914, kept 71,080 (35,540 pairs), skipped 11,667,834, 11,858 IL rows, net 0, 41 s.
+  One read of the merged journal; checksum receipt verified; no sort, no spill, no extra pass beyond the prep the owner accepted.
+- Location (git-ignored): `session-run.tmp/milm_step6_fy03_a249/slice_a249/` (`SliceSJE_FY03_A249.csv`, `LDGR2003.csv`).
+- Output left in place: the full FY03 prep (about 17 GB under `FY03.generations`). Delete when the owner agrees.
+
+**Controls (direct observations):**
+
+| Control | Result |
+|---|---|
+| Pairs balance | PASS: direct 116,128,283.35, offset −116,128,283.35, net 0 |
+| Events match the earlier run for the same agency | PASS: 35,540 `EXP` events, equal to `PERM_TBL2003` (run `20261204_082918`) |
+| GL-key cells match | PASS: 4,331 cells in both |
+| Single-event cells | PASS: 1,138 (26.28%) in both |
+| §8.5 Cancelled Activity zero for at least 27.9% of cells | **Not comparable as run**: my check measured 76.91% zero, which satisfies the floor, but see the note below on how I measured it |
+| §8.5 instrument structure non-zero for at most 21.7% of cells | **FAIL: 40.27% of cells have more than one instrument** (1,744 of 4,331). The earlier run gave 1.04% for the same cells |
+
+**Why the bound failed (observation first, then reading):**
+- The earlier run used `--ttlType B` and legacy vendor identity. This run used opaque identities. The slice has 596 distinct instrument IDs, all
+  `v`-prefixed. One instrument carries 11,652 of the 35,540 payment events (33%), and the next two carry 1,909 and 1,633.
+- The cell keys and event counts are identical. Only the instrument split differs. **Most likely cause (observation plus reading):** the
+  Dec 4 run that produced the `PERM_TBL2003.csv` I compared against is recorded in `SESSION_HANDOFF.md` (2026-12-04 09:19 entry) as having
+  never loaded the VendorMaster (0 entries; 67% of FY05 events under `0000000000`). A `va_fresh_logs` prep log also shows
+  `VendorMaster: data/VendorMaster_full.csv (0 entries)`. I did not confirm that this exact log belongs to run `20261204_082918`, and I did
+  not check which run produced the Gold `PERM_TBL` files. If they share the fault, the §8.4 bound of at most 21.7% non-zero instrument
+  structure was measured on vendor-collapsed data. Resolved vendors would then raise it, as seen here (40.27%).
+- Other candidates, not tested: (a) `--agencyUnattributed` assigns one opaque ID per agency to unresolved payments; (b) the identity map
+  separates names that legacy IDs merged; (c) §8.4 used `d_transIPID` per GL key, which may differ from my per-cell count of field 0.
+- Consequence if the likely cause holds: the §8.5 instrument bound and the §8.4 profile need re-measuring on vendor-resolved output before any
+  slice can be judged against them. That is a design decision, not a data bug in the slice.
+- My cancelled-activity and instrument counts were computed with a one-off `awk` over the slice file for inspection only. They are not the
+  scorer's output and must not be used as results. Scoring uses the Scala scorers.
+
+**What was not done:** none of the four scorers ran on the slice. Thresholds were not touched. §8.5 says a bound breach fails the slice
+immediately, so I stopped here rather than score a slice that fails the frozen rule.
+
+**Decisions for the owner:**
+1. The frozen instrument bound probably rests on `PERM_TBL` files from a run with no VendorMaster. Choose: (a) confirm that by reading the
+   Gold manifest or run logs for the `PERM_TBL` source, then re-profile on vendor-resolved output and re-freeze the bound before scoring
+   (rule: any change is recorded as a new version); or (b) keep the bound as frozen, treat this slice as failed, and trace the cause first.
+   I recommend (a), but the bound is frozen text, so I did not change it.
+2. Keep the opaque-identity slice as a second, separately reported slice, or discard it?
+3. Delete the 17 GB FY03 prep once the slice is accepted or replaced?
+
+#### 8.6.1 Correction to the "likely cause" above (2026-12-11 12:51:52 AZT clock read; direct observations from Gold)
+
+**Author: Bob (agent session).** The §8.6 "most likely cause" named the wrong source. The §8.4 profile read the Gold copy
+(`MilmCorpusProfile` uses `LedgerLabOutputs-Gold`), whose README gives source run `20261111_014229` (commit `d500af4`, run-2 layout). It
+is **not** the Dec 4 run `20261204_082918` that §8.6 compared against, and it predates `VendorMaster_full.csv` (built 2026-12-01). Gold's
+`PERM_TBL2003.csv` differs from the Dec 4 file (`cmp` differs at char 112) and has an older column set (no `d_transSourceSystemID` etc.).
+The §8.6 sentence tying the bound to a run with no vendor master is withdrawn. The earlier entry is kept, not edited.
+
+Gold FY2003, agency 249, `EXP` cells (counted by a one-off `awk` for inspection, not scorer output):
+
+| Source | Cells | Events | Single-event cells | Cells with more than one instrument |
+|---|---|---|---|---|
+| Gold, run `20261111_014229` | 3,709 | 35,540 | 972 | 1,049 (28.28%) |
+| Dec 4 run `20261204_082918` | 4,331 | 35,540 | 1,138 | 45 (1.04%) |
+| This session's slice (opaque IDs, full vendor master) | 4,331 | 35,540 | 1,138 | 1,744 (40.27%) |
+
+**What this shows (observation):**
+- Gold already exceeds 21.7% for this agency (28.28%). Its whole-year share is 19.07% of D cells. So the §8.5 bound, set from whole-year
+  corpus counts, **does not hold for a single-agency slice even on the reference data.** A slice with 40.27% is not shown to be a bug by
+  that bound. §8.5 text says "any slice"; the bound was profiled per year, not per agency, so its scope is wrong for this use. That is a
+  design error in the frozen text, not evidence about the slice.
+- Three runs give three cell counts and three instrument shares for the same 35,540 events (3,709, 4,331, 4,331 cells; 28.28%, 1.04%, 40.27%
+  multi-instrument). The cell definition and the identity treatment both changed between them. I have not traced which factor causes which
+  difference. The Dec 4 figure (1.04%) is the one that looks wrong: it came from a run recorded as having no vendor master.
+
+**Not established:** whether 40.27% is the right figure for vendor-resolved FY2003 payments, and whether an agency-level bound exists at all.
+The year-wide bound would need a whole-year slice (11.7 M events) to apply as frozen.
+
+**Decision for the owner (replaces item 1 above):** (a) re-scope the bound as a year-wide check and apply it to the whole-year post (the
+unfiltered FY2003 posting) while the agency slice is judged by Gold and by its own controls; or (b) profile agency-level shares from
+Gold for all agencies and freeze an agency-level range as a new version before any ranking is seen. I recommend (a) for the bound and (b)
+only if the study needs per-agency falsifiers. Either way the change is recorded as a new version, because §8.5 is frozen text.
+
+
 
 ## 9. Constraints
 

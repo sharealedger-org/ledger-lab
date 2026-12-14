@@ -6,6 +6,54 @@ import org.scalatest.funsuite.AnyFunSuite
 import scala.collection.JavaConverters._
 
 class ExpandedInstrumentLedgerSpec extends AnyFunSuite {
+  // Predictions written before the run (MILM Feasibility Study step 6 slice controls):
+  //   journal: instrument V1 has agency A1 pairs (D 5/O -5, D 7/O -7) and agency A2 pair (D 3/O -3);
+  //            instrument V2 has agency A1 pair (D 2/O -2).
+  //   agencyFilter=A1 -> rows read 8, kept 6, skipped 2; ledger rows 2 (V1, V2); net 0; slice file has 6 rows, all A1.
+  //   agencyFilter=ZZ -> fails with "kept no rows" and writes no ledger (the case that must fail).
+  test("agency slice keeps both legs of the chosen agency, balances, and fails on an empty slice") {
+    val dir = Files.createTempDirectory("agency-slice-")
+    try {
+      def row(inst: String, agency: String, amount: String, direction: String): String = {
+        val columns = Array.fill(39)("")
+        Seq(0 -> inst, 1 -> "0", 2 -> "0", 5 -> "PAY", 12 -> agency, 16 -> "EXP1",
+          18 -> "USD", 20 -> "USD", 22 -> "2031/07", 24 -> "2030-07-03", 25 -> amount,
+          31 -> direction).foreach { case (index, value) => columns(index) = value }
+        columns.mkString(",")
+      }
+      val rows = Vector(
+        row("V1", "A1", "5", "D"), row("V1", "A1", "-5", "O"),
+        row("V1", "A1", "7", "D"), row("V1", "A1", "-7", "O"),
+        row("V1", "A2", "3", "D"), row("V1", "A2", "-3", "O"),
+        row("V2", "A1", "2", "D"), row("V2", "A1", "-2", "O"))
+      val path = dir.toString + "/"
+      val journal = dir.resolve("SortedJEFY31merged.csv")
+      val ledger = dir.resolve("LDGR2031.csv")
+      val slice = dir.resolve("slice.csv")
+      val spec = ExpandedInstrumentLedger.sortSpec(SortEngine.loadSpec("../sort_specs/SortedJE.sortspec"),
+        Map("ilLayout" -> "expanded"))
+      Files.write(journal, (SortEngine.sortChunk(rows, spec).mkString("\n") + "\n").getBytes(UTF_8))
+
+      val empty = intercept[IllegalArgumentException](
+        post(path, path, "31", params = Map("ilLayout" -> "expanded", "agencyFilter" -> "ZZ")))
+      assert(empty.getMessage.contains("kept no rows"))
+      assert(!Files.exists(ledger))
+
+      post(path, path, "31", params = Map("ilLayout" -> "expanded", "agencyFilter" -> "A1",
+        "sliceJournalOut" -> slice.toString))
+      val records = Files.readAllLines(ledger, UTF_8).asScala.toVector.map(_.split(",", -1).toVector)
+      assert(records.tail.map(_.head) == Vector("V1", "V2"))
+      val header = records.head
+      val movementColumn = header.indexOf("ldgrMovementAmount")
+      assert(movementColumn >= 0 && records.tail.forall(r => BigDecimal(r(movementColumn)) == 0))
+      val kept = Files.readAllLines(slice, UTF_8).asScala.toVector
+      assert(kept.size == 6 && kept.forall(_.split(",", -1)(12) == "A1"))
+    } finally {
+      val paths = Files.walk(dir)
+      try paths.iterator().asScala.toVector.reverse.foreach(Files.delete) finally paths.close()
+    }
+  }
+
   test("posting stores complete contract keys and exact signed movement measures") {
     val dir = Files.createTempDirectory("expanded-il-")
     try {

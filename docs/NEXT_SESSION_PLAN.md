@@ -1,5 +1,16 @@
 # Next session
 
+**2026-12-14 — Instrument bound version 2 frozen (40%, owner sign-off 00:27:38 AZT)** in [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) §8.5.1. Scoring scope (owner, 2026-12-14): all three groups, PO commitments, payments and revenue. Next: write the Scala corpus-wide scorer (see the 2026-12-14 and 2026-12-12 handoffs). Still open: evidence-tail skip switch.
+
+
+**2026-12-12 — MILM step 6 moved from the agency-249 slice to whole-year FY03/FY04 exploration runs.** Both identity arms are on disk in `session-run.tmp/explore/`. Whole-year multi-instrument cells are 32.5% to 33.5% against the frozen §8.5 bound of 21.7%, in both arms, so the bound needs re-profiling on current output. Start with the first entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Decisions first (evidence-tail skip, bound, commit, PO scope), then the Scala corpus-wide scorer. Use `scripts/explore_run.sh` for further exploration runs. This supersedes the next steps in the entry below.
+
+
+
+**2026-12-11 (later) — Step 6 of the MILM Feasibility Study is paused for owner decisions.** The FY2003 agency-249 payment slice is built and its counts tie to earlier runs, but the frozen §8.5 instrument bound is mis-scoped for a single agency (Gold already exceeds it). Start with the first entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md) and `MILM_STRUCTURAL_LOSS_DESIGN.md` §8.6.1. Four owner decisions come first (bound scope, keep or discard the slice, delete 17 GB of prep, PO commitments in or out). Then score the slice with the four Scala scorers, then steps 7 and 8.
+
+
+
 **2026-12-11 — MILM Feasibility Study. Start at §8.2 of [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) (steps 0 to 8).** Plain names: Substrate test (was PostLoss, goes first) and Encoding test (was SpotTest). MILM is scoring on the metric; scores fall into working classes (§3.6 of the design record). "Kepler scoring" is now the Kepler-type family and the coded form is residual prediction-failure (identifiers renamed, behaviour unchanged). Earlier text: the MILM goal is organised as the Substrate test (goes first) and the Encoding test (uses its best substrate). The IL pivot has not been tested in MILM, and the next scan needs views for it. Read [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) and its §8 plan before item 1 below.
 
 **2026-12-10 — AIM1–5 closed by owner decision.** The MILM goal is now the focus: can MILM surface things the

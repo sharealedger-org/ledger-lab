@@ -161,6 +161,20 @@ object MilmCorpusProfile {
   }
 
   def main(args: Array[String]): Unit = {
+    // With arguments: each is a PERM_TBL<yyyy>.csv path; profile those files only (exploration runs).
+    if (args.nonEmpty) {
+      println("FY | Total GL Keys | Single Event (Bound CA=0) | Multi Inst (Max non-zero IS) | Max Events | Max Inst")
+      args.foreach { path =>
+        val f = new File(path)
+        val year = "PERM_TBL(\\d{4})\\.csv".r.findFirstMatchIn(f.getName).map(_.group(1).toInt).getOrElse(0)
+        profilePermFile(f, year) match {
+          case Some(p) =>
+            println(f"${p.year} | ${p.totalKeys}%,d | ${p.singleEventKeys}%,d (${p.singleEventPct}%.2f%%) | ${p.multiInstKeys}%,d (${p.multiInstPct}%.2f%%) | ${p.maxRowCount}%,d | ${p.maxInstCount}%,d")
+          case None => println(s"$path | NOT FOUND or unreadable")
+        }
+      }
+      return
+    }
     val goldRoot = new File("/Users/ktwitchell001/Library/CloudStorage/OneDrive-Personal/LedgerLabOutputs-Gold")
     println("=== MILM CORPUS PROFILE: PERM_TBL (FY03 - FY16) ===")
     println("FY | Total GL Keys | Single Event (Bound CA=0) | Multi Inst (Max non-zero IS) | Max Events | Max Inst")
