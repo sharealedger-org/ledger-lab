@@ -30,6 +30,8 @@ The clock was read in `America/Phoenix` (05:56:45 AZT) before this entry was wri
 3. Delete the 45 GB `fy1012_legacy` prep when exploration ends (kept for now by owner decision).
 
 **Still open.** Synthetic-supplement manifests not verified (no synthetic result is reported here); FY05 to FY09 not on disk; `99-interpretation/milm/app.js` unchecked.
+
+
 **State at close (annotation written 06:02:03 AZT; the 05:58 entry above is unchanged).** Branch `milm-reporting-views`, last code commit `fec7acd`, clean tree, no process running.
 Tests: `sbt "testOnly *Milm* *ExpandedInstrumentLedgerSpec"` gave 101 passed, 0 failed, 7 cancelled. The 7 are live-corpus gate tests that skip themselves without the full corpus. The full suite was not run.
 
