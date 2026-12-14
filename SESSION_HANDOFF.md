@@ -30,6 +30,23 @@ The clock was read in `America/Phoenix` (05:56:45 AZT) before this entry was wri
 3. Delete the 45 GB `fy1012_legacy` prep when exploration ends (kept for now by owner decision).
 
 **Still open.** Synthetic-supplement manifests not verified (no synthetic result is reported here); FY05 to FY09 not on disk; `99-interpretation/milm/app.js` unchecked.
+**State at close (annotation written 06:02:03 AZT; the 05:58 entry above is unchanged).** Branch `milm-reporting-views`, last code commit `fec7acd`, clean tree, no process running.
+Tests: `sbt "testOnly *Milm* *ExpandedInstrumentLedgerSpec"` gave 101 passed, 0 failed, 7 cancelled. The 7 are live-corpus gate tests that skip themselves without the full corpus. The full suite was not run.
+
+**How to rerun (exploration only, not evidence).**
+- Prep: `scripts/explore_run.sh --name <name> --years 10,11,12 --arm legacy --jobs 3` (skips the evidence tail; `--withEvidence` turns it back on).
+- Scorers: `MilmCorpusScore` (ledger grain) and `MilmEventScore` (event grain, one read of each merged journal). Command lines are in plan §8.7.2 and §8.8.
+- `/tmp/mes_cp.txt` may be gone. Rebuild the classpath with `sbt package "export runtime:fullClasspath"`.
+- Anything worth citing must be rerun through `run_full_corpus.sh`.
+
+**First actions for the next session.**
+1. Get the owner's answer to decision 1 above, which is whether a below-null gap of 0.002 to 0.004 is enough. If an effect-size floor is wanted, write it as a new §8.5 version before reading any ranking. Do not edit §8.5 version 1.
+2. Get the owner's choice for decision 2 (ranking read, Peer baseline or Step 7 held-out test). Write the plan and predictions before any run.
+3. Optionally look into why the real score sits below the shuffle null, which is the opposite of what was predicted.
+
+**Information boundary.** No generator source, truth sidecar or `docs/restricted/` file was opened. Only real Virginia data was used. No synthetic result is reported.
+
+
 
 
 ## 2026-12-14 04:15 AZT (UTC−07:00) — MILM scorer run on FY2010 to FY2012 (PO, payments, revenue); start here
