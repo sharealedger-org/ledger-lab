@@ -117,10 +117,14 @@ Before deleting I listed the top level of five of them and read two small status
 
 **Not deleted:** the Virginia raw sources (37 GB), `~/workspace/va_fresh_root/output_full` (empty), `~/workspace/va_control_root` (26 GB, not inspected), Gold (5.2 GB), the Python environment (2.2 GB).
 
-## 8. Open items for the owner
+## 8. Owner decisions and open items
 
-1. **Confirm the two-population design** (Virginia regenerated plus a synthetic supplement) or choose Virginia only.
-2. **Confirm the event-sequence meaning.** Compact summary view (no new pass) or event-level records from the merged SJE (a new pass, your approval first).
-3. **Whether the generator is built at all.** The synthetic supplement needs a generation session. You said earlier that planted cases are too complex to follow. That concern is about reading them, not building them. The data design stands without it, and Encoding reduces to the Q shuffle and the label-meaning pilot.
-4. **Verify the synthetic manifests** before any synthetic result is reported (AGENTS.md). Unchecked.
-5. **The `va_control_root` (26 GB)** was not inspected and is unconfirmed as safe to clear.
+**Owner decisions, 2026-12-14 11:35 AZT (recorded by Bob):**
+
+1. **Two populations: decided.** Use both the Virginia corpus and the synthetic supplement. Keep them separate in provenance.
+2. **Event files: decided in principle.** If synthetics are generated, that run is a posting run, so the event files are produced in that CKB. This is not a new pass added to an existing run. The pass plan must still record the event output, its producer, key order and commit point before launch.
+3. **Generator: conditional.** Built "if needed". The owner has not said it is needed. A separate generation session decides and builds it.
+4. **Synthetic manifests:** still unverified. Verification stays a required step before launch (AGENTS.md).
+5. **`va_control_root` (26 GB): left alone.** The owner does not know what it holds, and disk is sufficient (448 GiB free). Not inspected, not cleared.
+
+**Still open:** whether the Virginia side also writes event files in its regenerated posting run (a Virginia posting run is implied by "new outputs", but the owner has not said so for events), and whether the synthetic generator is needed at all.

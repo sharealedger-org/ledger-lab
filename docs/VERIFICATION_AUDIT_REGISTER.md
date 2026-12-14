@@ -4,6 +4,32 @@ Start with the [December CCP findings](#bounded-ccp-results-and-interpretation-d
 for current cost-curve evidence and the [next-session plan](NEXT_SESSION_PLAN.md)
 for open Phase 2 work.
 
+<a id="fy2011-card-review"></a>
+
+## 2026-12-14 — FY2011 Payment Sys card review at `30ffbd1`
+
+**Codex, investigation. Evidence state `partially_verified`.** Claim tested before editing — the displayed agency names agree with the payment agency keys. Comparing both reference columns for the four displayed values contradicts that claim. The separate shuffle key was never opened.
+
+`standardizeAndSort.scala` validates `AGY_AGENCY_KEY` first in expense formats A–C and passes column 0 as agency to the journal. `MilmCorpusScore.scala` uses ledger field 8 as the first cell component. `MilmRankingRead.scala` (`readAgencyNames`, `card`) joins this value to reference column 0 (code). In `data/aRefAgencyCSV.txt` the key is column 1. Positions are zero-based. Check the intervening FY2011 journal-to-ledger mapping and exact run reference version before issuing corrected cards.
+
+| Value | Cards | Display via code | Reference via key |
+|---|---:|---|---|
+| 225 | 7 | Name missing | Department of Education - Direct Aid to Public Education |
+| 238 | 10 | Virginia Museum of Fine Arts | University of Virginia-Academic Division |
+| 241 | 1 | Richard Bland College | Virginia Polytechnic Institute And State University |
+| 284 | 2 | Eastern Shore Community College | Department of Accounts Transfer Payments |
+
+**Reproducible deck check.** Group the 20 headings in `session-run.tmp/explore/ranking_read_fy11/RANKING_READ_FY2011_BLIND.md` by agency, object and displayed leader prefix. Join object keys to `data/aRefObjectCSV.txt`. Counts below describe displayed fields only.
+
+| Leader | Agency / object (count) | Reference meaning |
+|---|---|---|
+| IT | 225 / 119 (7), 284 / 133 (2), 238 / 283 (1) | Categorical aid, general revenue sharing, intra-agency transfer recoveries, all class 14 |
+| Other | 238 / 310 (8), 238 / 180 (1), 241 / 300 (1) | Building repair and maintenance materials, architectural and engineering services, laboratory supplies |
+
+For unresolved vendor names, `buildExpensePairs` can call `typedFallbackInstId`. Class 14 produces an `INT_TRANSFER` ID prefixed `IT` from agency and program. This explains how a group could dominate a cell and lack a vendor-master match. The origin of each ID in this run remains **unverified**. Do not infer a single payee, missing real vendor or irregularity. Verify the run's class lookup and ID derivation before interpreting concentration.
+
+`MilmRankingRead.vendors` divides the absolute instrument net by the sum of absolute instrument nets. That denominator can differ from the displayed signed cell net. Label it explicitly. Reconciliation checks reported in §8.9.1 do not test these semantics. No controls rerun, ranking decoded or evidence state upgraded.
+
 
 ## 2026-12-10 AIM1–5 closed by owner decision (no evidence-state change)
 

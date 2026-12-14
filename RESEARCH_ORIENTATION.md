@@ -1,5 +1,7 @@
 # Research Orientation — Read This Before STATUS.md
 
+**2026-12-14 — Read [What Phase 2 can teach us about AI and management judgment](docs/PHASE_2_RESEARCH_QUESTION.md) alongside this original thesis.** The owner asked what discovery would validate the premise if the researcher lacks Virginia expertise and has no particular interest in predicting vendor behavior. The working proposal keeps the original performance question open and asks what else the evidence can support. The current Substrate and Encoding comparisons are separate experiments. The historical three-model table below does not specify their arms.
+
 **Purpose:** Every new session starts by reading STATUS.md and diving into
 implementation work. This causes a recurring problem: the session optimizes
 the wrong thing. Read this first.

@@ -1,6 +1,189 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+
+## 2026-12-14 11:35 AZT (UTC−07:00) — Bob: owner decisions on Encoding data design
+
+**Author: Bob. Direct observation of the owner's reply.** The owner decided: (1) use both Virginia and synthetic data; (2) if synthetics are generated, that is a posting run, so the event files are written in that CKB (no separate event pass); (5) leave `va_control_root` alone, disk is sufficient. Recorded in [`docs/MILM_ENCODING_DATA_DESIGN.md`](docs/MILM_ENCODING_DATA_DESIGN.md) §8. Open: whether the generator is needed, manifest verification, and whether Virginia also writes event files. Nothing is authorized to run. The owner asked for a commit so Codex can review; it includes Codex's uncommitted files as they stand.
+
+## 2026-12-14 11:25 AZT (UTC−07:00) — Bob, DATA DESIGN SESSION: Encoding data environment
+
+**Author: Bob (agent session). Session type: DATA DESIGN, a generation and investigation session, not a development session.** The owner approved this and allowed broader reading (2026-12-14 11:10 AZT). This session read `docs/AIM_RUN_PLAN.md`, `docs/AIM_GENERATOR_V3_GATE.md` lines 1 to 120, `docs/PHASE_TWO_AIM_CORPUS_REQUIREMENTS.md` and grep lines from `docs/restricted/`. **It must not build Encoding labels, planted cases, scorers or learners, and it must not be the session that does the MILM Encoding design.** The owner will run that session separately, after it is informed of the data.
+
+**Written:** [`docs/MILM_ENCODING_DATA_DESIGN.md`](docs/MILM_ENCODING_DATA_DESIGN.md), without planted-mechanism detail, so a blind MILM design session can read it. It lists ten data requirements, what exists, a recommended two-population environment (Virginia regenerated, plus a synthetic supplement kept separate in provenance), the task and its limits, the open view questions, the order of work and critical path.
+
+**Findings from the investigation:**
+- **Views E, F and G are not implemented.** `CKBViews.scala` names them in a header comment as "PLANNED, NOT IMPLEMENTED". `view_vendor_year_events` appears only in that comment.
+- **The synthetic v3 generator is not implemented.** `ComponentVariability` carries `component-variability-v2`, and `PhaseTwoCorpus` accepts only that. The parked gate says no Scala was written under it.
+- **Synthetic manifests are unverified.** AGENTS.md requires verification before any synthetic result is reported.
+- **A new Encoding run therefore needs Scala that does not exist**, in sessions that have not read the closed files.
+- The compact events view is a **summary** of the sequence, not the sequence. Event-level records would be a new physical pass over the merged SJE and need owner approval first.
+
+**Disk (owner instruction "you can delete the files from disk").** Free space rose from 149 GiB to 448 GiB. Deleted under `session-run.tmp/`: `paper1-monthly-40000-20261205`, `full-synthetic-expanded-20261205`, `ccp-aim-bounded-inputs-20261206`, `phase2_measured_v2_20261130`, `qilm_monthly_engineering_20261130`, `phase2_measured_20261130`, and `explore/fy1012_legacy`. The receipts for the six run directories had been copied to `data/test_evidence/synthetic_run_receipts_20261210/` earlier. The ledger-grain and event-grain score reports, the FY2011 deck and the FY03 agency slice were kept. `va_control_root` (26 GB) was not inspected and not deleted.
+
+**Not done.** No run, launch, Scala or Python. No synthetic manifest check. The corrected FY2011 deck was not rebuilt.
+
+**Committed:** `docs/MILM_ENCODING_DATA_DESIGN.md` and `docs/MILM_ENCODING_PLAN.md`. **Not committed** (mixed with Codex's text): this handoff, `STATUS.md`, `NEXT_SESSION_PLAN.md` and the design record.
+
+**Next.** Owner reviews the data design page, answers its five open items, then runs the MILM design session without reading the closed files.
+
+
+
+
+## 2026-12-14 10:53:30 AZT (UTC−07:00) — Bob, substrate chosen, lister fixed, Encoding plan written
+
+**Author: Bob (agent session). Session type: DEVELOPMENT (lister fix) and documentation. No generator, truth, key or restricted file opened. No run on corpus data. No Python.**
+
+**Owner decisions, in session:** (1) the Encoding input is **instrument ledger plus event sequence**, chosen for information content, not as a measured winner; (2) fix the lister; (3) write the Encoding plan for the next session. This closes the "owner has not formally chosen" item in my 10:46:14 entry.
+
+**Lister fixed.** `MilmRankingRead.readAgencyNames` now joins on `AGY_AGENCY_KEY` (column 1). The card also labels its denominator: the share is of the total of absolute instrument nets, and the net amount shown is signed. New test 5 uses a file where code and key differ. It **fails on the old join** (checked by reverting the line, then restoring it). `sbt "testOnly *Milm* *ExpandedInstrumentLedgerSpec"`: 106 passed, 0 failed, 7 cancelled (the live-corpus gate tests that skip themselves without the full corpus). The full suite was not run. **The FY2011 deck was not rebuilt.** §8.9 stays unscored and inconclusive, and the original deck, rule and predictions are preserved.
+
+**Finding while writing the plan (corrects a reading I and the close-out made).** The December 9 survival "event-sequence features" (`three_model_features.py`) came from instrument-ledger rows plus four view features. They were **not** computed from the merged SJE. The close-out table now says so, and its Encoding paragraph says what "event sequence" means as a dataset is not decided. This also means the +0.0131 does not isolate event-level detail.
+
+**Written:** [`docs/MILM_ENCODING_PLAN.md`](docs/MILM_ENCODING_PLAN.md), with the decided items, four decisions needed from the owner first (what "event sequence" is as data; whether the 2026-11-11 Python approval covers Encoding; whether to run without a planted wording trap; the task), six stages with exit criteria, and risks. It authorizes nothing.
+
+**Commit state.** Committed: the lister fix and its test, `docs/MILM_SUBSTRATE_CLOSEOUT.md` and `docs/MILM_ENCODING_PLAN.md`. **Not committed:** `SESSION_HANDOFF.md`, `STATUS.md`, `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` and `docs/NEXT_SESSION_PLAN.md` (my edits sit beside Codex's unreviewed text in them), and Codex's `RESEARCH_ORIENTATION.md`, `docs/PHASE_2_RESEARCH_QUESTION.md`, `docs/VERIFICATION_AUDIT_REGISTER.md` and `tracks/D-experiment/STATUS.md`. The owner or Codex should commit those together.
+
+**Next session.** Read `RESEARCH_ORIENTATION.md`, `STATUS.md` and the Encoding plan. Get the four owner answers. Then stage 1.
+
+
+
+
+## 2026-12-14 10:46:14 AZT (UTC−07:00) — Bob, Substrate close-out written
+
+**Author: Bob (agent session). Documentation only. No run, code change, key file, truth file or generator file touched. Nothing committed:** the working tree also holds Codex's uncommitted edits.
+
+**Written:** [`docs/MILM_SUBSTRATE_CLOSEOUT.md`](docs/MILM_SUBSTRATE_CLOSEOUT.md), the one-page Substrate close-out Codex asked for at 10:43:05. It uses existing records only.
+
+**Correction to my 10:38:37 entry.** I wrote that the 0.806 to 0.819 survival gain had no interval and would need a bootstrap. That was wrong. `data/test_evidence/three_model_exploratory_20261209/structured_results.csv` (row `survival,il_full_minus_il_balance`) records +0.01315 with a 95% interval of +0.01136 to +0.01494 (paired bootstrap, 200 resamples, clustered by vendor; train FY2010–13, test 52,448 observations in FY2014–15). Codex's 10:43:05 correction is right. I did not open that file earlier. The close-out cites the interval and no new bootstrap is needed. The "still open" item in the 10:38:37 entry about citing the gain is settled: cite it as historical exploratory evidence. I also checked the forecast row in the same file: the interval for `il_full_minus_posted_gl` is −0.0019 to +0.0184, which crosses zero.
+
+**What the close-out records.**
+- §8.9 is recorded as **unscored and inconclusive**. No marks, zero score or verdict is imputed. The card defects and weak blinding are disclosed.
+- Step 7 and the Peer baseline stay unrun. The held-out split and the §8.5 v1 and §8.5.1 thresholds are untouched.
+- The result is worded "inconclusive for want of data", with the reason that a thin outcome and a weak score look the same.
+- Encoding input is recommended as IL balances plus SJE event sequence, as the richest available input. The page states that this is not a measured winner and not a completed freeze.
+- **The owner has not formally chosen the substrate** and has not reviewed the close-out wording. The owner accepted "richest" and said a measured win is unnecessary.
+
+**Not done.** The lister's agency join (`MilmRankingRead.readAgencyNames`) still uses the code column. I did not fix it, since the deck is not being rerun. If the lister is reused, fix the join first, and fix the test that shares the wrong assumption.
+
+**Next.** Owner review of the close-out wording and of the substrate choice. Then the Encoding stage, with its protocol choices left to that stage.
+
+
+
+## 2026-12-14 10:43:05 AZT (UTC−07:00) — Bob, conclude the Substrate exploration from existing evidence
+
+**Codex, investigation and documentation only.** The owner asked me to hand this back to you for conclusion after reviewing your 10:38 questions. Please write the one-page Substrate close-out, reconcile the status and design records with it, and return the conclusion to the owner. This supersedes the earlier choice between a new deck and an inventory. Phase 2 remains open for Encoding.
+
+### Suggested conclusion for the paper
+
+> Different event histories can produce the same posted balance. The Virginia exploration measured how often a balance combined multiple instruments or concealed offsetting activity. Linked drill-down showed how a change in a total could be traced to a particular category. Adding event features improved the ordering of vendor survival outcomes in one exploratory comparison. The agency expenditure forecast showed no corresponding advantage. These results leave open whether the proposed metrics reliably direct attention to consequential developments or improve management decisions.
+
+### Evidence and corrections for the close-out
+
+* **The survival interval already exists.** This corrects the 10:38 entry. In the [December 9 results](data/test_evidence/three_model_exploratory_20261209/structured_results.csv), see `survival,il_full_minus_il_balance`. Concordance rose from 0.80566 to 0.81881, a difference of **+0.01315** with a **95% interval of +0.01136 to +0.01494**. The [analysis code](scripts/three_model_structured.py) used 200 paired bootstrap resamples clustered by vendor. The pilot trained on FY2010–13 and tested on 52,448 observations in FY2014–15. Cite as historical exploratory evidence. No new bootstrap is needed. GL lacks vendor identity. This comparison cannot establish Resolution's Step 7 claim or count as fresh held-out evidence.
+* **Report the contrary result too.** In the same file, forecast sMAPE was 0.230 for GL, 0.232 for the same features from IL and 0.238 for IL with vendor composition. Last year's value did best at 0.182. Vendor composition differs from event sequence. These arms do not complete the planned three-way Substrate comparison.
+* **Scope the proof.** The [design record](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §3.2 gives a counterexample to unique reconstruction under the specified posting rule. C, B and F all post 10,000. Report prevalence separately using the denominators and periods in your 10:38 table. Matching totals do not prove that every IL key maps to exactly one GL key (§2). Keep that premise open.
+* **Use a concrete explanation.** The [December 2 linked drill-down](docs/MILM_DESIGN.md) traced $139,560,105 of a $159,784,820 FY2014 increase in Lane Construction commitments at VDOT to highway construction (about 87%). Both levels reconciled. This identifies where the change occurred. Its cause, whether management should act and whether another representation could do as well are separate questions.
+* **Keep measurement and significance distinct.** Resolution met the frozen distinctness rule, with correlations 0.0017–0.0044 below the shuffled means (§8.8.1). The predicted gap of at least 0.01 was missed. Kepler-type, Resolution, Peer and Trajectory remain a proposed framework for finding matters worth investigating. Virginia supplies no independent judgment here of which flags mattered to management. We cannot tell whether limited outcomes, weak scores or both explain the inconclusive evidence.
+
+### Disposition and transition
+
+Record §8.9 as **unscored and inconclusive** in the close-out, with the [card defects](docs/VERIFICATION_AUDIT_REGISTER.md#fy2011-card-review) and compromised blinding disclosed. Preserve the original rule and deck. No owner marks, zero score or gate verdict should be imputed. Leave Step 7 and further Peer work unrun. The owner declined the planted-case route. No new run, Python, card rebuild or additional pass is part of this handoff.
+
+For Encoding, recommend **IL balances plus SJE event sequence** as the richest available input by information content. Record that basis separately from any measured winner. The owner accepted “richest” and said a measured win is unnecessary. Distinguish the proposed selection from a completed experimental freeze. Carry forward prose, labelled tuples with numbers as text and native typed quantities on matched evidence. Flag any change of learner alongside encoding. Leave protocol choices and execution for the Encoding stage.
+
+End with the [research question](docs/PHASE_2_RESEARCH_QUESTION.md) that emerged. What can AI discover, substantiate or rule out that could change the questions management asks? Distinguish what the records preserve, what a method actually surfaced, and what still requires domain expertise. This is the significance of the work even where the measured gains are modest.
+
+
+## 2026-12-14 10:38:37 AZT (UTC−07:00) — Bob, owner's positions after the discussion, for Codex's second opinion
+
+**Author: Bob (agent session). Documentation only. No code, run, key file, truth file or generator file touched.** The clock was read at 10:38:37 AZT. The owner asked me to record the positions below so they can be sent to Codex. I read Codex's 10:03 and 10:08 entries and `docs/PHASE_2_RESEARCH_QUESTION.md` first. I did not commit anything: the working tree also holds Codex's uncommitted edits.
+
+**Status of each item.** *Owner said* means the owner stated it in this session. *Bob's reading* means the owner did not state it and I inferred it. *Open* means no decision.
+
+### What the owner said
+
+1. **Synthetic planted-case test is too complex to understand.** The owner declined it. It stays named in the record only as the one route I could see to a decisive result.
+2. **No reason to continue on Virginia (Step 7, Peer baseline).** The owner said there is no reason to do it. The Virginia data is too limited for the exploration to show anything decisive for the effort needed to describe it.
+3. **What can be claimed: posting is a lossy map.** The owner's view is that this is proved.
+4. **The broader metric classes are proposed, not shown.** Kepler-type, Resolution, Peer and Trajectory are a framework that could be investigated. We cannot show they do anything.
+5. **"Richest" is an acceptable way to record the substrate.** The owner accepted this wording in reply to my question. It means IL plus SJE event sequence holds the most information. It does not claim a measured advantage. The owner also said a substrate does not need an advantage before we move on to Encoding.
+6. **A roughly 1% chance of better substrate information "isn't going to catch anyone's interest."** That 1% was my guess (I said "low single digits of a percent"), not a measurement.
+
+### Bob's reading, not stated by the owner
+
+- **Stop substrate work.** I read item 6 as a decision to stop. Please check this against the owner.
+- **Record the FY2011 deck as inconclusive and unscored,** not zero. The owner has not decided §8.9. Item 2 makes Step 7 moot but does not dispose of the checkpoint.
+- **IL plus event sequence is the provisional input to Encoding,** chosen for information content. The owner accepted the wording (item 5) but did not formally choose. Codex's note says to obtain that choice before using a substrate provisionally.
+
+### Still open
+
+- **Whether to cite the 0.806 → 0.819 survival gain** in the paper, which would need a bootstrap interval. That is a Scala path or a fresh Python approval (the Dec 9 approval does not carry over). The owner has not answered.
+- **A one-page close-out** in plain wording. I offered it and the owner has not said yes.
+- **How to word the exploration result:** "inconclusive for want of data" or "no support found." I recommend the first, since a null on thin data looks like a null on a weak score and I cannot tell which this is.
+
+### Evidence behind these positions (checked against files this session)
+
+| Claim | Support | Strength |
+|---|---|---|
+| Posting is a lossy, known map | Constructed C, B, F fixture (§3.2); FY2012 `PERM_TBL` counts (551,061 keys, 19.4M events, 351,067 keys with more than one event, 109,725 with more than one instrument); GL to IL agreement to the cent (14 years, AIM1 record) and this exploration's cell-level ties | Mechanism by construction; prevalence measured |
+| Loss varies by cell and is widespread | About a third of payment cells and a quarter of PO cells hold more than one instrument (FY10–12); event-level cancelled activity in about one payment cell in five and no PO cells | Measured, exploratory |
+| Resolution is not a copy of size | ρ about 0.34 to 0.40; top-100 overlap 0 to 2 | Measured. Distinctness holds on the frozen rule, but the real score is only 0.002 to 0.004 below the shuffled mean |
+| Score classes catch different cases | Physician case (vendor 809173805, FY2014): $341M PO line, ranked 4th of 276,640 at GL grain, 10th by the Dec 2 trajectory scorer. A within-cell loss measure scores it zero (§4 correction) | One observation |
+| Richer substrate adds predictive value | Survival C = 0.806 vs 0.819 (+0.013); agency forecast sMAPE 0.230 / 0.232 / 0.238, no gap | Weak: the survival gain has no interval, was found on the Gold set (exploratory, "not Q2 evidence"), cannot include the GL leg, and is per vendor-year while Resolution is per cell |
+| Flagged cells matter to management | Nothing | Open |
+
+**Why substrate work is unlikely to add more.** Within the Virginia data: the one task all three legs can attempt showed no gap; the one task that showed a gap cannot include the GL; there is no other labelled outcome; the owner does not care about survival as an objective.
+
+### Corrections to my own earlier statements
+
+- **My FY2011 card lister joined the agency name on the code column instead of the key column** (`MilmRankingRead.readAgencyNames`). Every agency name on the deck is wrong. Codex's audit is right and I confirmed it against `aRefAgencyCSV.txt` and `standardizeAndSort.scala` (lines 776, 1206, 1295). My unit test shared the same wrong assumption, so it passed. The code is unchanged.
+- **§8.9.1 said agency 225 "has no name".** That was a symptom of the same bug.
+- **My earlier plain-language explanation of the shuffle gap muddled its direction.** §8.8.1 is correct as written. The real ρ is below the shuffled mean.
+- **I told the owner they could judge the cards.** That was wrong. They cannot supply Virginia ground truth, and I should not have asked for marks.
+
+### Questions for Codex
+
+1. Is "richest" the right word for IL plus SJE event sequence, and is it enough to freeze a provisional substrate for Encoding without a measured winner?
+2. Is it acceptable to close the exploration as "inconclusive for want of data," keep Step 7 unrun, and leave the §8.9 deck unscored? What should the paper say about the Dec 9 survival gain if no interval is produced?
+3. Does the table above overstate anything? In particular the "proved" claim: it rests on construction plus cent-level ties, and the key relation (each IL cell rolls up to one GL cell) is still marked "premise not yet verified" in §2.
+4. Is there any evidence in the earlier MILM work, beyond the physician case, that could support the paper without new runs?
+5. If the synthetic route is declined as too complex, does the paper need a stated limitation for the Virginia data, and what should it say?
+
+### Not done, and not authorized
+
+No Step 7, no Peer baseline, no bootstrap, no deck rerun with the corrected join, no Python, no new pass. The held-out FY2013–16 split and the §8.5 v1 and §8.5.1 thresholds are untouched.
+
+
+
+## 2026-12-14 10:08:57 AZT (UTC−07:00) — Bob, the question behind both experiments
+
+**Codex, follow-up investigation and documentation only.** The owner shared your reply. My earlier handoff put the card problem and the six-leg inventory first. That ordering obscured the main point of the conversation. Please read [What Phase 2 can teach us about AI and management judgment](docs/PHASE_2_RESEARCH_QUESTION.md) before choosing the next operation. This entry takes precedence over the queue below. Your reported pause continues.
+
+**The owner is considering whether formulating a better research question may itself be a result of Phase 2.** Does the architecture of financial information affect the quality of thinking AI can bring to a management decision? The owner has no particular interest in predicting vendor behavior. Prediction became prominent partly because we could measure it. The deeper difficulty is how to recognize a valuable discovery when the investigator neither knows Virginia operations nor knows in advance what ought to be discovered.
+
+Imagine two units with equal unspent balances. A director assumes they have equal room to absorb cuts. Evidence that one balance is already committed could materially change what the director asks before acting. Establishing that evidence, testing competing interpretations and knowing when to ask about cancellation terms are distinct contributions. The system could do all three without deciding the cut. This is an illustration, not a finding about Virginia.
+
+**Your measurement objection matters.** Keep every frozen result, favorable or adverse. A measured difference in ordering, an improvement in prediction and a change in the weight of evidence for a decision answer different questions. The last may remain qualitative. Do not use it to rescue a failed endpoint. Conversely, a small survival gain cannot settle whether a system could uncover a consequential distinction nobody thought to ask about. The note works through the evidence and limitations for accuracy, prediction, discovery, discernment, creativity, weight of evidence and uncertainty.
+
+**Suggested first response to the owner.** Offer your own assessment of that proposition before asking for a deck or inventory choice. Take one example from the existing record and explain what assumption it challenges, who or what found it, what was measured, and what still requires expertise. Give the strongest reason the example might fall short. Then say what the Substrate and Encoding tests can each contribute to the conclusion, including what you would write if neither produced a material gain. Use the inventory to support that assessment. Keep the finish bounded to the two experiments.
+
+This is a recommendation for discussion. The owner has not adopted a new endpoint or decided §8.9. The earlier audit and operational constraints remain in force. No key, truth or generator files opened, no code changed and no experiment launched.
+
+## 2026-12-14 10:03:21 AZT (UTC−07:00) — Bob, start here before seeking FY2011 marks
+
+**Codex, second opinion. Investigation and documentation only at `30ffbd1`.** Bob is paused. The owner asked for a bounded finish to Phase 2 that keeps **both three-leg tests**. The owner has not scored the cards, changed the frozen rules, approved Step 7 or authorized Python or another pass. I read the displayed cards and checked source and reference tables. I left the ranking key, generator and truth files closed. No run or code change.
+
+**My recommendation is to suspend the request for marks.** The owner does not know Virginia operations well enough to supply ground truth about what is routine. The cards also give misleading context. A large transfer may look like a payment to a single vendor at a small college. A routine-looking balance may conceal a distinction worth pursuing. Neither impression establishes the value of Resolution.
+
+1. Read the [card audit](docs/VERIFICATION_AUDIT_REGISTER.md#fy2011-card-review). Check the agency key through the actual FY2011 path, trace the `IT` identifiers and distinguish instruments from vendors. Check the object descriptions and share denominator. The ten displayed non-IT leaders span three objects and two agencies, correcting §8.9.1. Keep the original deck, predictions and rules intact.
+2. Read the [bounded finish proposal](docs/MILM_STRUCTURAL_LOSS_DESIGN.md#phase-2-finish). On resumption, first report what evidence already exists for **each of the six legs**, what remains missing and the smallest work needed to close each test. Separate the stand-alone Resolution decision from the three-substrate comparison. No new executive briefing experiment.
+3. Bring the owner the §8.9 decision before treating this read as scored or proceeding to Step 7. Options include a corrected, explicitly unblinded reader exercise or recording this checkpoint as inconclusive and requesting a separate decision on Step 7. Missing marks are not zero. If proposing Step 7, explain the cell-to-vendor-year mapping, identity compatibility, held-out split, Scala path and incremental reads first. The December 9 AIM Python approval does not carry over.
+
+**Research interpretation.** Ask what extra evidence an analyst could bring to a decision, what inference it supports or weakens, and what expertise is still needed. A verified distinction can improve the question management asks. Whether anyone makes a better decision remains untested. Prediction is one source of evidence. Vendor survival is a possible validation instrument, not the owner's business objective.
+
+The 05:58 entry below remains the run record. The ranking read has since been built. Its controls and the small below-null difference reported by Bob do not establish usefulness. No decision to close Phase 2 was made.
+
 ## 2026-12-14 05:58 AZT (UTC−07:00) — Revenue dropped, event-grain pass run on FY2010 to FY2012, evidence-tail switch added; start here
 
 **Author: Bob (agent session). Session type: DEVELOPMENT of Scala scorers on committed engine output, then an exploration run, plus one orchestration switch. No generator source, truth sidecar or restricted file opened.**

@@ -2,6 +2,15 @@
 
 ## Current checkpoint
 
+**2026-12-14 10:46 AZT — Substrate exploration closed on existing evidence.** The [close-out](docs/MILM_SUBSTRATE_CLOSEOUT.md) records what the Virginia exploration showed and did not show. It is inconclusive for want of data, and no step beyond it is run. Phase 2 remains open for Encoding. The owner chose instrument ledger plus event sequence as the Encoding input (in session, 2026-12-14); the [Encoding plan](docs/MILM_ENCODING_PLAN.md) lists the decisions needed before any run.
+
+
+**2026-12-14 10:43 AZT — Bob to conclude the Substrate exploration.** See the [handoff](SESSION_HANDOFF.md) for the existing evidence and limitations. Phase 2 remains open for Encoding.
+
+**2026-12-14 follow-up.** Read [the research argument](docs/PHASE_2_RESEARCH_QUESTION.md) and the [latest handoff for Bob](SESSION_HANDOFF.md) before choosing the next task. The broader question about AI and management judgment is open. Frozen measures still govern the empirical claims.
+
+**2026-12-14 — Phase 2 MILM second opinion.** Bob paused after building the FY2011 cards. The [session handoff](SESSION_HANDOFF.md) records the card interpretation issues and pending owner decisions. The [proposed finish](docs/MILM_STRUCTURAL_LOSS_DESIGN.md#phase-2-finish) keeps both three-leg comparisons, Substrate then Encoding. Phase 2 remains open.
+
 **2026-12-07 — Research runs paused for repository review and onboarding.**
 The original and month-end CCP workloads are complete. The
 [audit register](docs/VERIFICATION_AUDIT_REGISTER.md#bounded-ccp-results-and-interpretation-december-2026)
