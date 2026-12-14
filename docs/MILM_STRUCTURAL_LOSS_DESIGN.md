@@ -786,6 +786,98 @@ Trajectory against Resolution (ρ): FY11 vs FY10: payments 0.3197, PO 0.2862, al
 **Not examined:** which cells or agencies sit at the top of the Resolution ranking, and whether they are meaningful. That is a ranking read and belongs to a separate, planned step so thresholds are not tuned on it.
 
 
+### 8.8 Event-grain pass: pass plan, owner approval and scoring plan (written 2026-12-14 04:33 AZT (an estimate; clock read 04:29:03 at the start of writing, code first run 04:37); **before any event-grain code or run**)
+
+**Author: Bob (agent session). Session type: DEVELOPMENT of a Scala scorer on committed engine output; no generator source, truth sidecar or restricted file opened.**
+
+**Owner approval (2026-12-14, message at 04:17 AZT, "Yes on the pass"):** one new physical read of each year's merged SJE, for FY2010 to FY2012, for exploration only.
+Same message: "drop revenue" (revenue is removed from scoring; the scorer was changed and its 6 tests pass) and "delete the 03-04" (done; FY10 to FY12 outputs are kept).
+
+**Why the existing outputs cannot answer the question.** `LDGR`, `GL` and `PERM_TBL` hold one net per instrument and cell. The §8.5 shuffle ("instrument labels within cells") needs several events per instrument inside a cell,
+and event-grain cancelled activity needs the individual amounts. At ledger grain the shuffle changes nothing (§8.7.1). A bounded summary cannot do it either, because the null is a function of the event-by-instrument assignment.
+
+**Pass plan (one row per year, three years in parallel; one JVM each, so parallelism is kept).**
+
+| Item | Value |
+|---|---|
+| Producer | Step 2m merged journal `SortedJEFY<yy>merged.csv`, committed (about 7.5 GB, about 22 million rows per year). Its `.sha256` receipt is read, not recomputed |
+| Consumer | `MilmEventScore` (new, Scala, analysis layer 99; no CKB placement claim, not part of the measured engine path) |
+| Input order | Instrument-sorted, not cell-sorted. The process groups by cell **in memory** |
+| Full reads | 1 sequential read, `D` rows of Payment Sys and PO Sys kept (revenue and `O` rows skipped) |
+| Sort / spill | None. No external sort, no spill file, no rewrite of the journal |
+| Materialization | One year of kept events in memory: about 20 million events as int, int, double arrays (about 0.4 GB), one JVM per year, heap capped at 4 GB. A streaming version would need cell-sorted input, which is an external sort, a larger pass, so it is not used |
+| Output | A markdown report and a per-year summary; no new journal and no ledger |
+| Commit it waits for | Posting commit of that year (already done for FY10 to FY12) |
+| Global barrier | None. Years are independent |
+| Expected cost | About 5 to 10 minutes read per year; the null (1,000 within-cell shuffles over active cells, 4 cores shared by three jobs) about 10 to 20 minutes. **Unmeasured; these are hypotheses** |
+
+Bash only starts the three JVMs and waits. No financial logic in Bash.
+
+**Cells and scores.** Cell = (agency, nominal account, fund, object, period) from the `D` rows: journal fields 12, 16, 13, 14, 22; instrument = field 0; amount = field 25; source system = field 6.
+Per cell: **instrument structure** (the Resolution score; the same 1 − Σ tᵢ² as §8.7, now built from event amounts) and **event-grain cancelled activity** (`MilmInsight.resolutionStructure` with coarse key = cell, fine key = event).
+Magnitude baseline = |net|. Revenue is not read.
+
+**Controls (any failure stops the run before a ranking is computed):**
+1. Per group, cell count equals the `PERM_TBL` `D` row count (revenue excluded), and for **every cell** the event count equals `row_count` and the distinct instrument count equals `d_transIPID`.
+2. Every cell net ties to the `GL` `D` total within 0.01 (BigDecimal sums).
+3. §8.5.1: at most 40% of cells with more than one instrument. 4. §8.5: cancelled activity zero for at least 27.9% of cells, now **at its proper (event) grain**.
+5. A sample of every 100th cell is rescored through `MilmInsight.resolutionStructure` and must match the fast replica to 1e-9.
+
+**Statistics (frozen in §8.5, applied as written; the §8.7 amendment is reversed for this run):** the null shuffles instrument labels **within each cell** (N = 1,000, seed 20261214), so each cell keeps its events, amounts and its set of instruments, and only the event-to-instrument
+assignment changes. Distinctness holds if the real Spearman ρ (instrument structure against |net|) lies outside the empirical 95% null envelope. Also reported: top-100 overlap against magnitude, coverage (floor 1.0%),
+and event-grain cancelled activity against magnitude (no null needed; it does not depend on labels).
+
+**Predictions (written before the run):**
+(a) Control 1 ties for every cell, since `PERM_TBL` was built from the same journal. (b) Event-grain cancelled activity is zero for at least 27.9% of cells (the single-event cells alone are about 29%);
+I expect 60% to 90% zero for payments and above 95% for PO. (c) Real ρ lies **outside** the within-cell null envelope, by a gap of at least 0.01 (the ledger-grain gap was 0.001), because the same instrument tends to carry similar amounts;
+this is a real chance of being wrong. (d) Top-100 overlap of cancelled activity with magnitude is below 10. No direction is predicted for real against shuffled instrument structure; it is reported as observed.
+Trajectory is not run in this version (single-year jobs).
+
+**Fixture gate.** Before the full run, a named bounded fixture (a small SJE file written in the test) exercises the reader, controls and shuffle, including a case that must fail (a cell whose event count differs from `PERM_TBL`).
+
+
+### 8.8.1 Results of the event-grain run, FY2010 to FY2012 (run 04:37 to 04:47 AZT; section written 2026-12-14 05:57 AZT, clock read 05:56:23)
+
+**Author: Bob (agent session).** Code: `MilmEventScore` and `MilmEventScoreSpec` (6 tests; the fixture gate included a case that must fail). Plan, pass plan, approval and predictions are in §8.8, written before the code.
+Three JVMs in parallel, 4 GB heap each, rc=0. Tables: `session-run.tmp/explore/event_fy1012_legacy/` (git-ignored). Exploration, not evidence. No Python.
+
+**Pass accounting, observed against the plan.** One sequential read of each merged journal (20.4, 21.5 and 22.3 million lines), no sort, no spill, no rewrite. Read plus controls took about 2 minutes per year (plan: 5 to 10), whole run 593, 629 and 644 seconds
+(plan: 15 to 30 minutes). Kept events were 8.7, 9.4 and 9.8 million; 1.4 to 1.5 million revenue rows were read and dropped. Ran concurrently, so these times are not a clean per-year measurement.
+
+**Controls: all five PASS in all three years.** Per cell, event count equals `row_count` and distinct instruments equal `d_transIPID` for every one of 529,362 / 576,036 / 586,849 cells (no mismatches, none missing).
+Cell nets tie to `GL`. Multi-instrument cells 31.2%, 30.3%, 29.8% (limit 40%). Event-grain cancelled activity zero for 87.6%, 87.7%, 88.2% (floor 27.9%). The replica matches `MilmInsight` to 5e-15 on every 100th cell.
+
+**Within-cell shuffle null (the frozen §8.5 form), instrument structure against |net|:**
+
+| Year | Group | Real ρ | Null ρ, 2.5% to 97.5% | Outside | Real minus null mean |
+|---|---|---|---|---|---|
+| FY10 | Payments | 0.4015 | 0.4056 to 0.4063 | yes, **below** | −0.0044 |
+| FY10 | PO | 0.3416 | 0.3431 to 0.3439 | yes, **below** | −0.0019 |
+| FY11 | Payments | 0.3979 | 0.3998 to 0.4004 | yes, **below** | −0.0022 |
+| FY11 | PO | 0.3413 | 0.3430 to 0.3437 | yes, **below** | −0.0020 |
+| FY12 | Payments | 0.3931 | 0.3957 to 0.3963 | yes, **below** | −0.0029 |
+| FY12 | PO | 0.3383 | 0.3396 to 0.3403 | yes, **below** | −0.0017 |
+
+All six sets fall outside the envelope, and **on the low side**. Top-100 overlap with the magnitude ranking is 0 to 2 against nulls of 0 to 4.
+
+**Event-grain cancelled activity against |net|:** payments are zero for 79.1% to 79.5% of cells, ρ 0.20 to 0.23, top-100 overlap 0. **PO has no cancelled activity in any of the 700,000 PO cells** (100% zero). The PO ρ is not defined, since the score is constant. The earlier NaN print came from a negative rounding residue in a variance; fixed in
+`MilmCorpusScore.RankSet` (a constant score now gives 0), with a regression test. No result above was affected: the quantised statistics for non-constant scores are unchanged.
+
+**Predictions against outcome (written in §8.8 before the run):**
+- (a) every cell ties to `PERM_TBL`: **held**, with no exceptions.
+- (b) cancelled activity zero for at least 27.9%, 60% to 90% for payments, above 95% for PO: **held**. Payments 79%, PO 100%.
+- (c) real ρ outside the envelope by a gap of at least 0.01: **half held.** All six are outside, but the gaps are 0.0017 to 0.0044, not 0.01, and the real value is **below** the null. The wording "a real chance of being wrong" applied.
+- (d) top-100 overlap of cancelled activity with magnitude below 10: **held** (0).
+
+**What this means.**
+- **On the frozen rule, distinctness holds** in every year and group, at event grain, where the test has force. Real ρ is not inside the shuffled envelope.
+- **The direction is the opposite of my reasoning.** I expected real instruments to carry similar-sized events, which would put the real ρ above the null. It is slightly below. Real vendors' events are somewhat more uneven within a cell than random assignment gives, so the structure score is slightly less tied to cell size than chance would make it. I have not tested why.
+- **The effect is small.** The gap is under 0.005 on a ρ of about 0.4. The frozen rule asks only whether the real value is outside the envelope. It does not ask for a minimum size, so "distinct" is met but is a weak result. The rule has no effect-size floor; adding one now would be a new version of §8.5.
+- **Resolution still moves with cell size** (ρ about 0.34 to 0.40) and still differs from the size ranking at the top (overlap 0 to 2 of 100).
+- **Event-grain cancelled activity exists only in payments,** about one cell in five. In PO commitments it is absent entirely, so PO structure is entirely vendor spread.
+- Not examined: which cells rank highest, and whether they are meaningful. That is a ranking read, kept separate so thresholds are not tuned on it. Peer baseline is not scored. Held-out FY2013 to FY2016 untouched; no held-out claim.
+
+
 
 ## 9. Constraints
 

@@ -9,8 +9,9 @@ import MilmCorpusScore._
  *   cell X (Payment): A +10, B +10  -> fineStructure 0.5,  cancelledActivity 0,  net 20
  *   cell Y (Payment): A +10, B -10  -> fineStructure 0.5,  cancelledActivity 1,  net 0
  *   cell Z (PO):      A +5          -> fineStructure 0,    cancelledActivity 0,  net 5
- *   cell W (Revenue): A 30, B 10, C 10 -> fineStructure 1 - (0.36 + 0.04 + 0.04) = 0.56, cancelledActivity 0, net 50
+ *   cell W (PO):      A 30, B 10, C 10 -> fineStructure 1 - (0.36 + 0.04 + 0.04) = 0.56, cancelledActivity 0, net 50
  *   Spearman(fineStructure, |net|) over the four cells = 3 / sqrt(22.5) = 0.6325 (tied ranks averaged); top-100 overlap = 4 (all cells).
+ *   Revenue Sys rows are dropped by the reader (owner decision 2026-12-14): 2 payment cells + 1 PO cell remain in the reader test.
  */
 class MilmCorpusScoreSpec extends AnyFunSuite {
 
@@ -18,7 +19,7 @@ class MilmCorpusScoreSpec extends AnyFunSuite {
     Row("X", 0, "A", BigDecimal(10)), Row("X", 0, "B", BigDecimal(10)),
     Row("Y", 0, "A", BigDecimal(10)), Row("Y", 0, "B", BigDecimal(-10)),
     Row("Z", 1, "A", BigDecimal(5)),
-    Row("W", 2, "A", BigDecimal(30)), Row("W", 2, "B", BigDecimal(10)), Row("W", 2, "C", BigDecimal(10))
+    Row("W", 1, "A", BigDecimal(30)), Row("W", 1, "B", BigDecimal(10)), Row("W", 1, "C", BigDecimal(10))
   )
 
   private def idx(y: Year, k: String): Int = y.cellKeys.indexOf(k)
@@ -80,6 +81,7 @@ class MilmCorpusScoreSpec extends AnyFunSuite {
       w.println(line("I2", "Payment Sys", "EXP1", "0003/01", "-0.50", "D"))
       w.println(line("I1", "Payment Sys", "0000", "0003/01", "-10.00", "O"))
       w.println(line("I9", "PO Sys", "COMMIT", "2003/01", "4", "D"))
+      w.println(line("R1", "Revenue Sys", "REV502", "0003/01", "7480", "D"))
     } finally w.close()
     val y = readLedger(f)
     assert(y.nCells == 2 && y.nRows == 3)
@@ -88,6 +90,17 @@ class MilmCorpusScoreSpec extends AnyFunSuite {
     val w2 = new PrintWriter(short, "UTF-8")
     try { w2.println("h"); w2.println("a,b,c") } finally w2.close()
     assertThrows[IllegalArgumentException](readLedger(short))
+  }
+
+  test("7. a constant score (all zero) gives rho 0, never NaN, even when rounding leaves a negative variance residue") {
+    val mag = Array(5.0, 3.0, 9.0, 1.0, 7.0, 2.0, 8.0)
+    val set = new RankSet("ALL", mag.indices.toArray, mag)
+    val flat = Array.fill(mag.length)(0.0)
+    val (rho, _) = set.evaluate(flat, new Array[Long](mag.length))
+    assert(!rho.isNaN && rho == 0.0 && !set.exactRho(flat).isNaN)
+    val big = Array.tabulate(210180)(i => (i % 977).toDouble)
+    val bset = new RankSet("PO", big.indices.toArray, big)
+    assert(!bset.evaluate(Array.fill(big.length)(0.0), new Array[Long](big.length))._1.isNaN)
   }
 
   test("6. trajectory month key drops the year and keeps agency, nominal, fund, object, month") {

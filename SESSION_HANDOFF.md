@@ -1,6 +1,37 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-14 05:58 AZT (UTC−07:00) — Revenue dropped, event-grain pass run on FY2010 to FY2012, evidence-tail switch added; start here
+
+**Author: Bob (agent session). Session type: DEVELOPMENT of Scala scorers on committed engine output, then an exploration run, plus one orchestration switch. No generator source, truth sidecar or restricted file opened.**
+The clock was read in `America/Phoenix` (05:56:45 AZT) before this entry was written. Supersedes the 04:15 entry's decision list.
+
+**Owner decisions this session (message at 04:17 AZT).** (1) Drop revenue from scoring. (2) Yes to the event-grain pass. (3) "Do the evidence" (read as: build the evidence-tail skip switch). (4) Delete FY03/FY04; keep the other years while MILM exploration lasts.
+
+**Done.**
+1. **Revenue dropped.** `MilmCorpusScore` now reads and scores Payment Sys and PO Sys only; a test row proves revenue is skipped. 7 tests pass.
+2. **FY03/FY04 deleted** (`fy0304_legacy`, `fy0304_opaque`; 37 GB freed). Kept: `fy1012_legacy` (45 GB), small score folders, the 4.1 GB agency slice.
+3. **Evidence-tail switch.** `run_pipeline.sh --skipEvidence` skips `write_canonical_evidence.sh`, `interpret_run.sh` and the reconciliation-control check, and logs that it did. **Default is off**, so evidence runs are unchanged.
+   `explore_run.sh` now passes it by default; `--withEvidence` turns the tail back on. Checked on the checked-in fixture: both modes rc=0, the skipped run has no `metrics/` or `interpretation/`, and `LDGR`, `GL` and `PERM_TBL` are byte-identical in both modes.
+   Not run: an evidence-grade full launch. This is an exploration-only switch and must not be used for a cost-curve run.
+4. **Event-grain pass, approved and recorded** (design record §8.8, written before the code). New `MilmEventScore` (Scala): one read of each merged journal, grouped in memory, no sort or spill. 6 tests, including a case that must fail.
+   Run on FY2010 to FY2012 in parallel (rc=0, 10 to 11 minutes). Results and prediction scoring: §8.8.1.
+
+**Result in plain terms.**
+- Every control passes at event grain, including a per-cell tie of event counts and vendor counts to `PERM_TBL` for all 1.7 million cells.
+- **Distinctness test (frozen §8.5, now with force): the real score lies outside the shuffled-vendor envelope in all six year and group combinations.** But the real value is slightly **below** the null (by 0.002 to 0.004 on a ρ of about 0.4). The rule has no minimum size, so it is met but weak.
+  I expected above, not below. Not investigated.
+- Payments: event-level cancelled activity in about 1 cell in 5. **PO: none at all.**
+- Predictions: three held, one half-held (see §8.8.1). A NaN print for a constant PO score was found and fixed with a regression test; no result changed.
+
+**Decisions needed from the owner.**
+1. Is "outside the envelope but 0.002 to 0.004 below it" enough to call the structure score distinct? If not, an effect-size floor needs a new version of §8.5, set before any ranking is read.
+2. Next step: read the top-ranked cells (ranking read), score the Peer baseline, or run the Step 7 held-out test. The held-out years FY2013 to FY2016 are unused and not yet generated.
+3. Delete the 45 GB `fy1012_legacy` prep when exploration ends (kept for now by owner decision).
+
+**Still open.** Synthetic-supplement manifests not verified (no synthetic result is reported here); FY05 to FY09 not on disk; `99-interpretation/milm/app.js` unchecked.
+
+
 ## 2026-12-14 04:15 AZT (UTC−07:00) — MILM scorer run on FY2010 to FY2012 (PO, payments, revenue); start here
 
 **Author: Bob (agent session). Session type: INVESTIGATION (declared exploration run and scoring with the committed scorer). No code change. No generator source, truth sidecar or restricted file opened.**

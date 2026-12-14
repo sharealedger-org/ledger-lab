@@ -58,6 +58,9 @@
 #        --materialization NAME  Materialization policy (derive-report, persist-sjes, etc.)
 #    -l, --logFile  FILE   Append control-total output to this file
 #                          (default: pipeline_results.log in outPath)
+#        --skipEvidence    EXPLORATION ONLY. Skip write_canonical_evidence.sh, interpret_run.sh and the
+#                          reconciliation-control check after the last step. Default: off (they run).
+#                          The run is then not evidence and not a cost-curve point.
 #    -h, --help            Print this help and exit
 #
 #  STEP GUIDE (no external data or Spark required):
@@ -144,6 +147,7 @@ FUSED_POSTING=false
 SYNTHETIC_CONTROL_INPUT=""
 AGENCY_UNATTRIBUTED="false"
 IDENTITY_MAP=""
+SKIP_EVIDENCE="N"
 
 # ── arg parsing ───────────────────────────────────────────────────────────────
 while [[ $# -gt 0 ]]; do
@@ -172,6 +176,7 @@ while [[ $# -gt 0 ]]; do
     --syntheticControlInput) SYNTHETIC_CONTROL_INPUT="$2"; shift 2 ;;
     --agencyUnattributed) AGENCY_UNATTRIBUTED="true"; shift ;;
     --identityMap) IDENTITY_MAP="$2"; shift 2 ;;
+    --skipEvidence) SKIP_EVIDENCE="Y"; shift ;;
     -h|--help)     grep '^#' "$0" | sed 's/^# \{0,2\}//'; exit 0 ;;
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
@@ -1271,6 +1276,13 @@ record_cost_point "$COST_SURFACE" "$RUN_ID" "$RUN_TS" "$CURVE" "$CONFIG_DESC" \
   "$LDGR_ROW_COUNT" "$LDGR_FILE_BYTES" "$VIEW_FILE_BYTES" "$PERMUTATION_ROWS" "$PERMUTATION_CAPACITY"
 
 log "Cost point recorded → $COST_SURFACE"
+
+if [[ "$SKIP_EVIDENCE" == "Y" ]]; then
+  # Exploration only (scripts/explore_run.sh). The run writes no metrics/ or interpretation/ and the
+  # reconciliation-control check below is not made. The result is not evidence and not a cost-curve point.
+  log "SKIP evidence tail (--skipEvidence): write_canonical_evidence.sh, interpret_run.sh and the reconciliation-control check were NOT run. EXPLORATORY output."
+  exit 0
+fi
 
 RUN_END_EPOCH=$(date +%s)
 bash "$SCRIPT_DIR/write_canonical_evidence.sh" \
