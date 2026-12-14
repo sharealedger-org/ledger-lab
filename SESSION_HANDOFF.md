@@ -1,6 +1,31 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-14 00:48 AZT (UTC−07:00) — MILM corpus-wide scorer built and run on FY03/FY04 (PO, payments, revenue); start here
+
+**Author: Bob (agent session). Session type: DEVELOPMENT of a Scala scorer on committed engine output, then an exploration run. No generator source, truth sidecar or restricted file opened.**
+The clock was read in `America/Phoenix` (00:47:25 AZT) before this entry was written. Supersedes the 00:30 entry's "still open" scorer item.
+
+**Built.** `MilmCorpusScore` (Scala; reads `LDGR`, `GL`, `PERM_TBL`; controls first, then Resolution, magnitude baseline, trajectory, 1,000-permutation null) and
+`MilmCorpusScoreSpec` (6 of 6 pass). Plan and predictions were written first, in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` §8.7; results and misses are in §8.7.1.
+Run: `sbt "runMain ...MilmCorpusScore <outDir> 1000 <seed> 2003=<LDGR>,<GL>,<PERM_TBL> 2004=..."`, 135 s for both years. Output `session-run.tmp/explore/score_fy0304_legacy/`.
+
+**Result in plain terms.**
+- All controls pass: counts tie to `PERM_TBL`, cell nets tie to `GL`, instrument bound v2 (31.9% and 33.0%, limit 40%).
+- **Payments:** about 36% of cells have a non-zero Resolution score. **PO:** 8.9% in FY03; FY04 PO has only 142 cells because the raw FY04 PO file is 75 KB (source fact).
+- **Revenue scores zero in both years.** Each revenue cell holds one instrument, so instrument-level Resolution cannot see anything. Revenue needs a finer key.
+- **The permutation null cannot test distinctness on ledger input.** Instruments appear once per cell, so shuffled labels give almost the same score (real ρ 0.3813, null 0.3797 to 0.3805).
+  The frozen rule is met on paper and tells us nothing. Event-grain input would fix this, but that needs the SJE detail: a new physical pass, **owner approval required**.
+- Four of the written predictions missed or partly missed (see §8.7.1).
+
+**Decisions needed from the owner.**
+1. Revenue: pick a finer key to score it (document or event from the SJE source columns), or accept that revenue is out of scope for instrument-level Resolution.
+2. Event-grain scoring: approve one extra pass over the merged SJE (or a bounded Scala extract) so the null and cancelled activity run at event grain, or decide the study stays at ledger grain.
+3. Evidence-tail skip switch in `run_pipeline.sh` (still open).
+
+**Still open.** Peer baseline (needs NIGP class and event); steps 7 and 8; FY05 to FY16 not on disk, so the 40% bound is unchecked there; synthetic-supplement manifests not verified.
+
+
 ## 2026-12-14 00:30 AZT (UTC−07:00) — Instrument bound v2 frozen at 40%; scoring scope set to PO, payments and revenue; work committed
 
 **Author: Bob (agent session). Session type: INVESTIGATION (analysis of the 12-12 runs) plus design-record edit. Not AIM development; no generator, truth sidecar or restricted file opened.**

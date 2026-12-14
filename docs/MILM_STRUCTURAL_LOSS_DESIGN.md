@@ -644,6 +644,91 @@ Gold for all agencies and freeze an agency-level range as a new version before a
 only if the study needs per-agency falsifiers. Either way the change is recorded as a new version, because §8.5 is frozen text.
 
 
+### 8.7 Corpus-wide scoring plan, version 1 (written 2026-12-14 00:37 AZT, clock read 00:36:25 at the start of writing; **before any score is computed or read**)
+
+**Author: Bob (agent session). Session type: DEVELOPMENT of a Scala scorer on committed engine output. No generator source, truth sidecar or restricted file opened.**
+Scope set by the owner on 2026-12-14: all three source groups, **PO commitments, payments and revenue**. Inputs: the FY2003 and FY2004 exploration
+runs (§ handoff 2026-12-12), legacy arm, `LDGR<yyyy>.csv` (the IL; one signed net row per instrument and GL cell) and `GL<yyyy>.csv`. No new run, no new pass
+over the merged SJE.
+
+**Cell and groups.** A cell is (agency, nominal account, fund, object, period), taken from the `D` rows of the ledger (agency = field 9, fund = field 10,
+object = field 11, nominal account = field 13, period = field 19). The same five fields appear in `PERM_TBL`, so cell counts can be tied to it.
+Group by source system (field 5): `Payment Sys`, `PO Sys`, `Revenue Sys`. Every result is reported per group and for all groups together.
+
+**Scores (all computed per cell):**
+- **Resolution (the study's pointer):** `MilmInsight.resolutionStructure` with coarse key = cell, fine key = instrument (`ldgrIPID`), amount = the ledger's
+  signed net. Report `cancelledActivity` and `fineStructure`.
+- **Magnitude baseline:** `|net|` of the cell (the posted amount a GL view shows). Stands in for the §8.3 magnitude / prediction-failure class on this input.
+- **Trajectory (FY2004 only):** `|net(FY2004) − net(FY2003)|` for the same agency, nominal account, fund, object and calendar month position.
+- **Not scored in this version:** Peer (needs NIGP class and event, not in the ledger) and event-grain cancelled activity (needs the SJE detail, which is an
+  additional physical pass and needs separate owner approval). Both are named as gaps, not hidden.
+
+**Grain caveat (stated first, not discovered later):** the ledger nets events inside an instrument, so `cancelledActivity` here measures cancellation
+**between instruments**, not between events. It can only be lower than or equal to the event-grain figure's information. The §8.5 floor (≥ 27.9% zero) is
+checked on this grain and reported as such.
+
+**Checks run before any rank is read (a failure stops the run):**
+1. Cell count per group equals the count of `D` rows in the matching `PERM_TBL` for the same year. 2. The sum of cell nets equals the sum of `GL<yyyy>.csv`
+`D` totals. 3. §8.5.1: share of cells with more than one instrument at most 40%; §8.5: cancelled activity zero for at least 27.9% of cells.
+
+**Statistics (frozen in §8.5; not changed here):** Spearman ρ (average ranks for ties) and top-100 overlap between Resolution (`fineStructure`) and the magnitude
+baseline; a null from 1,000 permutations that shuffle instrument labels across the rows of each source group (cell membership and amounts fixed; a PO instrument label never lands in a payment cell; amended 00:41 before any run); distinctness holds if
+the real ρ lies outside the empirical 95% null envelope; coverage is the share of cells with non-zero Resolution score (floor 1.0%). The null uses a fast replica of
+the formula, checked equal to `MilmInsight.resolutionStructure` on the real labels before the permutations run.
+
+**Predictions (written now, before the run):** (a) coverage far above 1.0% in every group, because about a third of cells have several instruments;
+(b) payments and revenue show a Resolution–magnitude ρ near zero or negative, since Resolution is dimensionless and magnitude is not; (c) PO cells show the
+lowest coverage (9.1% multi-instrument in FY03, from the Gold and current `PERM_TBL`); (d) the real ρ lies outside the null envelope. Any miss is reported as a miss.
+
+**Held-out window:** FY2013–FY2016 are not on disk. This version uses calibration years only and makes no held-out claim.
+
+
+### 8.7.1 Results of the plan above (run 2026-12-14 00:45 AZT; clock read 00:46:41 when this section was started)
+
+**Author: Bob (agent session).** Code: `MilmCorpusScore` and `MilmCorpusScoreSpec` (6 of 6 tests pass; predictions for the fixture were written before its first run).
+Input: legacy-arm FY2003 and FY2004 exploration output (`session-run.tmp/explore/fy0304_legacy`). Full tables: `session-run.tmp/explore/score_fy0304_legacy/MILM_CORPUS_SCORE.md`
+(git-ignored). Exploration, not evidence. No Python. No new pass over the merged SJE.
+
+**Controls (all PASS, both years):** cell counts per group equal `PERM_TBL` `D` rows; every cell net ties to the `GL` `D` total within 0.01; multi-instrument cells 31.88% (FY03)
+and 33.01% (FY04), under the 40% bound of §8.5.1; cancelled activity zero for 95.90% and 95.59% of cells (floor 27.9%). The fast replica of the formula matches
+`MilmInsight.resolutionStructure` to 4e-15; quantised and exact Spearman agree to six places.
+
+**Results (1,000 permutations, seed 20261214):**
+
+| Year | Group | Cells | Coverage (Resolution above 0) | Spearman ρ vs \|net\| | Null ρ, 2.5% to 97.5% | Top-100 overlap |
+|---|---|---|---|---|---|---|
+| FY03 | Payments | 310,349 | 36.36% | 0.3813 | 0.3797 to 0.3805 | 1 |
+| FY03 | PO commitments | 17,737 | 8.92% | 0.2536 | 0.2430 to 0.2497 | 16 |
+| FY03 | Revenue | 32,362 | **0.00%** (below 1.0% floor) | 0 (constant score) | 0 to 0 | 0 |
+| FY04 | Payments | 315,132 | 36.35% | 0.3823 | 0.3805 to 0.3813 | 0 |
+| FY04 | PO commitments | 142 | **0.70%** (below 1.0% floor) | 0.1462 | 0 to 0.1462 | 74 of 100 (only 142 cells; the null gives 74 too) |
+| FY04 | Revenue | 33,370 | **0.00%** (below 1.0% floor) | 0 (constant score) | 0 to 0 | 0 |
+
+Trajectory (FY04 against FY03, Resolution vs year-over-year change): payments ρ 0.2888, PO 0.1389, revenue 0, all groups 0.2255.
+
+**Predictions against outcome (written in §8.7 before the run):**
+- (a) coverage far above 1.0% in every group: **missed.** Revenue is 0.00% in both years and FY04 PO is 0.70%.
+- (b) payments and revenue ρ near zero or negative: **missed for payments** (ρ about +0.38). Revenue has no variation to correlate.
+- (c) PO has the lowest coverage: **missed.** Revenue is lower (0%). PO is lowest of the groups that score above zero in FY03.
+- (d) real ρ outside the null envelope: **held for payments, FY03 PO and all groups; failed for revenue and FY04 PO** (constant or tiny sets).
+
+**Two findings that limit what these numbers mean (read these before the table):**
+1. **The label-shuffle null does not test distinctness on ledger input.** In the ledger, each instrument has one row per cell, so a cell's rows are already distinct instruments.
+   Shuffling labels across rows keeps them distinct almost everywhere, and the shuffled score stays almost equal to the real one. The real ρ sits only about 0.0008 above the null,
+   so it is "outside the envelope" under the frozen §8.5 rule while being practically identical to the null. The rule is satisfied but carries no information here.
+   The shuffle is informative only on event-grain input (several events per instrument inside a cell). That needs the SJE detail, which is a new physical pass and needs owner approval.
+2. **Revenue scores zero by construction.** In FY03 the 3,373 revenue instruments each appear under one nominal account only, and every revenue cell holds one instrument.
+   Revenue instrument IDs come from the typed fallback keyed on agency and source (STATUS 2026-12-01), which matches this reading. The instrument is not finer than the cell, so
+   instrument-level Resolution cannot see anything in revenue. Revenue needs a finer key (for example event or document) before it can be scored this way.
+
+**Other observations:**
+- FY04 PO has 224 accepted records because the raw `VA_opendata_FY2004.txt` is 75 KB, against 16 MB for FY2003. This is a source-data fact, not an engine fault.
+  PO results for FY04 should not be read as a finding.
+- Positive ρ with magnitude (about 0.38 for payments) means larger cells tend to have more, and more evenly split, instruments. It is not evidence that Resolution finds something magnitude misses.
+- Top-100 overlap is 0 or 1 for payments. Ties among high scores were not examined.
+- Peer and event-grain cancelled activity were not scored (named as gaps in §8.7). No held-out claim; FY2013 to FY2016 are not on disk.
+
+
 
 ## 9. Constraints
 
