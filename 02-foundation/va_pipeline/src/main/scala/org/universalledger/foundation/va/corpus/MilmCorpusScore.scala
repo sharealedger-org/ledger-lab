@@ -12,7 +12,7 @@ import scala.io.Source
  * that the engine already wrote. It adds no pass over the merged SJE and does not touch the CKB path.
  *
  * Cell     = (agency, nominal account, fund, object, period) taken from the `D` rows of the ledger.
- * Groups   = source system: Payment Sys, PO Sys, Revenue Sys (and ALL).
+ * Groups   = source system: Payment Sys, PO Sys (and ALL). Revenue Sys rows are dropped (owner decision 2026-12-14).
  * Resolution = MilmInsight.resolutionStructure with coarse key = cell, fine key = instrument, amount = signed ledger net.
  * Baseline = |net| of the cell. Trajectory (second year only) = |net(this year) - net(prior year)| per
  *            (agency, nominal, fund, object, month-of-period), both years aggregated at that key.
@@ -24,7 +24,9 @@ import scala.io.Source
  */
 object MilmCorpusScore {
 
-  val GroupNames: Vector[String] = Vector("Payment Sys", "PO Sys", "Revenue Sys")
+  val GroupNames: Vector[String] = Vector("Payment Sys", "PO Sys")
+  /** Dropped from scoring by owner decision 2026-12-14 (synthetic revenue carries one instrument per cell). */
+  val ExcludedSource = "Revenue Sys"
 
   // Frozen bounds (design record §8.5 and §8.5.1)
   val MaxMultiInstrumentShare = 0.40
@@ -165,7 +167,7 @@ object MilmCorpusScore {
       var t = m - topN
       while (t < m) { if (topM((buf(t) & IdxMask).toInt)) top += 1; t += 1 }
       val denom = math.sqrt((sumR2 - m * mean * mean) * varM)
-      val rho = if (denom <= 0.0) 0.0 else (sumRR - m * mean * mean) / denom
+      val rho = if (!(denom > 0.0)) 0.0 else (sumRR - m * mean * mean) / denom
       (rho, top)
     }
 
@@ -184,7 +186,7 @@ object MilmCorpusScore {
       var sumRR = 0.0; var sumR2 = 0.0
       var i = 0; while (i < m) { sumRR += rF(i) * rM(i); sumR2 += rF(i) * rF(i); i += 1 }
       val denom = math.sqrt((sumR2 - m * mean * mean) * varM)
-      if (denom <= 0.0) 0.0 else (sumRR - m * mean * mean) / denom
+      if (!(denom > 0.0)) 0.0 else (sumRR - m * mean * mean) / denom
     }
   }
 
@@ -232,7 +234,7 @@ object MilmCorpusScore {
     try {
       val rows = src.getLines().drop(1).map(_.split(",", -1)).filter { f =>
         require(f.length == 31, s"${file.getName}: expected 31 fields, found ${f.length}")
-        f(22) == "D"
+        f(22) == "D" && f(4) != ExcludedSource
       }.map { f =>
         val g = GroupNames.indexOf(f(4))
         require(g >= 0, s"unknown source system '${f(4)}'")
@@ -243,14 +245,14 @@ object MilmCorpusScore {
     } finally src.close()
   }
 
-  /** PERM_TBL `D` row count per group by nominal-account prefix: EXP -> Payment, COMMIT -> PO, REV -> Revenue. */
+  /** PERM_TBL `D` row count per group by nominal-account prefix: EXP -> Payment, COMMIT -> PO. REV rows are dropped. */
   def permCellCounts(file: File): Array[Int] = {
     val counts = new Array[Int](GroupNames.length)
     val src = Source.fromFile(file, "UTF-8")
     try src.getLines().drop(1).foreach { line =>
       val f = line.split(",", -1)
-      if (f(5) == "D") {
-        val g = if (f(1).startsWith("EXP")) 0 else if (f(1) == "COMMIT") 1 else if (f(1).startsWith("REV")) 2 else -1
+      if (f(5) == "D" && !f(1).startsWith("REV")) {
+        val g = if (f(1).startsWith("EXP")) 0 else if (f(1) == "COMMIT") 1 else -1
         require(g >= 0, s"unclassified nominal account ${f(1)}")
         counts(g) += 1
       }
@@ -261,7 +263,7 @@ object MilmCorpusScore {
   /** GL `D` totals keyed by cell. */
   def readGl(file: File): Map[String, BigDecimal] = {
     val src = Source.fromFile(file, "UTF-8")
-    try src.getLines().drop(1).map(_.split(",", -1)).filter(_(5) == "D")
+    try src.getLines().drop(1).map(_.split(",", -1)).filter(f => f(5) == "D" && !f(1).startsWith("REV"))
       .map(f => cellKey(f, 0) -> BigDecimal(f(6))).toMap
     finally src.close()
   }

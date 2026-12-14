@@ -21,6 +21,8 @@
 #    --arm ARM          legacy : legacy identity, legacy IL layout, VendorMaster_full
 #                       opaque : opaque identity (identity map), expanded IL layout
 #    --postSteps LIST   Steps after prep (default 3,20,21 = post, GL, PERM_TBL). Prep is always ttl,2p,2m.
+#    --withEvidence     Run the evidence tail (write_canonical_evidence.sh, interpret_run.sh, control check).
+#                       Default: skipped (run_pipeline.sh --skipEvidence), which saves about 20 minutes per year.
 #    --jobs N           Years run in parallel (default 4)
 #    --ttlType E|R|B    Source type (default B = payments and revenue)
 #    --identityMap FILE Opaque arm only (default: session-run.tmp/phase1_identity_upgrade_v1/identity_map.csv)
@@ -44,6 +46,7 @@ if [[ "${1:-}" == "--worker" ]]; then
   common=(--inPath "$RAW" --outPath "$RUN/FY$y" --years "$y" --curve CCP2
           --config "explore-$NAME-$ARM-fy$y" --periodGranularity monthly --ttlType "$TTL_TYPE"
           --ilLayout "$IL_LAYOUT" --vendorMaster "$VENDOR_MASTER")
+  [[ "$WITH_EVIDENCE" == 1 ]] || common+=(--skipEvidence)
   echo "[$(date '+%F %T')] FY20$y start arm=$ARM"
   if [[ "$ARM" == opaque ]]; then
     # Expanded layout: prep and posting are separate calls (run_pipeline.sh step-list rule).
@@ -69,7 +72,7 @@ IDENTITY_MAP="$REPO/session-run.tmp/phase1_identity_upgrade_v1/identity_map.csv"
 VENDOR_MASTER="$REPO/data/VendorMaster_full.csv"
 RAW="$HOME/workspace/va_fresh_root/VARawFiles"
 CP_FILE="$EXPLORE_ROOT/classpath.txt"
-BUILD_CP=0; CLEAN=0
+BUILD_CP=0; CLEAN=0; WITH_EVIDENCE=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --name) NAME="$2"; shift 2 ;;
@@ -83,6 +86,7 @@ while [[ $# -gt 0 ]]; do
     --raw) RAW="$2"; shift 2 ;;
     --classpath) CP_FILE="$2"; shift 2 ;;
     --buildClasspath) BUILD_CP=1; shift ;;
+    --withEvidence) WITH_EVIDENCE=1; shift ;;
     --clean) CLEAN=1; shift ;;
     -h|--help) grep '^#' "$0" | sed 's/^# \{0,2\}//'; exit 0 ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -114,7 +118,7 @@ fi
 mkdir -p "$RUN/logs" || exit 1
 
 VENDOR_MASTER="$(cd "$(dirname "$VENDOR_MASTER")" && pwd -P)/$(basename "$VENDOR_MASTER")"
-export REPO RUN NAME ARM POST_STEPS TTL_TYPE IL_LAYOUT VENDOR_MASTER IDENTITY_MAP RAW
+export REPO RUN NAME ARM POST_STEPS TTL_TYPE IL_LAYOUT VENDOR_MASTER IDENTITY_MAP RAW WITH_EVIDENCE
 export VA_PIPELINE_CLASSPATH="$(cat "$CP_FILE")"
 
 {
