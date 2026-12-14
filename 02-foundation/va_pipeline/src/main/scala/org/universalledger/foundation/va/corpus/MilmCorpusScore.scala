@@ -229,20 +229,22 @@ object MilmCorpusScore {
   // ── Input readers ───────────────────────────────────────────────────────────────────────────────────────
   def cellKey(f: Array[String], o: Int): String = s"${f(o)}|${f(o + 1)}|${f(o + 2)}|${f(o + 3)}|${f(o + 4)}"
 
+  /** Ledger lines (header first) to scored rows: `D` rows of Payment Sys and PO Sys only. */
+  def parseRows(lines: Iterator[String], name: String): Iterator[Row] =
+    lines.drop(1).map(_.split(",", -1)).filter { f =>
+      require(f.length == 31, s"$name: expected 31 fields, found ${f.length}")
+      f(22) == "D" && f(4) != ExcludedSource
+    }.map { f =>
+      val g = GroupNames.indexOf(f(4))
+      require(g >= 0, s"unknown source system '${f(4)}'")
+      // ledger order: agency f(8), fund f(9), object f(10), nominal f(12), period f(18)
+      Row(s"${f(8)}|${f(12)}|${f(9)}|${f(10)}|${f(18)}", g, f(0), BigDecimal(f(19)))
+    }
+
   def readLedger(file: File): Year = {
     val src = Source.fromFile(file, "UTF-8")
-    try {
-      val rows = src.getLines().drop(1).map(_.split(",", -1)).filter { f =>
-        require(f.length == 31, s"${file.getName}: expected 31 fields, found ${f.length}")
-        f(22) == "D" && f(4) != ExcludedSource
-      }.map { f =>
-        val g = GroupNames.indexOf(f(4))
-        require(g >= 0, s"unknown source system '${f(4)}'")
-        // ledger order: agency f(8), fund f(9), object f(10), nominal f(12), period f(18)
-        Row(s"${f(8)}|${f(12)}|${f(9)}|${f(10)}|${f(18)}", g, f(0), BigDecimal(f(19)))
-      }
-      build(rows)
-    } finally src.close()
+    try build(parseRows(src.getLines(), file.getName))
+    finally src.close()
   }
 
   /** PERM_TBL `D` row count per group by nominal-account prefix: EXP -> Payment, COMMIT -> PO. REV rows are dropped. */
