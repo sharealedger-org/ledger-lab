@@ -1,6 +1,161 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-14 00:30 AZT (UTC−07:00) — Instrument bound v2 frozen at 40%; scoring scope set to PO, payments and revenue; work committed
+
+**Author: Bob (agent session). Session type: INVESTIGATION (analysis of the 12-12 runs) plus design-record edit. Not AIM development; no generator, truth sidecar or restricted file opened.**
+The clock was read in `America/Phoenix` (00:29:20 AZT) before this entry was written.
+
+**Analysis of the 12-12 results (direct counts of `PERM_TBL`).** Whole-year multi-instrument cells are 32.51% (FY03) and 33.53% (FY04); legacy and opaque arms agree
+to within 0.01 point. Gold (`20261111_014229`) is 19.86%. FY03 `LDGR` has 21,669 distinct instruments now against 2,210 in Gold, which fits the untested
+hypothesis that Gold predates `VendorMaster_full.csv`. The 1,445 maximum comes from offset (`O`) cells; the maximum on `D` cells is 271 (Gold 43).
+Cell sets also differ from Gold for the same agencies (for example `EXP245`: 5,450 cells in Gold, 3,572 now); not traced.
+
+**Owner decisions this session.**
+1. Instrument bound version 2: at most 40% of GL cells with more than one instrument, for output made with the vendor master loaded.
+   Signed off 00:27:38 AZT. Recorded in [`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §8.5.1; §8.5 is kept as version 1.
+   Only FY03 and FY04 exist in current output, so the 40% is provisional for other years; a breach is reported, not re-set.
+2. Scoring scope: **all three source groups, PO commitments, payments and revenue**, are calculated. The current `PERM_TBL` already holds `COMMIT` cells
+   (17,737 in FY03, identical to Gold), so no new run is needed to include them. The Event Insight on commitments is untested.
+3. Commit all uncommitted work. Done in the commit that carries this entry.
+
+**Verification before commit.** `ExpandedInstrumentLedgerSpec` and `MilmInsightSpec`: 16 of 16 pass. The full test suite was not rerun.
+
+**Still open.**
+- Write the Scala corpus-wide scorer (per the 12-12 entry "First actions"), covering PO, payments and revenue. Plan with a timestamp before reading any score.
+- Evidence-tail skip switch in `run_pipeline.sh` (about 20 minutes per year; not approved yet).
+- Synthetic-supplement manifests must be verified and recorded before any synthetic result is reported.
+- FY05 to FY16 are not in current output; the 40% bound has not been checked for them.
+
+
+
+## 2026-12-12 15:20 AZT (UTC−07:00) — SESSION HANDOFF: MILM step 6, whole-year FY03/FY04 exploration runs; start here
+
+**Author: Bob (agent session). Session type: INVESTIGATION (exploration runs, profiling) plus one new launcher script. Not AIM development.**
+The clock was read in `America/Phoenix` (15:16:19 AZT) before this entry was written. This entry supersedes the 2026-12-11 12:51 entry's
+"next step" (score the single-agency slice). Read it, then [`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §8.5 and §8.6.1.
+
+**Why the plan changed.** The owner pointed out that a full year for all sources runs quickly and that disk is not a constraint, so a
+single-agency slice was the wrong scale. The owner also said these runs are exploration, not evidence, and asked for a lighter process
+than the full-corpus evidence path.
+
+**What was done.**
+- Deleted generated outputs: `~/workspace/va_fresh_root/output_full/*` (old FY03–FY15 runs and `REPORT_20261202_082648`) and the 17 GB FY03 prep and
+  generations in `session-run.tmp/milm_step6_fy03_a249/`. Kept: `slice_a249/`, identity maps, `VARawFiles`, `builds/`, and the synthetic run
+  `session-run.tmp/full-synthetic-expanded-20261205/`. Free disk fell back to about 155 GB after the new runs.
+- Added [`scripts/explore_run.sh`](scripts/explore_run.sh) (Bash, job control only). It runs `run_pipeline.sh` and the same Scala engine per year in
+  parallel for one identity arm (`legacy` or `opaque`). It has no clean-tree check, frozen build, launch receipt, admission queue or
+  synthetic-input verification. Its manifest says "EXPLORATORY. Not evidence." Use `--buildClasspath` to repackage after Scala changes.
+  Usage is in the script header. Under this tool's background mode it must be launched with `background: true`; a plain `nohup ... &` was killed when the call returned.
+- [`MilmCorpusProfile.main`](02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmCorpusProfile.scala:163) now accepts
+  `PERM_TBL<yyyy>.csv` paths as arguments and profiles only those. With no arguments it behaves as before (reads Gold).
+- Ran two whole-year exploration runs, FY2003 and FY2004, no agency filter, `--ttlType B`, monthly, `VendorMaster_full.csv`, steps prep + 3,20,21:
+  - `session-run.tmp/explore/fy0304_legacy` (legacy identity and layout): rc=0, 2,870 s.
+  - `session-run.tmp/explore/fy0304_opaque` (opaque identity, expanded layout, identity map `session-run.tmp/phase1_identity_upgrade_v1/identity_map.csv`, `--agencyUnattributed`): rc=0, 3,808 s.
+  - Both ran two years in parallel with the other arm, so four jobs shared 4 CPUs. These times are not comparable with serial or evidence runs.
+
+**Result (profiled with `MilmCorpusProfile` on each run's `PERM_TBL`).** Direct observation:
+
+| Run | FY | GL cells | Single-event cells | Multi-instrument cells | Max instruments per cell |
+|---|---|---|---|---|---|
+| Legacy | 2003 | 364,157 | 107,426 (29.50%) | 118,404 (32.51%) | 1,445 |
+| Legacy | 2004 | 351,678 | 98,655 (28.05%) | 117,935 (33.53%) | 1,428 |
+| Opaque | 2003 | 364,157 | 107,426 (29.50%) | 118,353 (32.50%) | 1,424 |
+| Opaque | 2004 | 351,678 | 98,655 (28.05%) | 117,875 (33.52%) | 1,406 |
+| Gold `20261111_014229` (§8.4) | 2003 | 292,669 | 86,310 (29.49%) | 58,125 (19.86%) | 214 |
+
+- Legacy and opaque identity differ by about 50 of 118,000 multi-instrument cells in FY03. The identity mode is not what separates the earlier 28% / 1% / 40% figures.
+- The §8.5 instrument bound (at most 21.7%) fails on a whole year with no agency filter: 32.5% to 33.5% in all four runs. The 12:51 entry's
+  recommendation to re-scope the bound to year-wide use is therefore **not enough**. The frozen figure was profiled on Gold-vintage output and does not describe current engine output.
+- Current output has 24% more GL cells and a much larger maximum instrument count than Gold (about 1,400 against 214). **Hypothesis, not checked:**
+  Gold predates `VendorMaster_full.csv` and had fewer distinct instruments per cell. Nobody has traced which engine or input change causes the difference.
+- The single-event share is unchanged across vintages (about 29.5%), so the §8.5 single-event bound (at least 27.9%) passes.
+
+**State.** Branch `milm-reporting-views`, last commit `0aa8339`. Uncommitted: `ExpandedInstrumentLedger.scala`, `ExpandedInstrumentLedgerSpec.scala`,
+`MilmCorpusProfile.scala`, `scripts/explore_run.sh` (new), `SESSION_HANDOFF.md`, `MILM_STRUCTURAL_LOSS_DESIGN.md`, `NEXT_SESSION_PLAN.md`. No run is live.
+Tests were not rerun after the `MilmCorpusProfile` change; it compiled under `sbt runMain`. No scorer has been run, and no scores were read.
+Outputs are in `session-run.tmp/explore/` (about 37 GB, git-ignored): per year `FY<yy>.generations/<run>/` holds `LDGR`, `GL`, `PERM_TBL`, `PERM_SUMMARY`,
+`SortedJEFY<yy>merged.csv`. The `FY03`/`FY04` symlinks exist in both runs, so `FY<yy>/` also resolves.
+
+**Known cost to fix.** After the last engine step, `run_pipeline.sh` calls `write_canonical_evidence.sh`, which makes shasum and awk passes over about
+10 GB per year (it was still running about 20 minutes after posting finished). Exploration runs do not need it. The proposed fix is an environment switch in
+`run_pipeline.sh` that skips it. This was **not made** because it touches an evidence-path script and needs owner agreement.
+
+**Decisions needed from the owner.**
+1. Approve the evidence-tail skip switch above (recommended).
+2. Bound: re-profile §8.5 on current output and freeze a new version (recommended), or first trace why current output has more cells and instruments than Gold.
+3. Commit the uncommitted work (the new script and the `MilmCorpusProfile` change are small and independent of the slice work).
+4. PO commitments in or out of the next scoring scope. These runs are payments and revenue only; `2p` PO prep ran but the Event Insight on commitments is untested.
+
+**First actions for the next session.**
+- Write the re-profiled bound and the scoring plan with a timestamp **before** reading any scores.
+- Write the Scala corpus-wide scorer: read `PERM_TBL` or the expanded IL, call `MilmInsight.resolutionStructure` with coarse key = GL cell and fine key = instrument,
+  and report Spearman rho, top-100 overlap, the 1,000-permutation null and coverage (§8.5). It must be Scala (AGENTS.md). Ask before any Python.
+- Trajectory scoring needs the FY2003 file as the prior year for FY2004; both are now on disk.
+- Synthetic supplement: the committed FY2031–FY2044 corpus in `session-run.tmp/full-synthetic-expanded-20261205/corpus` (expanded IL, `PERM_TBL`, `LDGR`) needs no rerun.
+  AGENTS.md requires its manifests to be verified and recorded before a result that uses it is reported. That was not done this session.
+
+**Still open from earlier handoffs.** `99-interpretation/milm/app.js` is unchecked because local `node` fails to load `libicui18n.73.dylib`. The Dec 2 run
+`run_20261202_082648` was deleted with `output_full`, so it can no longer be investigated. Whether `data/VendorMaster.csv` (1,249 rows) is real or a fixture is still unconfirmed.
+
+**Information boundary.** No generator source, truth sidecar or `docs/restricted/` file was opened. To plan the synthetic arm I listed directory names under
+`session-run.tmp/full-synthetic-expanded-20261205/generated/inputs/` (including the `private` entry, not opened), read the first 600 bytes of its `README.txt`,
+and read `execute-reviewed-run.sh` and `launch-config.txt` from that run. No planted-mechanism detail was seen. This session built no labels, cases or learners.
+
+
+
+## 2026-12-11 12:51:52 AZT (UTC−07:00) — SESSION HANDOFF: MILM step 6, start here; correction to the 09:43 entry
+
+**Author: Bob (agent session). Session type: VERIFICATION and HANDOFF (read-only Gold checks, then docs). No code changed after the 09:43 entry.**
+The clock was read in `America/Phoenix` at 12:51:52 just before this entry was written. Read this entry, then
+[`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §8.5, §8.6 and §8.6.1.
+
+**Correction to the 09:43 entry (kept, not edited).** It said the §8.4 `PERM_TBL` probably came from the Dec 4 run with no vendor master.
+That was wrong. §8.4 read the Gold copy, source run `20261111_014229`, which predates `VendorMaster_full.csv`. Gold for FY2003 agency 249
+shows 3,709 cells and 28.28% multi-instrument cells, so the §8.5 instrument bound (at most 21.7%, profiled per whole year) already fails
+for this agency on the reference data. The bound is mis-scoped for a single-agency slice. It is not evidence that the slice is wrong. See §8.6.1.
+
+**State.** Branch `milm-reporting-views`. Uncommitted: `ExpandedInstrumentLedger.scala`, `ExpandedInstrumentLedgerSpec.scala`,
+`SESSION_HANDOFF.md`, `MILM_STRUCTURAL_LOSS_DESIGN.md`, `NEXT_SESSION_PLAN.md`. Tests: 113 passed, 0 failed, 7 canceled on the MILM and
+posting suites. No run is live. The slice is at `session-run.tmp/milm_step6_fy03_a249/` (git-ignored, about 17 GB; `slice_a249/` holds
+`SliceSJE_FY03_A249.csv`, 71,080 rows, and `LDGR2003.csv`). The slice command is recorded in the §8.6 text; the posting step takes
+`--agencyFilter 249 --sliceJournalOut <new file>` with `--ilLayout expanded`.
+
+**Owner decisions needed before step 6 can continue (in order).**
+1. Bound scope (§8.6.1): re-scope §8.5 to year-wide use, or profile agency-level ranges from Gold and freeze a new version. Recommended: re-scope.
+2. Keep or discard the opaque-identity slice. If kept, report it as a second slice, separately from any legacy-identity result.
+3. Approve deleting the 17 GB FY03 prep. Disk had 60 GB free at the last check.
+4. Whether PO commitments belong in the slice. The slice is payments only (option 3a), so it cannot test Event Insight on commitments.
+
+**First actions for the next session (after decisions 1 and 2).**
+- Write the new bound version and the scoring plan before scoring, with a timestamp. Do not read scores first.
+- Score the slice with the four Scala scorers (peer, trajectory, residual prediction-failure, resolution). Reuse `MilmInsight.resolutionStructure`
+  with coarse key = GL cell, fine key = instrument. Report Spearman rho, top-100 overlap, the 1,000-permutation null, and coverage (§8.5).
+  A Scala loader for the slice file is the one piece of new code. Ask the owner before any Python.
+- Then step 7 (held-out value on the Dec 9 survival data) and step 8 (gate). Neither adds a physical pass.
+
+**Still open from earlier sessions.** `99-interpretation/milm/app.js` is unchecked (local `node` fails to load `libicui18n.73.dylib`); the Dec 2
+run `run_20261202_082648` is uninvestigated; whether `data/VendorMaster.csv` (1,249 rows, 23 columns) is real or a fixture is unconfirmed.
+
+**Blindness rule.** Unchanged. This session read no generator source, truth sidecar, `docs/restricted/` file or closed AIM document.
+
+
+## 2026-12-11 09:43:52 AZT (UTC−07:00) — MILM step 6: agency slice built via posting filter (option 3a); instrument bound failed; scoring not run
+
+**Author: Bob (agent session). Session type: IMPLEMENTATION and VERIFICATION (Scala; no Python; no generator, truth sidecar or closed AIM file read).**
+The clock was read in `America/Phoenix` at 09:43:52 just before this entry was written. Full detail is in
+[`docs/MILM_STRUCTURAL_LOSS_DESIGN.md`](docs/MILM_STRUCTURAL_LOSS_DESIGN.md) §8.6.
+
+- **Owner decision this session:** no separate extractor. Filter inside the CKB posting process, and delete earlier runs for disk if needed (not needed; 60 GB was enough).
+- **Code:** `ExpandedInstrumentLedger.postFresh` gained optional `agencyFilter` and `sliceJournalOut`. Default path unchanged. New fixture test in
+  `ExpandedInstrumentLedgerSpec` (predictions written first). `sbt "testOnly *Milm* *ExpandedInstrumentLedger* *ExpandedJournalPartitions* *ReportingPass*"`: 113 passed, 0 failed, 7 canceled.
+- **Run:** FY2003 payments, agency key 249, opaque identity, `VendorMaster_full.csv` (77,153 loaded). 11,738,914 SJE rows read; 71,080 kept; net 0; 35,540 events in 4,331 cells, equal to the earlier `PERM_TBL2003` for the same agency. No sort, spill or pass beyond the one full-year prep. Output: `session-run.tmp/milm_step6_fy03_a249/` (git-ignored, about 17 GB).
+- **Result:** the §8.5 instrument-structure bound failed on a hand count (40.27% of cells with more than one instrument against at most 21.7%). Likely cause: the `PERM_TBL` behind §8.4 probably came from a run with no VendorMaster loaded. **Not confirmed.** I did not score and did not change the frozen text.
+- **Commitments are out of scope for this slice** (payments only, as 3a).
+- **Open for the owner:** (1) confirm the `PERM_TBL` source, then re-profile on vendor-resolved output and re-freeze the bound as a new version, or keep the bound and trace the failure; (2) keep or discard this slice; (3) approval to delete the 17 GB prep.
+- **Not done:** scoring, PO linkage, the Dec 2 run investigation, the `99-interpretation/milm/app.js` check.
+
+
 ## 2026-12-11 02:36:24 AZT (UTC−07:00) — SESSION HANDOFF: MILM Feasibility Study Steps 1–5 Complete
 
 **Author: Bob (agent session). Session type: IMPLEMENTATION & VERIFICATION (Scala engine, no Python, no new physical pass).**
