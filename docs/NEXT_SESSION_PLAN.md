@@ -1,5 +1,14 @@
 # Next session
 
+**2026-12-14 11:20 AZT — Data design written.** Read [`MILM_ENCODING_DATA_DESIGN.md`](MILM_ENCODING_DATA_DESIGN.md) then [`MILM_ENCODING_PLAN.md`](MILM_ENCODING_PLAN.md). The MILM design session must NOT read the closed files (AGENTS.md); the data design page is written to be safe for it. Events view (View E) and the synthetic generator profile are not implemented. Nothing is authorized to run.
+
+
+**2026-12-14 10:43 AZT — Bob to conclude Substrate.** Follow the [latest handoff](../SESSION_HANDOFF.md) for a one-page synthesis from existing evidence. The December 9 survival interval is already recorded. Preserve the limitations and leave Encoding as the next distinct stage. This replaces the discussion and deck queue below.
+
+**2026-12-14 — Research discussion first.** Read the [follow-up handoff](../SESSION_HANDOFF.md) and [research argument](PHASE_2_RESEARCH_QUESTION.md). Lead with what Phase 2 has taught us about evaluating AI's contribution to judgment, including Bob's objection about measurable gain. Use existing evidence to explain the reach and limits of both tests. The deck and inventory below are secondary to that discussion.
+
+**2026-12-14 — Bob paused after `30ffbd1`.** Read the [second-opinion handoff](../SESSION_HANDOFF.md) first. The FY2011 read has been built. Before seeking marks, review the [agency and instrument findings](VERIFICATION_AUDIT_REGISTER.md#fy2011-card-review). On resumption, summarize existing evidence and remaining work for the [two three-leg tests](MILM_STRUCTURAL_LOSS_DESIGN.md#phase-2-finish). Return the reader checkpoint and Step 7 choices to the owner. Preserve the held-out split and original thresholds. This updates the queue below without authorizing a run.
+
 **2026-12-14 — Instrument bound version 2 frozen (40%, owner sign-off 00:27:38 AZT)** in [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md) §8.5.1. Scoring scope (owner, 2026-12-14): all three groups, PO commitments, payments and revenue. Scorer built and run on FY03/FY04 (design record §8.7.1) and FY10 to FY12 (§8.7.3); revenue dropped; event-grain pass run on FY10 to FY12 (§8.8.1; handoff 2026-12-14 05:58). Owner decisions first: is the small below-null gap enough for "distinct", and the next step (ranking read, Peer baseline, or Step 7 held-out).
 
 

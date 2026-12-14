@@ -12,6 +12,8 @@ Items marked **OWNER** need a decision. Observations are marked with their sourc
 
 ## 1. Names and order (owner decisions, 2026-12-10)
 
+**2026-12-14 interpretive proposal.** Read [the Phase 2 research question](PHASE_2_RESEARCH_QUESTION.md) for why these two comparisons matter together and how to distinguish retained information, demonstrated use, measured gain and decision value. The proposal leaves the gates below unchanged.
+
 | New name | Old name | What varies | Held fixed |
 |---|---|---|---|
 | **Substrate test** (formerly PostLoss) | Loss | The **substrate**: GL, IL balances, IL plus SJE event sequence | The MILM scorer, the questions it may answer, rows, split |
@@ -932,6 +934,32 @@ Output (git-ignored): `session-run.tmp/explore/ranking_read_fy11/`: `RANKING_REA
 - The blinding is weak. The size list cells have net amounts of 387 to 510 million, the Resolution list cells under 2 million, and the cards show the amount. The owner can tell the two lists apart from the amount alone, so the marks cannot be treated as blind. The key file stays closed, but this is a limitation to state with the marks.
 - The two lists differ in kind, not only in rank. R cells are many-vendor routine-looking purchasing cells (one agency, one object, 59 to 176 vendors, every month). S cells are very large cells dominated by one opaque id.
 - Agency 225 has no name in `aRefAgencyCSV.txt`; this was not looked up elsewhere.
+
+**2026-12-14 correction by Codex.** The reference has a name for **key** 225. The card reader used the code column. Eight of ten cards with named leaders share agency 238 and object 310. The other two show 238/180 and 241/300. All ten displayed `IT` leaders occur on class 14 objects and may represent grouped transfers. See the [card audit](VERIFICATION_AUDIT_REGISTER.md#fy2011-card-review). These are observations from the displayed deck. The shuffle key remains closed and the original predictions and decision rule stand unscored.
+
+<a id="phase-2-finish"></a>
+
+**2026-12-14 10:46 AZT — Substrate exploration closed on existing evidence (Bob).** See [`MILM_SUBSTRATE_CLOSEOUT.md`](MILM_SUBSTRATE_CLOSEOUT.md). §8.9 is recorded there as unscored and inconclusive. Step 7 and the Peer baseline are not run. No frozen section in this record was edited.
+
+
+### 8.9.2 Second opinion on finishing Phase 2 (2026-12-14, proposal)
+
+**Codex.** Keep the two comparisons in §8.1. The question for interpretation is whether a change in the information retained or the way AI receives it changes what an analyst can establish, distinguish or substantiate for a decision. The owner need not know whether a Virginia transaction is routine to assess a documented difference in available evidence. Domain expertise is still needed to interpret causes and recommend action.
+
+| Test, in order | Leg 1 | Leg 2 | Leg 3 | Hold fixed |
+|---|---|---|---|---|
+| Substrate | Posted GL balances | IL balances | IL plus SJE event sequence | Scorer, task, comparable cases and split |
+| Encoding | Prose | Labelled tuples with numbers as text | Native typed quantities | Frozen substrate, economic facts, task, rows and split |
+
+**Substrate.** First inventory the evidence for each leg. A GL tie is a control. An IL versus event-grain ranking comparison alone leaves the GL leg unanswered. Distinguish the constructed separation in §3.2, exploratory corpus observations and any held-out result. Report where each additional level of detail changes the conclusion and where it adds nothing. Preserve question-free discovery. The management interpretation comes after scoring.
+
+**Decision between tests.** Apply the existing gates to the claims they cover. The reader checkpoint concerns Resolution versus size. Step 7 asks whether predictive gain concentrates where Resolution is high. Neither by itself selects among all three substrates. Record the owner's disposition of §8.9, unresolved evidence and the basis for freezing a substrate and scorer before Encoding. If no winner is established, report that explicitly and obtain an owner choice before using a substrate provisionally.
+
+**Encoding.** Use the same evidence across the three forms described in [the two-test record](AIM_TWO_TESTS_AND_CCP_SEPARATION.md#2-two-tests-not-one). Check that facts and precision survive conversion. Retain §8.1's wording control and independent evaluation. Record any change of learner or language prior alongside encoding. If they change together, the result applies to the combination. Do not use Encoding results to reselect the substrate.
+
+**Finish with examples drawn from the tests.** For a small number of existing comparisons, state what each leg recognized, which records confirm or contradict it, what alternative explanation remains, and what question a manager could now ask. Include ties or contrary findings. For example, distinguishing one payee from a grouped transfer could change whether management asks about supplier dependence or transfer classification. The FY2011 deck illustrates the ambiguity only. It does not establish which leg resolves it.
+
+These are reporting prompts, not new success thresholds. Report predictive accuracy where measured. Leave creativity, better management decisions and Virginia-specific judgments unclaimed without independent evidence. Close with a result or explicit limitation for each comparison and the remaining research question. No third study, reopening AIM1–5 or change to frozen criteria is proposed.
 
 
 

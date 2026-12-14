@@ -1,5 +1,11 @@
 # Track D: Primary research experiment
 
+**2026-12-14 10:43 AZT — Substrate close-out pending with Bob.** The [handoff](../../SESSION_HANDOFF.md) corrects the missing-interval claim and gives the evidence for the close-out. Encoding remains open. No new experiment was run.
+
+**2026-12-14 follow-up.** Start with [the research question and Bob's measurement objection](../../docs/PHASE_2_RESEARCH_QUESTION.md). The immediate discussion concerns what Phase 2 has taught us about discovery and judgment, including the limits of what the two experiments can demonstrate.
+
+**2026-12-14 — MILM paused after the FY2011 ranking read.** No marks recorded. Read the [second opinion for Bob](../../SESSION_HANDOFF.md) and [card audit](../../docs/VERIFICATION_AUDIT_REGISTER.md#fy2011-card-review) before interpreting the cards. The [proposed finish](../../docs/MILM_STRUCTURAL_LOSS_DESIGN.md#phase-2-finish) keeps the three Substrate legs followed by the three Encoding legs. Neither a winning substrate nor improved management decisions have been established by this read.
+
 **2026-12-07 — Repository checkpoint.** Research runs are paused for
 repository review and contributor onboarding. The
 [root checkpoint](../../STATUS.md#current-checkpoint) is the entry point.
