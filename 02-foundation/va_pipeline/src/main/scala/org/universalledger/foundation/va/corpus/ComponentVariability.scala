@@ -16,7 +16,7 @@ object ComponentVariability {
     math.max(-4,math.min(4,z))
   }
   def weight(c:PhaseTwoCorpus.Config,index:Int,year:Int,family:String):Long={
-    if(!c.variable)1L else {
+    if(!c.variable)1L else if(c.structure && !AimStructureV3.active(c,index,year))0L else {
       val persistent=normal(c.seed,index.toString,"size-"+family)
       val annual=normal(c.seed,index+"|"+year,"annual-"+family)
       math.max(1L,StrictMath.round(1000000*StrictMath.exp(0.9*persistent+0.25*annual)))
@@ -32,7 +32,8 @@ object ComponentVariability {
       val lambda= -mean/2*(StrictMath.log(u(c.seed,key,"gamma-a"))+StrictMath.log(u(c.seed,key,"gamma-b")))
       val stop=StrictMath.exp(-lambda);var product=1.0;var k=0
       while(k<24 && product>stop){product*=u(c.seed,key,"poisson-"+k);k+=1}
-      if(k==24 && product>stop)24 else math.max(1,k-1)
+      val n=if(k==24 && product>stop)24 else math.max(1,k-1)
+      if(c.structure)AimStructureV3.adjustCount(c,index,year,family,n) else n
     }
   }
   case class Event(slot:Int,day:LocalDate,available:LocalDate,cents:Long)

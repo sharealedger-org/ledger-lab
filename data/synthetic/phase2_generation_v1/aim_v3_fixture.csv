@@ -1,0 +1,11 @@
+key,value
+seed,encoding-v3-fixture
+population,phase2-fictional-population-v1
+components,2000
+firstYear,2031
+lastYear,2040
+expenseCents,1000000
+receiptCents,1200000
+commitmentCents,300000
+variability,component-variability-v3
+wordingSwitchYear,2037

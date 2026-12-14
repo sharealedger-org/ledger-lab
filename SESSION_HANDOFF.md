@@ -2,6 +2,14 @@ Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
 
+## 2026-12-14 13:24 AZT (UTC−07:00) — Bob: GENERATION SESSION, synthetic generator built on a bounded fixture
+
+**Author: Bob. Direct observation.** The owner said "make this the generation session". **Session type: generation and investigation** (this session read the closed files). It must not build Encoding labels, cases, scorers or learners. Mechanism detail is in [`docs/restricted/GENERATOR_V3_ENCODING_20261214.md`](docs/restricted/GENERATOR_V3_ENCODING_20261214.md), closed to development sessions.
+
+Done: profile `component-variability-v3` (vendor lifecycle, a numeric pre-exit signal, vendor-name wording with a switch year) in `AimStructureV3.scala`, with guarded edits in four corpus files and `AimStructureV3Spec`. A smaller scope than the parked gate, which stays parked. Evidence: v2 regenerated on three configs with the changed code gave identical file hashes for all three (the per-file hash lists were deleted by mistake during cleanup, only the log is kept); v3 fixture generated twice gave 694 of 694 identical hashes; `PhaseTwoCheck` passed 58 of 58 source checks with exact annual envelopes; 173 tests passed, 0 failed, 7 skipped.
+
+**Not done:** no engine pass (TTL, posting, views) on the fixture, no full run, no manifest verification of a full corpus, no learnability check, View E not implemented. Scale and signal strengths are Bob's proposals, not owner decisions. Nothing is authorized to launch. Approx 3.6 GB of fixture output under `session-run.tmp/gen_v3` was cleaned to 632 MB (the kept v3 fixture).
+
 ## 2026-12-14 11:35 AZT (UTC−07:00) — Bob: owner decisions on Encoding data design
 
 **Author: Bob. Direct observation of the owner's reply.** The owner decided: (1) use both Virginia and synthetic data; (2) if synthetics are generated, that is a posting run, so the event files are written in that CKB (no separate event pass); (5) leave `va_control_root` alone, disk is sufficient. Recorded in [`docs/MILM_ENCODING_DATA_DESIGN.md`](docs/MILM_ENCODING_DATA_DESIGN.md) §8. Open: whether the generator is needed, manifest verification, and whether Virginia also writes event files. Nothing is authorized to run. The owner asked for a commit so Codex can review; it includes Codex's uncommitted files as they stand.

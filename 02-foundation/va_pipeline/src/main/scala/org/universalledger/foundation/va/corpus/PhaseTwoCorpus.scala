@@ -13,10 +13,11 @@ object PhaseTwoCorpus {
   import ReportingSupport._
   import CorpusExternalSort.key
   val DefaultPopulation="phase2-fictional-population-v1"
-  case class Config(seed: String, components: Int, first: Int, last: Int, expense: Long, receipt: Long, commitment: Long,variable:Boolean=false,population:String=DefaultPopulation,pilotFinancialDomains:Boolean=false) {
+  case class Config(seed: String, components: Int, first: Int, last: Int, expense: Long, receipt: Long, commitment: Long,variable:Boolean=false,population:String=DefaultPopulation,pilotFinancialDomains:Boolean=false,structure:Boolean=false,wordingSwitch:Int=Int.MaxValue) {
     require(seed.matches("[A-Za-z0-9_-]{1,64}") && components >= 2 && components <= 100000)
     require(population.matches("[A-Za-z0-9_-]{1,64}"))
     require(first >= 2031 && last <= 2044 && first <= last)
+    require(!structure || (variable && wordingSwitch>first && wordingSwitch<=last+1),"v3 structure needs a wordingSwitchYear inside the horizon")
     require(Vector(expense,receipt,commitment).forall(x => x >= 1200 && x <= 1000000000000L))
   }
   def config(file: File): Config = {
@@ -24,14 +25,16 @@ object PhaseTwoCorpus {
     val data = mutable.Map[String,String]()
     val n = ConnectedViewsCheck.scan(file) { r => require(r.keySet == Set("key","value") && !data.contains(r("key"))); data(r("key"))=r("value") }
     val required=Set("seed","components","firstYear","lastYear","expenseCents","receiptCents","commitmentCents")
-    require(n>=7 && n<=10 && required.subsetOf(data.keySet.toSet) && data.keySet.subsetOf(required++Set("variability","population","pilotFinancialDomains")))
-    require(data.get("variability").forall(_==ComponentVariability.Version))
-    Config(data("seed"),data("components").toInt,data("firstYear").toInt,data("lastYear").toInt,data("expenseCents").toLong,data("receiptCents").toLong,data("commitmentCents").toLong,data.contains("variability"),data.getOrElse("population",DefaultPopulation),data.get("pilotFinancialDomains").exists(_.toBoolean))
+    require(n>=7 && n<=11 && required.subsetOf(data.keySet.toSet) && data.keySet.subsetOf(required++Set("variability","population","pilotFinancialDomains","wordingSwitchYear")))
+    require(data.get("variability").forall(v=>v==ComponentVariability.Version||v==AimStructureV3.Version))
+    val structure=data.get("variability").contains(AimStructureV3.Version)
+    require(structure==data.contains("wordingSwitchYear"),"wordingSwitchYear is required for, and only for, component-variability-v3")
+    Config(data("seed"),data("components").toInt,data("firstYear").toInt,data("lastYear").toInt,data("expenseCents").toLong,data("receiptCents").toLong,data("commitmentCents").toLong,data.contains("variability"),data.getOrElse("population",DefaultPopulation),data.get("pilotFinancialDomains").exists(_.toBoolean),structure,data.get("wordingSwitchYear").fold(Int.MaxValue)(_.toInt))
   }
   def close(p: PrintWriter): Unit = IdentityAudit.close(p)
   private[corpus] def id(seed: String, parts: Any*): String = "N" + MessageDigest.getInstance("SHA-256").digest((seed+"|"+parts.mkString("|")).getBytes("UTF-8")).take(16).map(b=>f"${b & 255}%02x").mkString
   private[corpus] def vendor(c:Config,index:Int):String=StablePartyIdentity.generatedVendor(c.population,"recipe-supplier:"+index)
-  private[corpus] def vendorName(c:Config,index:Int):String="Fictional Supplier "+vendor(c,index)
+  private[corpus] def vendorName(c:Config,index:Int):String=if(c.structure)AimStructureV3.vendorName(c,index) else "Fictional Supplier "+vendor(c,index)
   private[corpus] def employee(c:Config,index:Int):String=StablePartyIdentity.opaque("synthetic-employee",c.population+"|"+index,"e")
   private[corpus] def payer(c:Config,index:Int):String=SyntheticRemitterAssignments.payer(c,index)
   private[corpus] def eventId(c:Config,index:Int,year:Int,family:String,slot:Int):String=if(c.variable)id(c.seed,ComponentVariability.Version,index,year,family,slot)else id(c.seed,index,year,family,slot)
@@ -83,7 +86,7 @@ object PhaseTwoCorpus {
     val ids=new File(gen,"event_ids.csv"); val ip=new PrintWriter(ids,"UTF-8")
     var expectedAll=0L;var expectedFinancial=0L
     val contextInput=new File(gen,"context_definitions.csv");val cp=new PrintWriter(contextInput,"UTF-8")
-    try { (1 to c.components).foreach(i=>(c.first to c.last).foreach(fy=>row(cp,key(f"$i%012d",fy.toString),i,fy,id(c.seed,"context",i,fy),f"V${(i+1)/2}%08d",f"E$i%08d",i%3))) }finally close(cp)
+    try { (1 to c.components).foreach(i=>(c.first to c.last).filter(fy=>AimStructureV3.active(c,i,fy)).foreach(fy=>row(cp,key(f"$i%012d",fy.toString),i,fy,id(c.seed,"context",i,fy),f"V${(i+1)/2}%08d",f"E$i%08d",i%3))) }finally close(cp)
     var lastContext=""
     try scanRaw(contextInput) { definition=>
       require(definition.size==7 && definition(0)>lastContext,"Context definition key/shape");lastContext=definition(0)
@@ -144,6 +147,7 @@ object PhaseTwoCorpus {
     } finally {reg.close();close(op)}
     val entity=new File(gen,"entity_sorted.csv"); CorpusExternalSort(resolved,entity,chunk,metrics)
     emit(entity,entityKeysSorted,out,c)
+    if(c.structure){AimStructureV3.verifyActivity(new File(out,"source_lineage.csv"),c);AimStructureV3.writeTruth(out,c)}
     PhaseTwoLifecycle.generate(out,c,budgets,Some(entityKeysSorted))
     TreasurySourceCase.generate(out,c,budgets)
     copyReferences(base,histories,out,c)
