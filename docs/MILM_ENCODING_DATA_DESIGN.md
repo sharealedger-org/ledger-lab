@@ -36,7 +36,7 @@ The requirements that follow come from that, from the Substrate close-out and fr
 | Vendor master | **Present**, 77,153 rows | `data/VendorMaster_full.csv` |
 | Reference tables (agency, fund, object, program, source) | **Present** | `data/aRef*CSV.txt` |
 | Engine and views | `CKBViews` writes four views. **Views E, F and G (vendor-year events, agency-year events, agency-class-year mix) are declared in the view contract and named in a code comment as "PLANNED, NOT IMPLEMENTED".** | `CKBViews.scala` header, lines 100 to 113. Grep finds `view_vendor_year_events` only in that comment. |
-| Synthetic generator for the learner-facing corpus | **Not implemented.** The generator profile named in the parked gate (`component-variability-v3`) is not in the code. `ComponentVariability.scala` carries `component-variability-v2` and `PhaseTwoCorpus` accepts only that version. | `ComponentVariability.scala` line 9; `PhaseTwoCorpus.scala` line 28. The parked gate says "No Scala has been written under it". |
+| Synthetic generator for the learner-facing corpus | **Implemented 2026-12-14 as a bounded-fixture profile** (`component-variability-v3`, `AimStructureV3.scala`). Verified on the fixture only: v2 output byte-identical, v3 deterministic, annual envelope exact, source checks pass. **No posting run, no full-scale run.** Mechanism detail is in `docs/restricted/`, closed to development sessions. | `docs/restricted/GENERATOR_V3_ENCODING_20261214.md` (closed); `data/test_evidence/generator_v3_fixture_20261214/` |
 | Synthetic manifests | **Unverified.** | AGENTS.md still requires verification before any synthetic result is reported. |
 | Earlier synthetic runs | **Deleted this session** at the owner's direction (see §7). Small receipts were retained earlier in `data/test_evidence/synthetic_run_receipts_20261210/`. | That README. |
 
@@ -128,3 +128,5 @@ Before deleting I listed the top level of five of them and read two small status
 5. **`va_control_root` (26 GB): left alone.** The owner does not know what it holds, and disk is sufficient (448 GiB free). Not inspected, not cleared.
 
 **Still open:** whether the Virginia side also writes event files in its regenerated posting run (a Virginia posting run is implied by "new outputs", but the owner has not said so for events), and whether the synthetic generator is needed at all.
+
+**Generation session, 2026-12-14 13:24 AZT (Bob).** The owner made this a generation session. The synthetic generator (open item 3) is **built and verified on a bounded fixture**. It is not yet run through the engine, and nothing about its scale is decided. The session has read the closed files, so it is a generation and investigation session and must not build labels, cases or learners. The details live only in the restricted page above. Still open: manifest verification of a full corpus, the engine pass on the fixture, View E, and scale.

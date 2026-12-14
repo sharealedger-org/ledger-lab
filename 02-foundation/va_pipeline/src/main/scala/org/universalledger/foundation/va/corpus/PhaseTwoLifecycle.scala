@@ -50,7 +50,7 @@ object PhaseTwoLifecycle {
         row(crosswalk,"receipts",localId("receipts",i),"R",PhaseTwoCorpus.payer(c,i),"generated_expected_payer")
         row(crosswalk,"service",localId("service",i),"V",PhaseTwoCorpus.vendor(c,(i+1)/2),"generated_private")
         if(i%8==6)row(dependencies,localId("service",i),"REGIONAL_WINDOW",start,at(start),"supported_dependency")
-        (c.first to c.last).foreach { fy=>
+        (c.first to c.last).filter(fy=>AimStructureV3.active(c,i,fy)).foreach { fy=>
           val expense=budgets.component(fy,"EXP",i);val receipt=budgets.component(fy,"REV",i)
           val commitment=budgets.component(fy,"PO",i)
           val day=LocalDate.of(fy-1,7,1);val context=id(c.seed,"context",i,fy);val proposal=id(c.seed,"proposal",i,fy)

@@ -66,8 +66,9 @@ object PhaseTwoCalibration {
       else {
         val sum=denominator(year,family)
         def base(i:Int):Long=(BigInt(value)*ComponentVariability.weight(c,i,year,family)/sum).toLong
+        val rank=if(!c.structure)index else if(AimStructureV3.active(c,index,year))AimStructureV3.activeRank(c,index,year) else Int.MaxValue
         val remainder=remainders.getOrElseUpdate(year->family,value-(1 to c.components).foldLeft(0L)((s,i)=>s+base(i)))
-        base(index)+(if(index<=remainder)1 else 0)
+        base(index)+(if(rank<=remainder)1 else 0)
       }
     }
     val calibrated:Boolean=file.nonEmpty
