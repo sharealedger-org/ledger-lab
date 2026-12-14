@@ -59,14 +59,14 @@ Output (435 MB, ignored by git) is under `session-run.tmp/gen_v3/exp/`; control 
 | Annual EXP, REV, PO envelopes (post-engine) | 30 of 30 PASS |
 | Inline posted-versus-source receipt check | `INLINE_FINANCIAL_CHECK_COMPLETE` present for the years inspected (FY35) |
 | Cross-year vendor-year survival view | active vendors per fiscal year equal the truth lifecycle for all 10 years (505, 502, 529, 551, 567, 601, 602, 618, 555, 506) |
-| Signal survives posting | signalled exiters: mean PO count 3.6 and 3.7 in the last two years versus 8.3 earlier; abrupt exiters 8.0, 7.8, 7.6; never-exited 8.3. Annual amount does not move (9,860 and 10,071 versus 10,547 for signalled; 11,040 and 10,897 versus 11,831 for abrupt). |
+| Signal survives posting | signalled exiters: mean PO count 3.6 and 3.7 in the last two years versus 8.3 earlier; abrupt exiters 8.0, 7.8, 7.6; never-exited 8.3. Mean annual amount per vendor-year moves little (9,860 and 10,071 versus 10,547 for signalled, about 6% lower; abrupt 11,040 and 10,897 versus 11,831). The count signal is about 55% lower. |
 
 Failures met on the way, none caused by v3:
-- The legacy `run_phase2_corpus.sh` driver failed its financial check on this fixture (`SJE source/identity mismatch`). The same
-  failure was started on an unchanged v2 config; it was **stopped before it finished** (the check had not yet run), so the
-  v2 falsifier did not complete. The cause was found differently: the legacy check expects each source row to carry its own
-  party identity, but the expanded launch gives revenue rows an agency-grain unattributed ID (34,516 revenue rows differed, no other kind).
-  That driver is not the one the earlier synthetic runs used; the expanded launcher is.
+- The legacy `run_phase2_corpus.sh` driver failed its financial check on this fixture (`SJE source/identity mismatch`).
+  **The same driver on an unchanged v2 config (`variable_profile`, FY2031 and FY2032) failed with the identical error**, so v3 did not cause it.
+  The mismatching rows are all revenue (34,516 of 34,516 differing pairs; the expected identity is the zero placeholder while the
+  expanded launch gives revenue an agency-grain unattributed ID). The earlier synthetic runs used the expanded launcher, not this driver.
+  The v2 falsifier's output was deleted afterwards; its log line is the only record.
 - Parallel `sbt` launches collided on the boot socket twice (once a prep, once an IL control). A pinned classpath removed it.
 - `run_full_corpus.sh` ends with `evidence_args[@]: unbound variable` in its archive step when `--evidenceOut` is not given.
   **This is an existing script defect, not changed here.** The run's results were written before it.
