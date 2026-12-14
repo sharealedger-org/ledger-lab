@@ -2,6 +2,18 @@
 
 **2026-12-14 10:52:00 AZT (clock read) · Bob (agent session) · Plan only. No run, code change, Python or new pass is authorized by this page.**
 
+## Owner direction, 2026-12-14 11:06 AZT (in session; supersedes the matching items below)
+
+- **Queries:** Encoding tests straight questions, not broad sets. A fixed yes or no question is acceptable. Vendor survival is a measurement instrument for whether the information survived encoding, not a model of management queries.
+- **Python:** OK for Encoding model training and evaluation (post-engine, not timed). The [2026-11-11 three-model scope](THREE_MODEL_EXPERIMENT_PLAN.md) applies and was confirmed by the owner. Row selection and tokenizing are post-engine preparation. Nothing financial moves into Python.
+- **Q shuffle:** added. Numbers are permuted within the test set to show whether a model reads them.
+- **New outputs:** the test uses newly generated outputs built from what we now know about the best data environment. It does not rely on the December 9 or Gold outputs. The owner authorized a full corpus run with synthetics "if we wanted to". This is **permission to plan one, not a launch**. A launch needs the AGENTS.md gate: manifest verification, a pass plan, and approval for any new physical pass.
+- **Goal:** keep the substrate difficulties out of this experiment.
+- **Data design session (owner, 11:10 AZT):** approved, with broader reading allowed. The result is [`MILM_ENCODING_DATA_DESIGN.md`](MILM_ENCODING_DATA_DESIGN.md). The owner will run the MILM design session separately, after it is informed of the data. Disk was cleared to 448 GiB free at the owner's instruction.
+
+**Blindness (AGENTS.md).** This session read `AIM_RUN_PLAN.md` lines 215–260 and saw grep lines from `AIM_GENERATOR_V3_GATE.md` and `docs/restricted/`. It is an **investigation and planning session**. It must not build the Encoding labels, planted cases, learners or scoring. That work goes to a separate development session that has not read those files.
+
+
 Phase 2 Substrate exploration is closed on existing evidence ([close-out](MILM_SUBSTRATE_CLOSEOUT.md)). The Encoding test is the next stage. Its definition is in [§8.1 of the design record](MILM_STRUCTURAL_LOSS_DESIGN.md) and the [two-test record](AIM_TWO_TESTS_AND_CCP_SEPARATION.md#2-two-tests-not-one). This page does not change either.
 
 ## What is decided
@@ -9,7 +21,7 @@ Phase 2 Substrate exploration is closed on existing evidence ([close-out](MILM_S
 | Item | Decision | Source |
 |---|---|---|
 | Substrate | Instrument ledger plus event sequence, chosen for information content. It is not a measured winner. | Owner, 2026-12-14, in session |
-| Arms | **P** prose, **T** labelled tuples with numbers as text, **N** native typed quantities | §8.1; [AIM run plan §7](AIM_RUN_PLAN.md) (parked, used for the arm definitions only) |
+| Arms | **P** prose, **T** labelled tuples with numbers as text, **N** native typed quantities, **Q** number shuffle at test time | §8.1 and the [two-test record §2](AIM_TWO_TESTS_AND_CCP_SEPARATION.md#2-two-tests-not-one). An earlier draft cited `AIM_RUN_PLAN.md` §7 for the arm definitions. That file is closed to development sessions, so the citation is removed. |
 | Held fixed | Evidence, economic facts, task, rows, split | §8.1 |
 | Direction | Encoding consumes the frozen substrate. It must not be used to reselect it. | §8.1 |
 | Learner change | If the learner changes with the encoding, the result applies to the combination and is recorded that way | Codex note, §8.9.2 |
