@@ -877,6 +877,44 @@ All six sets fall outside the envelope, and **on the low side**. Top-100 overlap
 - **Event-grain cancelled activity exists only in payments,** about one cell in five. In PO commitments it is absent entirely, so PO structure is entirely vendor spread.
 - Not examined: which cells rank highest, and whether they are meaningful. That is a ranking read, kept separate so thresholds are not tuned on it. Peer baseline is not scored. Held-out FY2013 to FY2016 untouched; no held-out claim.
 
+### 8.9 Ranking read: plan and predictions (written 2026-12-14 06:20:28 AZT clock read, before any ranking is built or read)
+
+**Author: Bob (agent session).** Owner approved this step on 2026-12-14 (message "go ahead", after the plain-language explanation). It is an owner-added checkpoint inside Step 6. It does not replace any frozen step and does not change §8.5 version 1.
+
+**Why.** §8.7.3 and §8.8.1 show Resolution differs from size (ρ about 0.4; top-100 overlap 0 to 2). They do not show that the cells Resolution ranks highly are more worth investigating than the cells size ranks highly. Only a human read of concrete cells can say. The shuffle gap (0.002 to 0.004) is not used for this decision.
+
+**Scope (kept small on purpose).**
+- Year **FY2011** (the middle of the three explored years; inside the calibration window; FY2013 to FY2016 stay untouched).
+- Group **Payment Sys** only, at first. PO commitments are read in a second round only if the first round shows Resolution adds something. Revenue stays dropped.
+- Ledger grain. For one instrument per row per cell the ledger score equals the event-grain score (§8.7), so no read of the merged SJE is needed.
+
+**Pass plan (AGENTS.md launch gate).** One sequential read of `LDGR2011.csv`, `GL2011.csv` and `PERM_TBL2011.csv` from the existing FY11 exploration output. No read of the merged SJE, no sort or spill, no new journal. The same three files were already read by `MilmCorpusScore`; this adds one bounded re-read of committed outputs, in one JVM, expected well under 2 minutes (**unmeasured, a hypothesis**). The existing controls run first (cell count to `PERM_TBL`, cell net to `GL`, the two bounds); a failure stops the run before any ranking is written. No Python.
+
+**The two lists, rules fixed now.**
+- **List R (Resolution):** the 10 Payment Sys cells with the highest instrument-structure score `1 − Σ tᵢ²`. Ties are broken by larger `|net|`, then by cell key (ascending).
+- **List S (size):** the 10 Payment Sys cells with the largest `|net|`. Ties by cell key.
+- **Fallback list R2, declared now so it is not chosen after looking:** the 10 cells with the highest Resolution among cells whose `|net|` is at or above the Payment Sys median `|net|`. It is shown only as a second round, and only if the owner asks. It does not replace R.
+
+**What each cell shows (plain terms).** Agency name (from `aRefAgencyCSV.txt`), the raw fund, object and nominal codes, the month, the net amount, the number of vendors, the largest vendor's share of the cell, and the largest vendor's name from `VendorMaster_full.csv` where the id matches. Where an id does not match, the raw id is shown and marked unmatched. Nothing else is looked up.
+
+**How the owner judges.** The 20 cells (overlap removed) are shown in one **unlabelled, shuffled list**. The owner marks each as one of: **worth a look**, **routine**, or **can't tell**. The key that says which list each cell came from is written to a separate file and revealed only after the marks are given. Shuffle seed 20261214.
+
+**Decision rule (fixed now).**
+- Resolution **adds something** if at least 3 of the 10 R cells are marked worth a look.
+- Resolution is **more useful than size** if R has more worth-a-look marks than S.
+- If R has fewer than 3, Resolution is reported as not adding anything at this grain and the study does not proceed to Step 7 on this score without a new owner decision.
+- Marks are a judgement by one reader, not a measurement. They are reported as such and are not evidence for the synthetic or AIM claims.
+
+**Predictions (written before the build; any miss is reported as a miss).**
+(a) R and S share at most 2 cells (matching the top-100 overlap of 0 to 2).
+(b) Every R cell has at least 20 vendors and its largest vendor holds under 10% of the cell: the score is near 1 only when many vendors are of similar size.
+(c) I expect most R cells to be routine many-payee cells (for example reimbursements or grants spread over many payees), so I expect the owner to mark fewer than half of R as worth a look. This is a real chance that Resolution fails the rule.
+(d) S cells are dominated by a few agencies and by cells where one vendor holds most of the amount.
+(e) Many vendor ids in R will be unmatched in the vendor master (the ledger holds ids that are not nine-digit master ids). I have not checked how many.
+
+**Step 7 scope (a finding from the check made before this plan, not resolved).** §8.2 describes Step 7 as using "the Dec 9 survival data (existing outputs)". Those outputs exist (`view_vendor_year_survival.csv` in Gold, and `AIM3_survival_*.csv`), but they are **per vendor per year**, while the Resolution score is **per GL cell**. Linking them needs a stated vendor-year transform of the cell score (for example, a vendor's share of its payments sitting in high-Resolution cells), and the Dec 9 fits were done in Python approved for AIM only. Neither is decided. The handoff's statement that Step 7 needs FY2013 to FY2016 prep runs is also not certain: Gold already holds `LDGR`, `GL` and `PERM_TBL` for FY13 to FY16, although they predate `VendorMaster_full` (§8.5.1). Both points are open for the owner and are not part of this ranking read.
+
+
 
 
 ## 9. Constraints
