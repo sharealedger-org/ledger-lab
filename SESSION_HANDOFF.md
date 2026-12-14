@@ -2,6 +2,10 @@ Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
 
+## 2026-12-14 15:11 AZT (UTC−07:00) — Bob: generation session, engine pass on the v3 fixture
+
+**Author: Bob. Direct observation.** Same session type as the 13:24 entry (generation and investigation). The owner said "go ahead" to run the fixture through the engine. Done with `run_full_corpus.sh` (expanded layout, identity map from `data/test_evidence/phase1_identity_upgrade_20261116/`, pinned classpath), 10 years, 4 lanes. Results and the three failures met on the way (legacy driver unsuitable, sbt boot-socket collisions, an existing `evidence_args[@]` bug in the archive step) are in [`docs/restricted/GENERATOR_V3_ENCODING_20261214.md`](docs/restricted/GENERATOR_V3_ENCODING_20261214.md). Controls pass: 182,428 of 182,428 source pairs, 30 of 30 envelopes, active vendors per year match the truth lifecycle. **Open:** the v2 falsifier on the legacy driver was stopped unfinished, so "not caused by v3" rests on the stated cause, not on a completed v2 run. View E not built. No full-scale launch. Timing is not a finding: runs overlapped with other work and used 4 lanes.
+
 ## 2026-12-14 13:24 AZT (UTC−07:00) — Bob: GENERATION SESSION, synthetic generator built on a bounded fixture
 
 **Author: Bob. Direct observation.** The owner said "make this the generation session". **Session type: generation and investigation** (this session read the closed files). It must not build Encoding labels, cases, scorers or learners. Mechanism detail is in [`docs/restricted/GENERATOR_V3_ENCODING_20261214.md`](docs/restricted/GENERATOR_V3_ENCODING_20261214.md), closed to development sessions.

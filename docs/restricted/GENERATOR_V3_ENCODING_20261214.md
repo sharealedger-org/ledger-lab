@@ -44,9 +44,36 @@ They are written after the source-lineage activity control passes. No engine, vi
 | Signal check (read from the fixture's own source rows and truth) | signalled exiters: mean EXP events about 7.7 in the last two years versus about 18.9 earlier. Abrupt exiters: about 18.5 in every position. Never-exited vendors: about 18.7. |
 | Test suites touching the changed files | 173 succeeded, 0 failed, 7 cancelled (the live-corpus gate tests that skip themselves) |
 
+## Engine pass on the fixture (2026-12-14 15:11 AZT, Bob)
+
+Launched `run_full_corpus.sh` with `--ilLayout expanded`, `--ttlType B`, monthly, the identity map retained in
+`data/test_evidence/phase1_identity_upgrade_20261116/` (the real-Virginia registry, 65,716 rows, as the earlier opaque runs
+used), the `SOURCE_PAIR_CONTROL_READY` inline controls, a pinned classpath, FY2031 to FY2040, 4 lanes.
+Output (435 MB, ignored by git) is under `session-run.tmp/gen_v3/exp/`; control copies are in `data/test_evidence/generator_v3_fixture_20261214/`.
+
+| Control | Result |
+|---|---|
+| Input verification (`PhaseTwoCheck --mode verify-inputs`) | PASS, 635 files |
+| Prep, posting and cross-year views (`5v`) | all 10 years committed, rc 0 |
+| Source pairs, lineage, date, rule | 182,428 of 182,428 PASS; 364,856 SJE rows |
+| Annual EXP, REV, PO envelopes (post-engine) | 30 of 30 PASS |
+| Inline posted-versus-source receipt check | `INLINE_FINANCIAL_CHECK_COMPLETE` present for the years inspected (FY35) |
+| Cross-year vendor-year survival view | active vendors per fiscal year equal the truth lifecycle for all 10 years (505, 502, 529, 551, 567, 601, 602, 618, 555, 506) |
+| Signal survives posting | signalled exiters: mean PO count 3.6 and 3.7 in the last two years versus 8.3 earlier; abrupt exiters 8.0, 7.8, 7.6; never-exited 8.3. Annual amount does not move (9,860 and 10,071 versus 10,547 for signalled; 11,040 and 10,897 versus 11,831 for abrupt). |
+
+Failures met on the way, none caused by v3:
+- The legacy `run_phase2_corpus.sh` driver failed its financial check on this fixture (`SJE source/identity mismatch`). The same
+  failure was started on an unchanged v2 config; it was **stopped before it finished** (the check had not yet run), so the
+  v2 falsifier did not complete. The cause was found differently: the legacy check expects each source row to carry its own
+  party identity, but the expanded launch gives revenue rows an agency-grain unattributed ID (34,516 revenue rows differed, no other kind).
+  That driver is not the one the earlier synthetic runs used; the expanded launcher is.
+- Parallel `sbt` launches collided on the boot socket twice (once a prep, once an IL control). A pinned classpath removed it.
+- `run_full_corpus.sh` ends with `evidence_args[@]: unbound variable` in its archive step when `--evidenceOut` is not given.
+  **This is an existing script defect, not changed here.** The run's results were written before it.
+
 ## Not done
 
-- No full-scale run, no posting run, no manifest verification of a full corpus, no learnability check.
-- The fixture was not run through the engine (TTL, posting, views). Only source preparation and its controls ran.
+- No full-scale run, no manifest verification of a full corpus, no learnability check. The fixture posting run above is bounded (2,000 components).
+- Event-level files (View E) are not produced. The cross-year views the engine writes today are the four existing ones.
 - Wording effect size on the fixture was not tested against exit rates in a model; the spec checks the generator's own rates (ratio above 1.6 before the switch, gap under 0.015 after).
 - Scale (number of components) and the wording and signal strengths are my proposals, not owner decisions.
