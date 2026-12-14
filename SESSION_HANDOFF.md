@@ -1,6 +1,30 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-14 04:15 AZT (UTC−07:00) — MILM scorer run on FY2010 to FY2012 (PO, payments, revenue); start here
+
+**Author: Bob (agent session). Session type: INVESTIGATION (declared exploration run and scoring with the committed scorer). No code change. No generator source, truth sidecar or restricted file opened.**
+The clock was read in `America/Phoenix` (04:14:13 AZT) before this entry was written. Supersedes the 00:48 entry's results; its decisions list still stands.
+
+**Why these years.** Owner: revenue data is not worth much; rerun on other years, 3 or 4. FY2010 to FY2012 chosen (plan in §8.7.2, written before the run): PO files are large, years are consecutive, all inside the calibration window.
+FY2013 to FY2016 untouched, so the held-out window stays unseen. FY2005 and FY2009 PO data are too small or empty.
+
+**Run.** `scripts/explore_run.sh --name fy1012_legacy --years 10,11,12 --arm legacy --jobs 3`: 37 minutes, rc=0, vendor master loaded. Scoring 5 minutes. Output `session-run.tmp/explore/fy1012_legacy` and `score_fy1012_legacy` (both git-ignored; prep is large, delete when the owner agrees).
+
+**Result in plain terms (details §8.7.3).**
+- All controls pass in all three years; multi-instrument cells 29.2%, 28.4%, 28.0% (limit 40%).
+- Payments: about 33% to 34% of cells score above zero. **PO commitments: about 24% to 26%** (200,000 to 256,000 cells; FY03 was 9%). Revenue: 0% again.
+- Agreement with the size ranking is moderate (ρ about 0.40 payments, 0.34 PO). The top 100 by Resolution share 0 to 2 cells with the top 100 by size.
+- All five predictions written first held, or held roughly. The shuffle null is still uninformative at ledger grain (gap 0.001 to 0.002).
+- Nothing yet shows whether the Resolution ranking is more useful than size. That needs the top-ranked cells read and judged, a separate planned step.
+
+**Decisions still needed from the owner.**
+1. Event-grain scoring: approve one extra pass over the merged SJE (or a bounded Scala extract), so distinctness can be tested, or keep the study at ledger grain.
+2. Revenue: now of low value; confirm it is dropped from scoring or given a finer key.
+3. Evidence-tail skip switch in `run_pipeline.sh`.
+4. Delete the large exploration output (about 37 GB for FY03/FY04 plus the FY10 to FY12 prep) when no longer needed.
+
+
 ## 2026-12-14 00:48 AZT (UTC−07:00) — MILM corpus-wide scorer built and run on FY03/FY04 (PO, payments, revenue); start here
 
 **Author: Bob (agent session). Session type: DEVELOPMENT of a Scala scorer on committed engine output, then an exploration run. No generator source, truth sidecar or restricted file opened.**

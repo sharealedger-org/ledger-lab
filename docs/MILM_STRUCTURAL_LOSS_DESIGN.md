@@ -729,6 +729,63 @@ Trajectory (FY04 against FY03, Resolution vs year-over-year change): payments ρ
 - Peer and event-grain cancelled activity were not scored (named as gaps in §8.7). No held-out claim; FY2013 to FY2016 are not on disk.
 
 
+### 8.7.2 Second scoring run: FY2010 to FY2012 (plan written after the clock read 00:53:50 and before the run started at 00:54:15; the heading time first said 00:55, an estimate, corrected here; **before the runs start**)
+
+**Author: Bob (agent session). Owner direction 2026-12-14: revenue data is of little value; rerun on a different year selection, 3 or 4 years.**
+**Years: FY2010, FY2011, FY2012**, legacy arm, `--ttlType B`, monthly, `VendorMaster_full.csv`, steps prep + 3,20,21, through `scripts/explore_run.sh` (exploration, not evidence).
+**Why these:** the PO source files for FY2005 (349 KB) and FY2009 (empty) are too small to score, and FY2004 was already seen to be tiny. FY2006 to FY2008 also qualify. FY2010 to FY2012 are
+consecutive (the trajectory step needs one-year gaps) and sit inside the calibration window FY2003 to FY2012. FY2013 to FY2016 are the held-out window and are **not used**, so the
+held-out evaluation stays unseen. A fourth year was not added: FY2013 would spend held-out data, and FY2009 has no PO data.
+Same scorer, same frozen bounds (§8.5, §8.5.1), same 1,000 permutations and seed. No code change. Revenue stays in the run, and its result is reported either way.
+
+**Predictions (written before the run):**
+(a) Payments coverage near 36%, as in FY03 and FY04 (the cells and vendor mix should be similar); (b) PO coverage is larger than in FY03 and the group is large (these files are 30 times the FY03 size);
+(c) revenue coverage 0.00% again, since the instrument ID rule is unchanged; (d) the permutation null stays within a few thousandths of the real ρ for payments (same ledger-grain reason as §8.7.1);
+(e) the 40% instrument bound may fail in later years if vendor counts grow; a breach stops that year and is reported, not re-set.
+
+
+### 8.7.3 Results of the FY2010 to FY2012 run (run finished 2026-12-14 04:13 AZT; clock read 04:13:51 when this section was started)
+
+**Author: Bob (agent session).** Same code, bounds, seed and 1,000 permutations as §8.7.1; no code change since commit `9bdfbfe`. Prep and posting for the three years ran in parallel
+(37 minutes, rc=0, vendor master loaded, 1.5 to 1.7 million PO records accepted per year); scoring took 5 minutes. Tables: `session-run.tmp/explore/score_fy1012_legacy/MILM_CORPUS_SCORE.md` (git-ignored). Exploration, not evidence.
+
+**Controls (all PASS, all three years):** cell counts tie to `PERM_TBL`; every cell net ties to `GL` within 0.01; multi-instrument cells 29.16%, 28.38%, 28.00% (limit 40%);
+cancelled activity zero for 97.1% to 97.4% (floor 27.9%); the fast replica matches `MilmInsight` to 1e-14.
+
+| Year | Group | Cells | Coverage | Spearman ρ vs \|net\| | Null ρ, 2.5% to 97.5% | Top-100 overlap (null range) |
+|---|---|---|---|---|---|---|
+| FY10 | Payments | 319,182 | 34.19% | 0.4015 | 0.3999 to 0.4006 | 0 (0 to 0) |
+| FY10 | PO commitments | 210,180 | 25.63% | 0.3416 | 0.3402 to 0.3410 | 2 (1 to 3) |
+| FY10 | Revenue | 37,323 | **0.00%** | 0 | 0 to 0 | 0 |
+| FY11 | Payments | 341,258 | 33.27% | 0.3980 | 0.3965 to 0.3972 | 0 (0 to 0) |
+| FY11 | PO commitments | 234,778 | 24.96% | 0.3413 | 0.3397 to 0.3405 | 1 (0 to 3) |
+| FY11 | Revenue | 39,362 | **0.00%** | 0 | 0 to 0 | 0 |
+| FY12 | Payments | 331,270 | 33.16% | 0.3931 | 0.3916 to 0.3923 | 0 (0 to 0) |
+| FY12 | PO commitments | 255,579 | 24.31% | 0.3383 | 0.3368 to 0.3375 | 2 (0 to 2) |
+| FY12 | Revenue | 37,127 | **0.00%** | 0 | 0 to 0 | 0 |
+
+Trajectory against Resolution (ρ): FY11 vs FY10: payments 0.3197, PO 0.2862, all groups 0.2723. FY12 vs FY11: payments 0.2860, PO 0.2900, all groups 0.2589. Revenue is 0 in both.
+
+**Predictions against outcome (written in §8.7.2 before the run):**
+- (a) payments coverage near 36%: **held roughly.** 33.2% to 34.2%, a little lower and drifting down each year.
+- (b) PO coverage larger than in FY03 and the group large: **held.** Coverage 24% to 26% (FY03: 8.9%), 210,000 to 256,000 cells (FY03: 17,737).
+- (c) revenue coverage 0.00%: **held**, in all three years.
+- (d) null within a few thousandths of the real ρ for payments: **held.** The gap is 0.0009 to 0.0016.
+- (e) the 40% bound may fail in later years: **did not happen.** The share falls from 29.2% to 28.0%.
+
+**What the three years show.**
+- The picture from FY03 and FY04 repeats in a different era, with a bigger PO group. Resolution gives a non-zero score to about a third of payment cells and a quarter of PO cells, and it agrees only moderately with
+  size (ρ about 0.40 payments, 0.34 PO). It is neither a copy of size nor unrelated to it.
+- PO has no cancelled activity at all (100% zero) at ledger grain. Commitments hold no offsetting instruments here; PO Resolution is all vendor spread.
+- Top-100 overlap with the size ranking is 0 to 2 in every year and group. The ranked list at the top is not the same list size produces. This is a count, not yet a judgment about which list is more useful.
+- Revenue is constant zero, consistent with the owner's view that the synthetic revenue data is not worth much. It cannot be scored at instrument level with this key.
+- **Limit unchanged from §8.7.1:** the shuffle null cannot test distinctness at ledger grain. Real ρ is 0.0009 to 0.0016 above the null envelope, which is "outside" by the frozen rule but carries no information.
+  Nothing here supports or refutes the distinctness claim. Event-grain input (extra physical pass, owner approval needed) is still the way to test it.
+- Held-out window FY2013 to FY2016 was not touched. No held-out claim is made.
+
+**Not examined:** which cells or agencies sit at the top of the Resolution ranking, and whether they are meaningful. That is a ranking read and belongs to a separate, planned step so thresholds are not tuned on it.
+
+
 
 ## 9. Constraints
 
