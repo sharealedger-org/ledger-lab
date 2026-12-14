@@ -915,6 +915,25 @@ All six sets fall outside the envelope, and **on the low side**. Top-100 overlap
 **Step 7 scope (a finding from the check made before this plan, not resolved).** §8.2 describes Step 7 as using "the Dec 9 survival data (existing outputs)". Those outputs exist (`view_vendor_year_survival.csv` in Gold, and `AIM3_survival_*.csv`), but they are **per vendor per year**, while the Resolution score is **per GL cell**. Linking them needs a stated vendor-year transform of the cell score (for example, a vendor's share of its payments sitting in high-Resolution cells), and the Dec 9 fits were done in Python approved for AIM only. Neither is decided. The handoff's statement that Step 7 needs FY2013 to FY2016 prep runs is also not certain: Gold already holds `LDGR`, `GL` and `PERM_TBL` for FY13 to FY16, although they predate `VendorMaster_full` (§8.5.1). Both points are open for the owner and are not part of this ranking read.
 
 
+### 8.9.1 Ranking read built for FY2011 Payment Sys (run 2026-12-14 09:23 AZT; section written 09:24:40 AZT, clock read). Owner marks pending
+
+**Author: Bob (agent session).** Code: `MilmRankingRead` and `MilmRankingReadSpec` (4 tests, predictions for the fixture written first in the spec; the parser shared with `MilmCorpusScore` was split out as `parseRows`, 31 Milm tests pass). Run on the existing FY11 exploration output (`LDGR`, `GL`, `PERM_TBL` only), one JVM, well under a minute. All four controls passed before any list was written (cell count tie to `PERM_TBL`, cell net tie to `GL` for all 576,036 cells, bound v2 at 30.32%, cancelled activity zero for 97.08%).
+Output (git-ignored): `session-run.tmp/explore/ranking_read_fy11/`: `RANKING_READ_FY2011_BLIND.md` (20 cards, shuffled, seed 20261214) and `RANKING_READ_FY2011_KEY.csv` (**not opened by the author**; revealed only after the owner's marks).
+
+**Predictions against the aggregates (no cell-level membership used):**
+- (a) R and S share at most 2 cells: **held** (0 shared).
+- (b) every R cell has at least 20 vendors and its largest vendor under 10%: **half held.** The fewest vendors in any R cell is 59, but the largest single-vendor share is 11.2%, so the "under 10%" part **missed**.
+- (d) S cells dominated by few agencies and one-vendor cells: **held.** All 10 S cells have one vendor above 50% of the cell, and the 10 come from 3 agencies.
+- (e) many R vendor ids missing from the vendor master: **missed.** The largest vendor of all 10 R cells is in the master. The largest vendor of **0 of 10** S cells is: those ids are 38-character opaque ids (prefixes such as `IT`), which this session did not trace to a source.
+- (c) fewer than half of R marked worth a look: **pending the owner's marks.**
+- R2 shares all 10 cells with R, so the median filter removes nothing and R2 is not a separate list.
+
+**Observations, not conclusions.**
+- The blinding is weak. The size list cells have net amounts of 387 to 510 million, the Resolution list cells under 2 million, and the cards show the amount. The owner can tell the two lists apart from the amount alone, so the marks cannot be treated as blind. The key file stays closed, but this is a limitation to state with the marks.
+- The two lists differ in kind, not only in rank. R cells are many-vendor routine-looking purchasing cells (one agency, one object, 59 to 176 vendors, every month). S cells are very large cells dominated by one opaque id.
+- Agency 225 has no name in `aRefAgencyCSV.txt`; this was not looked up elsewhere.
+
+
 
 
 ## 9. Constraints
