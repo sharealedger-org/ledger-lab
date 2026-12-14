@@ -78,10 +78,14 @@ object MilmRankingRead {
     finally src.close()
   }
 
-  /** Agency reference: code (zeros stripped) -> name. Header AGY_AGENCY_CODE,AGY_AGENCY_KEY,AGY_AGENCY_NAME. */
+  /**
+   * Agency reference: AGY_AGENCY_KEY (column 1, zeros stripped) -> name. Header AGY_AGENCY_CODE,AGY_AGENCY_KEY,AGY_AGENCY_NAME.
+   * The ledger's agency field is the KEY (standardizeAndSort loads `AGY_AGENCY_KEY`), not the code. The first version of this
+   * reader joined on the code and showed wrong names (audit register, FY2011 card review).
+   */
   def readAgencyNames(file: File): Map[String, String] = {
     val src = Source.fromFile(file, "UTF-8")
-    try src.getLines().drop(1).map(_.split(",", 3)).filter(_.length == 3).map(f => stripZeros(f(0).trim) -> f(2).trim).toMap
+    try src.getLines().drop(1).map(_.split(",", 3)).filter(_.length == 3).map(f => stripZeros(f(1).trim) -> f(2).trim).toMap
     finally src.close()
   }
 
@@ -100,7 +104,7 @@ object MilmRankingRead {
 - Account ${f(1)}, fund ${f(2)}, object ${f(3)}, month ${f(4)}
 - Net amount: ${money(net)}
 - Vendors in this cell: ${vs.length}
-- Largest vendor: $vname, ${money(top.net)} (${f"${top.share * 100}%.1f"}% of the cell)
+- Largest instrument (vendor name where the id is in the master): $vname, ${money(top.net)}, ${f"${top.share * 100}%.1f"}% of the total of absolute instrument nets in this cell (the net amount above is signed)
 - Your mark: worth a look / routine / can't tell
 """
   }

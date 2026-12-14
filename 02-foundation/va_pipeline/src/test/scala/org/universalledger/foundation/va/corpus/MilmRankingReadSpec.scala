@@ -60,10 +60,26 @@ class MilmRankingReadSpec extends AnyFunSuite {
     val ids = labelIds(cardRows)
     val c = card(3, y, 0, ids, Map("238" -> "VA MUSEUM"), Map("1" -> "ONE INC"))
     assert(c.contains("### Card 3") && c.contains("Vendors in this cell: 4") && c.contains("not in vendor master (id v1)"))
-    assert(c.contains("25.0% of the cell") && c.contains("Net amount: 40.00") && c.contains("Agency: 0000238 VA MUSEUM"))
+    assert(c.contains("25.0% of the total of absolute instrument nets") && c.contains("Net amount: 40.00") && c.contains("Agency: 0000238 VA MUSEUM"))
     assert(c.contains("Account EXP1, fund F1, object O1, month 0011/05"))
     val c2 = card(1, y, 0, Vector("1", "2", "3", "4"), Map.empty, Map("1" -> "ONE INC"))
     assert(c2.contains("ONE INC (id 1)") && c2.contains("agency name not found") && !c2.contains("not in vendor master"))
+  }
+
+  test("5. agency names join on the KEY column (1), not the code column (0); the first version joined on the code") {
+    val f = java.io.File.createTempFile("agy", ".txt")
+    val w = new java.io.PrintWriter(f, "UTF-8")
+    try {
+      w.println("AGY_AGENCY_CODE,AGY_AGENCY_KEY,AGY_AGENCY_NAME")
+      w.println("207,238,University of Virginia-Academic Division") // key 238
+      w.println("238,268,Virginia Museum of Fine Arts")            // code 238, key 268
+      w.println("197,0225,Department of Education")               // key with leading zero
+    } finally w.close()
+    val m = readAgencyNames(f)
+    assert(m("238") == "University of Virginia-Academic Division")
+    assert(m("268") == "Virginia Museum of Fine Arts")
+    assert(m("238") != "Virginia Museum of Fine Arts") // the code-column join would have returned this for 238
+    assert(m("225") == "Department of Education" && !m.contains("197") && !m.contains("207"))
   }
 
   test("4. the scorer's row parser still drops O rows and Revenue Sys (shared with the lister)") {
