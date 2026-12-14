@@ -113,7 +113,7 @@ Open points for the MILM design session, which I could not settle from the allow
 
 - `paper1-monthly-40000-20261205` (154 GB), `full-synthetic-expanded-20261205` (35 GB), `ccp-aim-bounded-inputs-20261206` (35 GB), `phase2_measured_v2_20261130` (17 GB), `qilm_monthly_engineering_20261130` (8.5 GB), `phase2_measured_20261130` (4 GB), and `explore/fy1012_legacy` (45 GB).
 
-I did not open any of them. Their receipts (RUN_SUMMARY, totals, manifests, hashes) had been copied to `data/test_evidence/synthetic_run_receipts_20261210/` earlier; I confirmed that directory holds all six run names. **Not preserved:** the generated corpus data, ledgers and views of those runs. The Substrate exploration's event-grain and ledger-grain score reports are kept. The FY2011 ranking-read deck is kept. The FY03 agency slice (4.1 GB) is kept.
+Before deleting I listed the top level of five of them and read two small status files from the CCP run; I read no corpus data. Their receipts (RUN_SUMMARY, totals, manifests, hashes) had been copied to `data/test_evidence/synthetic_run_receipts_20261210/` earlier; I confirmed that directory holds all six run names. **Not preserved:** the generated corpus data, ledgers and views of those runs. The Substrate exploration's event-grain and ledger-grain score reports are kept. The FY2011 ranking-read deck is kept. The FY03 agency slice (4.1 GB) is kept.
 
 **Not deleted:** the Virginia raw sources (37 GB), `~/workspace/va_fresh_root/output_full` (empty), `~/workspace/va_control_root` (26 GB, not inspected), Gold (5.2 GB), the Python environment (2.2 GB).
 
