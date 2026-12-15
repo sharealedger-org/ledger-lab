@@ -47,17 +47,63 @@ timestamp, the exit code and the log path.
 | 3 | `enrich_verify` | Scala checks: replacements sum to originals, reproduction control, balance, a must-fail fixture | each year's generation commits | by year | all controls PASS |
 | 4 | `prep` | per year `ttl,2p,2m` | each year's `enrich_verify` | lanes wide | `prep_<yy>.ok` |
 | 5 | `post` | per year posting (`chain`), IL controls | each year's `prep` | chain width = lanes | `chain_<yy>.ok` |
-| 6 | `extract` | per IPID partition reporting extract (`run_reporting.sh --partitionPlan --lanes`), event records, partials for F and G | the partition's input years committed (**this is the barrier to resolve, see §6**) | partitions wide | `EXTRACT_COMPLETE` per partition |
-| 7 | `reduce` | cross-partition reduction: reduced views A–D, F, G, E prior-year columns | all extracts | one ordered reduce (declared fan-in, owner approval) | `REDUCE_COMPLETE` |
-| 8 | `controls` | financial checks against posted control totals and the audit file; View ties; row counts | reduce | one | all PASS |
+| 6 | `extract` | per IPID partition reporting extract (`run_reporting.sh --partitionPlan --lanes`). Each extract commits its detailed view files and the partial results for reduced views | the partition's input years committed (**barrier to resolve, §6 question 1**) | **parallel**, partitions wide | `EXTRACT_COMPLETE` per partition |
+| 7a | `deliver_detailed` | Views whose key is inside the IPID (B, E, event records): no reduce, no sort. The set of partition files **is** the output; publish a manifest in range order | all extracts | no work beyond the manifest | manifest hash |
+| 7b | `deliver_sorted` | A detailed view that needs one globally ordered file but no reduction: the partition files are streamed into a sort that writes one output. **None identified yet** | all extracts | one sort per such view | `SORT_COMPLETE` |
+| 7c | `reduce` | Reduced views that cut across IPID (A, C, D, F, G): the sort consumes every partition's partials together, orders by the reduction key, streams into the reducer. F and G prior-year and first-time columns are computed here | all extracts | **serial per view unless the reduction key can be split into independent ranges** (§3a) | `REDUCE_COMPLETE` per view |
+| 8 | `controls` | financial checks against posted control totals and the audit file; View ties; row counts | 7a to 7c | one | all PASS |
 | 9 | `evidence` | archive receipts, run summary, hash list of every output | controls | one | `RUN_COMPLETE` |
 
 `RUN_COMPLETE` is written only when every stage's `COMPLETE` is present and no `FAILED` exists. A failed stage stops new work; running
 steps finish (the existing stop rule in `run_full_corpus.sh`).
 
-Parallelism check against the AGENTS.md rule (to be filled with measured numbers after the bounded fixture, §7): the only intended
-single-worker stages are 0, 1, 7, 8 and 9. Stage 7 (the reduce) is the only one that needs an ordered fan-in, and AGENTS.md requires its
-worker count and scope to be stated in the pass plan and approved. Stages 8 and 9 read bounded summaries.
+### 3a. Delivery rule for views across IPID partitions (owner, 2026-12-15; matches `CKB_LAYER_EXECUTION_MODEL.md`, Views Across IPID Partitions)
+
+1. **Needs a reduce:** the reduce phase reads every partition's partial output into the sort, then the reducer.
+2. **No reduce, but needs a sort:** the set of partition files is run into a sort that writes one output.
+3. **Neither:** the set of IPID-partitioned files composes the output.
+
+Applied to the current views (my reading of the keys in `CKBViews.scala`; not yet checked against `ReportingPass` or run):
+
+| View | Key | Class | Stage |
+|---|---|---|---|
+| B survival, E vendor-year events, event records | vendor (inside the IPID) | 3, composed | 7a |
+| A monthly order volume | period, class, agency | 1, reduce | 7c |
+| C agency-year commodity mix | agency, year, class | 1, reduce | 7c |
+| D agency-year payment totals | agency, year, fund, object | 1, reduce | 7c |
+| F agency-year events | agency, year | 1, reduce | 7c |
+| G agency-class-year mix | agency, class, year | 1, reduce | 7c |
+| class 2 (sort only) | | none identified | 7b |
+
+Which stages are not parallel (widths are proposals; no run has measured them):
+
+| Stage | Parallel? | Dependency or constraint that would justify serial |
+|---|---|---|
+| 0 preflight | no | host checks; seconds |
+| 1 compile | no | one build, classpath shared by every later job |
+| 2 enrich_generate | yes, by year and agency | none; reads original source files only |
+| 3 enrich_verify | yes, by year | each year's generation commit |
+| 4 prep | yes, lanes wide | per year |
+| 5 post | yes, by year (and by IPID partition within a year, as `run_annual_from_partitions.sh` does) | per year or partition |
+| 6 extract | yes, by IPID partition | the barrier in §6 question 1 |
+| 7a deliver_detailed | trivial | manifest only |
+| 7b deliver_sorted | one sort per view | the single ordered output the consumer needs |
+| **7c reduce** | **no by default** | a reduce reads all partitions of its view. It can run **per view in parallel** (A, C, D, F, G are independent), and **per key range** where the reduction key allows (for example agency ranges for F and G). Each needs a stated worker count and your approval if it collapses |
+| 8 controls | no | bounded summaries |
+| 9 evidence | no | hash list over committed outputs |
+
+So the stages that are not parallel as I would first build them are 0, 1, 7b, 7c (per view, until split by key range), 8 and 9. Of these only 7c is a material fan-in, and it is where AGENTS.md requires the worker count and scope in the pass plan before launch.
+
+### 3b. Two smoke tests
+
+1. **Existing** `scripts/run_repo_fixture_smoke_test.sh`: one year, one partition. It proves the path and the controls. It cannot show concurrency.
+2. **New parallelism smoke test** (proposed): a bounded multi-year fixture that runs the unattended driver end to end with at least three fiscal years and at least four IPID partitions, and a lane count of at least two. It asserts, from the stage receipts, not from timing claims:
+   - at least two prep jobs, two posting jobs and two extracts overlap in time (start and end stamps in the stage receipts);
+   - the partition files compose the same B, E and event-record content as a single-JVM run on the same inputs, and the reduced views (A, C, D, F, G) equal the single-JVM output;
+   - the F and G prior-year and first-time columns match the single-JVM output across year boundaries;
+   - a **must-fail case**: remove one committed partition and require the driver to stop, write `FAILED` and never write `RUN_COMPLETE`;
+   - the per-stage workers table is present in the evidence bundle.
+   It takes minutes, not hours, because the fixture is small. The fixture would come from the Scala generator with a small configuration, or from slicing the downloaded files for two to three years. Because it needs several years, the existing single-year fixture cannot serve. Which source to use is an owner decision.
 
 ## 4. Dashboard contract
 
@@ -116,6 +162,5 @@ Stage 7's worker count and the enrichment's new generation pass need that approv
 
 1. Approve this shape (one driver, stage receipts, `VA_RUN_ROOT` for the dashboard), or change it.
 2. Confirm `dataRoot` means the layout the downloader already produces (`VARawFiles`, `VAPOData`, `aRef*` tables).
-3. Decide whether the fixture used for E is the existing repo smoke fixture or a larger bounded Virginia slice (for example two fiscal
-   years).
-4. Say whether the audit framework (§5) is for this session or a later one.
+3. Keep the existing smoke test as is (owner, 2026-12-15) and add the second, multi-year parallelism smoke test in §3b. Decide its source: a small configuration of the Scala generator, or a slice of the downloaded Virginia files.
+4. Audit framework (§5): next session (owner, 2026-12-15).
