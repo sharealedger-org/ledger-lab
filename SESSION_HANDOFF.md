@@ -1,5 +1,22 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 10:24 AZT (UTC−07:00) — Bob: commit made; unattended full-run plan written (mode 1 session)
+
+**Committed:** `213b8e5` (Views F and G, event records, AGENTS.md changes, enriched plan; 446 tests pass) and `740afd7` (12-15 Virginia run evidence). Commit before the rerun is done, so the next run has a clean build identity.
+
+**Owner direction:** the unattended run goes from already-downloaded VA data to the reporting outputs, includes synthetic/enrichment generation, needs no intervention, and is what a new repository user should be able to run. **The download stays a separate script** (time). The dashboard tracks every stage. The receipts are the framework for a repository audit, which may be another session.
+
+**Written:** [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md): one driver (`scripts/run_unattended.sh`, not built), ten stages with receipts, a dashboard contract (`VA_RUN_ROOT`, stage table with workers per stage and overlap), the audit framework, open questions and a work order A to F.
+
+**Direct findings from reading the scripts (not inferred):**
+- No committed script runs generation, corpus and reporting in sequence.
+- `RUN_STATUS` is read by `dashboard_full_corpus.sh` (lines 22, 99, 307) but no committed script writes it. The driver that produced the 12-06 run's `RUN_STATUS` (`failed reporting rc=143`) is not in `scripts/` under a name I found.
+- `run_full_corpus.sh` does not call `run_reporting.sh --partitionPlan`; its cross-year views step is one `5v`.
+- `run_phase2_corpus.sh --generate-only` generates a fictional corpus from a config; it does not enrich Virginia. The enrichment generator and audit file are not built.
+
+**Not done:** nothing in the plan is built or launched. Open question 1 (can a partition's extract start when its years' partitions commit, before all years finish) needs a read of `run_annual_from_partitions.sh`, `run_reporting.sh` and `ReportingPartitionRecovery.scala`. That read is work item A.
+
+
 ## 2026-12-15 10:12:36 AZT (UTC−07:00) — Bob: decision to redo the full corpus run before the encoding tests (mode 1 session)
 
 **Owner decision:** the finished 12-15 Virginia run was to feed the encoding tests, but those need significant run time. Redo the full corpus run first (plan: [`docs/ENRICHED_CORPUS_PLAN_20261215.md`](docs/ENRICHED_CORPUS_PLAN_20261215.md)), then invest in the encoding tests on the new outputs. The 12-15 run is retained history and is not the input to those tests. No more analysis of it is planned.
