@@ -401,7 +401,7 @@ archive_evidence() {
   bash "$SCRIPT_DIR/archive_corpus_run_evidence.sh" \
     --root "$OUT_ROOT" \
     --logs "$LOGS" \
-    --tag "$STAMP" "${evidence_args[@]}" || say "WARNING: Evidence archiving encountered an error"
+    --tag "$STAMP" "${evidence_args[@]+"${evidence_args[@]}"}" || say "WARNING: Evidence archiving encountered an error"
 }
 
 if [[ $PREP_RC -ne 0 || $CHAIN_RC -ne 0 || $VIEWS_RC -ne 0 || $INTERRUPTED -ne 0 ]]; then

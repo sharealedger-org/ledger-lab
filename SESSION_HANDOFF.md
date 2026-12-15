@@ -2,6 +2,10 @@ Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
 
+## 2026-12-14 15:30 AZT (UTC−07:00) — Bob: generation session, housekeeping after the engine pass
+
+**Author: Bob. Direct observation.** Owner asked me to work on all tasks I can. Done: (1) fixed the `evidence_args[@]: unbound variable` defect in [`scripts/run_full_corpus.sh`](scripts/run_full_corpus.sh) (`${evidence_args[@]+"${evidence_args[@]}"}`, bash 3.2 safe; syntax checked; the archive script ran cleanly on the fixture run and its output is kept in `data/test_evidence/generator_v3_fixture_20261214/engine_run_archive/`, but the launcher itself was not re-run end to end); (2) full Scala suite `sbt test`: passed, exit 0 (summary line counts are in the log, which was not kept); (3) status pages updated with a mechanism-free entry. **Not done and not authorized:** View E, any full-scale launch, manifest verification of a full corpus, a learnability check. View E needs a development session that has not read `docs/restricted/`; this session cannot do it.
+
 ## 2026-12-14 15:11 AZT (UTC−07:00) — Bob: generation session, engine pass on the v3 fixture
 
 **Author: Bob. Direct observation.** Same session type as the 13:24 entry (generation and investigation). The owner said "go ahead" to run the fixture through the engine. Done with `run_full_corpus.sh` (expanded layout, identity map from `data/test_evidence/phase1_identity_upgrade_20261116/`, pinned classpath), 10 years, 4 lanes. Results and the three failures met on the way (legacy driver unsuitable, sbt boot-socket collisions, an existing `evidence_args[@]` bug in the archive step) are in [`docs/restricted/GENERATOR_V3_ENCODING_20261214.md`](docs/restricted/GENERATOR_V3_ENCODING_20261214.md). Controls pass: 182,428 of 182,428 source pairs, 30 of 30 envelopes, active vendors per year match the truth lifecycle. The same legacy driver also failed on an unchanged v2 config with the identical error, so v3 did not cause it. **Open:** View E not built. No full-scale launch. Timing is not a finding: runs overlapped with other work and used 4 lanes.
