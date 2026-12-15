@@ -1,0 +1,43 @@
+event,epoch_s,local_time
+# generation_retention=deferred_until_after_aim
+corpus_start,1797331491,2026-12-15 03:44:51
+# years=03,04,05,06,07,08,09,10,11,12,13,14,15,16 lanes=4 periodGranularity=monthly il_layout=legacy
+# ttl_type=B vendor_master=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/data/VendorMaster_full.csv vendor_master_rows=77153
+# chain_width=4 views_early=Y caffeinate=on
+# git= dirty_files=0
+# host=Kips-MBP cpus=4 total_kib=16777216 available_kib=9679872 available_source=vm_stat_free_inactive_purgeable usable_kib=9679872 reserve_cpus=0 job_cpus=1 reserve_mib=0 job_allowance_mib=2048 detected_slots=4 shared_slots=4 admission_dir=/Users/ktwitchell001/workspace/va_fresh_logs/admission_20261215_034451
+# admission_memory=planning_allowance_not_process_tree_rss_or_enforced_limit
+chain_start_fy05,1797332863,2026-12-15 04:07:43
+chain_start_fy04,1797333003,2026-12-15 04:10:03
+chain_start_fy03,1797333073,2026-12-15 04:11:13
+chain_start_fy06,1797333283,2026-12-15 04:14:43
+chain_end_fy06,1797336400,2026-12-15 05:06:40
+chain_start_fy07,1797336400,2026-12-15 05:06:40
+chain_end_fy03,1797337295,2026-12-15 05:21:35
+chain_start_fy08,1797337295,2026-12-15 05:21:35
+chain_end_fy05,1797338014,2026-12-15 05:33:34
+chain_start_fy09,1797338014,2026-12-15 05:33:34
+chain_end_fy04,1797338131,2026-12-15 05:35:31
+chain_start_fy10,1797338131,2026-12-15 05:35:31
+chain_end_fy09,1797339012,2026-12-15 05:50:12
+chain_start_fy11,1797339012,2026-12-15 05:50:12
+chain_end_fy10,1797339401,2026-12-15 05:56:41
+chain_start_fy12,1797339401,2026-12-15 05:56:41
+chain_end_fy07,1797339955,2026-12-15 06:05:55
+chain_start_fy13,1797339955,2026-12-15 06:05:55
+chain_end_fy11,1797340342,2026-12-15 06:12:22
+chain_end_fy08,1797340673,2026-12-15 06:17:53
+chain_start_fy15,1797340673,2026-12-15 06:17:53
+prep_all_done,1797340750,2026-12-15 06:19:10
+chain_start_fy14,1797340753,2026-12-15 06:19:13
+views_start,1797340753,2026-12-15 06:19:13
+chain_end_fy12,1797341294,2026-12-15 06:28:14
+chain_start_fy16,1797341294,2026-12-15 06:28:14
+chain_end_fy13,1797341665,2026-12-15 06:34:25
+chain_end_fy15,1797342012,2026-12-15 06:40:12
+chain_end_fy14,1797342153,2026-12-15 06:42:33
+chain_end_fy16,1797342375,2026-12-15 06:46:15
+chain_all_done,1797342375,2026-12-15 06:46:15
+views_end,1797351953,2026-12-15 09:25:53
+views_all_done,1797351953,2026-12-15 09:25:53
+corpus_end,1797351953,2026-12-15 09:25:53
