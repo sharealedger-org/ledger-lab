@@ -1,0 +1,2 @@
+partition,rows,expected_sha256,observed_sha256,read_hash_nanos,status
+/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_synth40k_out/FY36.generations/run_20261215_033408_36429/LDGR2036.csv,767544,2c8d2ce42823e80f2d3fa4bb803b3f97d51201b1d8a6d9c8dcd6a46c549315ae,2c8d2ce42823e80f2d3fa4bb803b3f97d51201b1d8a6d9c8dcd6a46c549315ae,1603619101,PASS

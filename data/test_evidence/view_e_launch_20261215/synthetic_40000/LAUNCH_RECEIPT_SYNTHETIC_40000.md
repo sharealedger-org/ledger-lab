@@ -19,3 +19,23 @@ Authorization, stated plainly: on 2026-12-15 the owner asked to see the launch r
 
 Command (frozen scripts):
   bash scripts/run_full_corpus.sh --root /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/encoding_v3_40000_20261215/inputs --logs /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_synth40k_logs --outRoot /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_synth40k_out --years 31,32,33,34,35,36,37,38,39,40 --lanes 4 --ttlType B --ilLayout expanded --identityMap <map> --generatedInputReceipt /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/encoding_v3_40000_20261215/generated_input_sha256.txt --evidenceOut /Users/ktwitchell001/workspace/sharealedger/ledger-lab/data/test_evidence/view_e_launch_20261215/synthetic_40000/run --noDashboard
+
+## Observed result (monitoring session, clock read 2026-12-15 03:42 AZT, Bob; direct observation)
+
+**Session type: monitoring only.** This session did not open `docs/restricted/`, the closed config, `structure_manifest.csv` or any truth sidecar. It read the run's logs, controls and cost-surface files only.
+
+| Item | Observed |
+|---|---|
+| Driver exit | `synth_rc=0`; `corpus_end` 03:41:16; no `*.fail` marker; `corpus_end_FAILED` absent |
+| Wall clock | 03:21:50 to 03:41:16 = 19 min 26 s for 10 years, 4 lanes. One replicate on a 4-CPU laptop that also ran other work |
+| Prep | all years done 03:37:04 (15 min 14 s); per-year prep compute 143 to 200 s |
+| Chain (posting) | per-year compute 48 to 141 s |
+| `5v` (Views A to E) | 03:37:11 to 03:39:37 (146 s wall, `elapsed_s=135`, CCP3 compute 138 s); overlapped posting of FY38 to FY40. RESOURCE: peak RSS 241 MB, CPU 84.0 s, JVM heap 260 MB |
+| `5v` RESULT | `records_read=7,392,812`, `files_read=10`, `rows_skipped_short=0`, `view_events=111,377`, `events_excluded_unknown_fy=0`, `events_month_fallback=0`, `events_total=1,200,000,000.00`, `buffer_overflow=false`, `partial_aggregate_rows=0` |
+| Controls | 30 of 30 `reconciliation_results` rows PASS (`sje_balance` 20 rows: prep and chain run for each of 10 years; `ledger_balance` 10 rows). `PhaseTwoCheck --mode inline-financial`: `source_pairs_balanced_lineage_date_rule` 3,696,406 = 3,696,406 PASS; `sje_rows` 7,392,812 = 7,392,812 PASS. No FAIL string in any of the three financial_checks CSVs. Quarantine rows 0 for FY31 to FY40 |
+| Pass plan versus observed | `records_read` equals the `sje_rows` control, so `5v` read each SJE row once. `files_read=10` is one merged file per year with the `.sha256` defect fixed. No extra sort, spill file or detail reread was observed in the logs read. Not checked: a byte-level read count from the OS |
+| View E size | `view_file_bytes` 70,382,398 for all views together (`views_cost_surface.csv`) |
+| Disk | output root 8.6 GB (`du`). The receipt's "about 9 GB" holds. Inputs are a separate 12 GB. 425 GiB free after the run |
+| Evidence | `run/` beside this file (untracked; `archive_corpus_run_evidence.sh` has no `git` call) |
+
+This does not upgrade synthetic results to findings about real vendors, agencies or institutions. The scale (about 7.4 M SJE rows) is about 3.7% of the 200+ million Virginia journals cited in the launch draft (approximate).
