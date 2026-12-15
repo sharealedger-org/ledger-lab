@@ -1,6 +1,6 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
-## 2026-12-15 08:27:35 AZT (UTC−07:00) — Bob: MONITORING session. The live Virginia run is single-worker in reporting; owner ordered the fix; next session reviews every commit 12-02 to 12-06. START HERE
+## 2026-12-15 08:27:35 AZT (UTC−07:00), amended 08:35 AZT (§8) — Bob: MONITORING session. The live Virginia run is single-worker in reporting; owner ordered the fix; next session reviews every commit 12-02 to 12-06. START HERE
 
 **Author: Bob. Session type: monitoring plus investigation. Direct observation unless marked.** This session edited a receipt under `data/test_evidence/view_e_launch_20261215/synthetic_40000/` and opened `docs/AIM_RUN_PLAN.md` (closed to development). It is a generation and investigation session and **must not build labels, cases, scorers or learners.** It wrote no Python. A subagent wrote uncompiled Scala (below).
 
@@ -15,7 +15,7 @@ The dated handoffs below preserve prior decisions and observations.
 
 ### 2. What went wrong: parallelism was eliminated again
 
-The owner reorganized the flow over the previous week to remove the practices that had removed parallelism, and the FY2003 and FY2004 runs showed the speed. The owner expected this run to use that model. **It does not.**
+The owner reorganized the flow over the previous week to remove the practices that had removed parallelism, and the work up to 2026-12-06 showed the speed. The owner expected this run to use that model. **It does not.**
 
 - `scripts/run_full_corpus.sh` `views_pass` runs one `run_pipeline.sh --steps 5v --viewInPaths <all years>`. That is `CKBViews.apply`, legacy profile, one JVM that k-way merges 14 merged SJE files by vendor-first engine key.
 - The ranges and report-sort worker path was deleted 2026-12-04 13:26 (commit `c41779d`, owner: "Delete the ranges path immediately"). That path was a **single process** that ran as a global barrier; it was the wrong architecture. The intended replacement is per-IPID-partition extract with an ordered reduce (plan S7/S8, `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`; `docs/CKB_LAYER_EXECUTION_MODEL.md` "Views Across IPID Partitions").
@@ -27,7 +27,7 @@ The owner reorganized the flow over the previous week to remove the practices th
 - `ReportingPass` requires `inputOrder == expanded-il` for `--ipidPartition`, and both `SortedJE*.csv` and `LDGR<yyyy>.csv` in the input directories.
 - `MonthlySegmentPosting`, `CcpRequest` and `MonthEndReconstruction` take `--ipidPartition` and `--rangeCount`. `run_pipeline.sh --monthlyJournalPartitions N` (1 to 64) requires **expanded layout and opaque monthly prep**. `run_annual_from_partitions.sh` and `ReportingPartitionRecovery` exist.
 - `run_full_corpus.sh` calls none of them in the launch path. `views_pass` has no partition plan, no `--lanes` for reporting.
-- The Dec 6 CCP timings (`data/test_evidence/ccp_20261206/*times.csv`) show a 2,000-component FY2036 to FY2037 fixture with 8 IPID partitions: per-cutoff reporting about 55 to 60 s. **I did not find the FY2003 and FY2004 partitioned run the owner means.** Next session: find it (handoffs 12-06 to 12-12, `session-run.tmp/` partition folders, `ipid-contract-reference-20261205`, `ccp-aim-*`) and take its wall times as the target.
+- The Dec 6 CCP timings (`data/test_evidence/ccp_20261206/*times.csv`) show a 2,000-component FY2036 to FY2037 fixture with 8 IPID partitions: per-cutoff reporting about 55 to 60 s. **Owner correction (08:35): the FY2003 and FY2004 runs are NOT the target; the run on 2026-12-06 is.** That is the monthly 40,000-component rehearsal at commit `9dfa58c` plus its IPID continuation, see §8.
 
 ### 3. Second confusion: which synthetic layout is "the full corpus"
 
@@ -40,7 +40,7 @@ I could not reconcile this from the records, and it needs the owner and a review
 
 ### 4. Owner orders this session (verbatim sense, 08:20 to 08:27 AZT)
 
-1. "We don't want to go back to the Nov. run." The partitioned, parallel model **is the only execution model to use again, whatever is added to it.** The FY2003 and FY2004 runs proved its speed.
+1. "We don't want to go back to the Nov. run." The partitioned, parallel model **is the only execution model to use again, whatever is added to it.**
 2. "We are going to fix this now, and prove it is fixed." The fix is to make the full corpus launch use per-partition reporting by vendor/IPID range, lanes wide.
 3. Write this entry. The next session reviews **every commit from about 12-02 to 12-06** and makes sure each was applied to **every script we will ever use again**.
 4. Earlier this session (03:50): retries for infrastructure faults approved; disk floor 50 GiB; commit evidence approved; Encoding design is a blind session, not this one; Python on committed outputs approved for Encoding; do not restart the live run. Next run with an event-level output was to follow it if it finished. **That plan is superseded by 1 to 3: no next run until the reporting model is fixed and proven.**
@@ -49,7 +49,7 @@ I could not reconcile this from the records, and it needs the owner and a review
 
 1. **Read, do not run.** `RESEARCH_ORIENTATION.md`, `STATUS.md`, this entry, `AGENTS.md` (Preserve Parallelism and Launch Gate), `docs/CKB_LAYER_EXECUTION_MODEL.md` "Views Across IPID Partitions", `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`. It reads no generator or truth file (development rule).
 2. **Review every commit 2026-12-02 to 2026-12-06** (`git log --since=2026-12-02 --until=2026-12-07` gives 55). For each one, list what it changed in orchestration or Scala behavior, and test it against **every script used for a full or exploration run**: `run_full_corpus.sh`, `run_pipeline.sh`, `run_reporting.sh`, `explore_run.sh`, `run_annual_from_partitions.sh`, `run_monthly_*`, `run_ccp_*`, `run_phase2_*`, both dashboards, `write_canonical_evidence.sh`. Output: a table of commit, intent, scripts that should carry it, scripts that do, scripts that do not. Known examples to start from: `c41779d` (ranges path deleted, S7/S8 not built), `0db7a8a` (partition recovery, `--partitionPlan`, AGENTS.md rule, `run_annual_from_partitions.sh`), `821d774` (reuse of verified journal partitions), `65922fb` (expanded synthetic pipeline), `345cae8` (tuple-order key comparator in `CKBViews`).
-3. **Find the FY2003 and FY2004 partitioned run** the owner means and record its configuration, partition count, lanes, commit and wall times. That is the target and the template.
+3. **Take the 2026-12-06 run as the target and template** (§8): its configuration, partition and lane counts, commit `9dfa58c`, and the continuation. Measure what it actually did before copying it.
 4. **Decide the layout** with the owner (§3), then design the fix: per-IPID-partition `5v`/extract on committed posting output, ordered reduce, `--lanes` equal to slots, View E and (if wanted) the event-record output as partition-local outputs that the downstream merges in order. State the critical path and which jobs start when each partition commits (AGENTS.md "Elapsed Time").
 5. **Prove it**: a bounded fixture with a case that must fail, controls unchanged against the single-JVM output on the same inputs, then comparable wall-clock. Label any speed-up unmeasured until timed.
 6. **Add a launch gate**: `run_full_corpus.sh` must refuse (or print a blocking line and exit) when any stage runs on one worker without a recorded owner approval. Receipt template gets a "workers per stage" table.
@@ -65,6 +65,33 @@ I could not reconcile this from the records, and it needs the owner and a review
 ### 7. What I did not verify
 
 The `5v` read position and ETA. Why `5v` is slower than the Nov figures. Whether the legacy layout can use `--ipidPartition`. Where the FY2003/FY2004 partitioned run is. Whether `RESEARCH_ORIENTATION.md` states the single-full-run goal. Each is open.
+
+### 8. Added 2026-12-15 08:35 AZT after owner direction (Bob; owner's words in sense, not verbatim)
+
+**Owner orders.**
+1. **Remove the FY2003/FY2004 run as the target.** The run of **2026-12-06** is the target of what is wanted.
+2. **Views F, G "or more" that were not built are a lingering question.** Record what was declared and not built (below) and decide each, with the owner, before the next run.
+3. **The event file for MILM belongs in the posting pass.** "We missed having that in this run as well." The next full run must carry it (see the parallelism condition in §5 step 4 and the uncommitted, uncompiled Scala in the working tree).
+4. **Our generated taxpayer files are "nearly useless from last week's work", so fix that too.** Not diagnosed. Bob did not find a file by that name or a note saying why. What the repo says about taxpayer data: `docs/PHASE_TWO_GENERATOR_CONTRACT_V1.md` "2026-11-29 synthetic taxpayer-receipt extension contract" (design-only per `docs/VERIFICATION_AUDIT_REGISTER.md` line 1469), `docs/IDENTITY_RECOVERY_V1_DESIGN.md` ("revenue remains agency-based, not taxpayer data"), `docs/CKB_LAYER_EXECUTION_MODEL.md` lines 13 to 15 (taxpayer-level only if an explicitly synthetic source is generated). **Needs the owner to say which files and what makes them useless** (empty ids, no variation, wrong grain, not linked to the instrument ledger). Restricted-file warning: the generator pages hold the mechanism; this session's class (generation and investigation) may read them, a development session may not. Whoever fixes it must not then build labels, cases or learners.
+5. **Another full run, fixing all of the above.** Not one run on build 9fc1386 again.
+6. **Audit the repo and remove spurious legs of inquiry no longer needed.** No deletion was done. Propose a list first (retired tracks, parked AIM plans, superseded designs, scripts that pass removed options). Known breakage already recorded: `run_four_configurations.sh`, `run_phase2_measured.sh`, `run_phase2_measured_v2.sh`, `run_phase2_validation.sh`, `run_aim_measured_v1.sh`, `finalize_three_way_reporting_evidence.sh` (handoff of 2026-12-04 13:26, `SESSION_HANDOFF.md` around line 1000). Deletions need the owner's yes per list, and retained evidence stays.
+
+**What the 2026-12-06 run is (read in this session; confirm before copying).**
+- `data/test_evidence/synthetic_run_receipts_20261210/paper1-monthly-40000-20261205/` and `docs/VERIFICATION_AUDIT_REGISTER.md` section "2026-12-06 Monthly 40,000-component rehearsal orchestration audit". Commit `9dfa58c`, 40,000 components, FY2031 to FY2044, expanded layout, monthly, 4 lanes. Corpus 01:35:41 to 02:32:20 (57 min), `5v` 01:51:52 to 02:02:50.
+- **Its own status is `failed reporting rc=143`.** The audit says general reporting still ran as **one 5v extract plus one 5r reducer** after `c41779d` removed the worker branch, the owner stopped the serial reporting, and a continuation recovered the retained partitions: "eight partitions and four lanes", with `ipid-continuation/STATUS` = `complete`. The bounded real-launch fixture recovered five partitions, ran two extract lanes and matched serial cross-vendor totals byte for byte.
+- So the 12-06 evidence is **a rehearsal that needed a recovery step, not a clean launch of the parallel model.** The next session must read the audit section, `ipid-continuation/`, `retained-sequence-20261206/` and `scripts/run_annual_from_partitions.sh`, and `ReportingPartitionRecovery.scala`, and state exactly which steps ran in parallel, how long each took, and which step needed owner approval or a manual recovery. Do not assume the target ran end to end through `run_full_corpus.sh`.
+- Also from that audit, items still open for any full run: the mandatory `PhaseTwoCheck` financial reread wrote 3.3 GiB and 7.6 GiB spill detail files before reporting (since replaced by inline controls, fixture-verified only); `verify-inputs` ran twice over 882 files; steps 3, 20 and 21 each re-read the same journal rows (fusion proposed, not proven). **Each is a physical pass question for the launch gate.**
+
+**Views declared and not built (checked in `docs/AIM_VIEW_CONTRACT.md`, `docs/VIEW_E_LAUNCH_PLAN.md`, `CKBViews.scala` header).**
+- **View F** `view_agency_year_events.csv` (agency x fiscal year): draft, not approved, not built.
+- **View G** `view_agency_class_year_mix.csv` (agency x NIGP class x fiscal year): draft, not approved, not built.
+- **§9 "structural-loss scan" additions** (CAR cuts per cell per pivot attribute, task-agnostic attribute set): draft, not approved, nothing implemented.
+- **Event-level records** (`view_vendor_event_records.csv`, §6.4 added today): written by a subagent, **uncompiled and untested**, uncommitted.
+- "Or more": I did not search for every view named anywhere. The next session greps `docs/` and `tracks/` for view names and `PLANNED`/`NOT IMPLEMENTED` and lists them all. Rule from the data design: build F and G only if the MILM design session asks (blind session). Decide that before the run, because adding a view later is a rerun of the pass.
+
+**Layout, restated.** The 12-06 target is the **expanded layout with opaque IDs**, which is what the partitioned paths were built for. Virginia launched on 12-15 as `legacy`. So "full run again" most likely means Virginia in the expanded layout with the identity map, plus the synthetic supplement, as separate invocations with separate provenance (AGENTS.md). **Owner to confirm.** If confirmed, the partition path needs no legacy extension.
+
+**Order of the next full run (proposal, owner to approve).** Audit and commit review (§5 step 2) -> layout decision -> fix and prove partitioned reporting on a fixture with a must-fail case -> add the event output in the posting pass -> decide F, G and the taxpayer-file fix -> regenerate synthetic inputs if the taxpayer fix changes them (generation session, separate from development) -> pass-plan comparison and launch receipt -> run. Nothing here is started.
 
 ## 2026-12-15 03:53 AZT (UTC−07:00) — Bob: MONITORING session, owner standing orders, Virginia run live
 
