@@ -1,0 +1,2 @@
+de9f0a01e7a03535a04017cfc0e95e5fe6e9579c7bc5c409090cebcf04f22f07  manifest.csv
+b69d6588f68c32a604df16a824af4add8cf6519ce2f21435bd5dd97d1fed4b53  synthetic_assignments.csv

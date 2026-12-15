@@ -1,5 +1,8 @@
 # Ledger Lab: Status (read this first)
 
+**2026-12-15 03:40 AZT — Synthetic full run LIVE (40,000 components, View E in `5v`); Virginia not yet launched.** Generation + investigation session (Bob). View E is committed (`fc2eb3b`) and a `.sha256` read defect in `5v` is fixed (`9fc1386`; `files_read` is now one per year). Fixture run and must-fail pass. Virginia source manifests 349/349 OK. Synthetic inputs (40,000 components, FY2031–FY2040, 3,696,406 financial sources) pass `verify-inputs`; `run_full_corpus.sh` started 03:21:54 AZT from the frozen build `~/workspace/va_fresh_root/builds/9fc1386/`, process group 54270, logs `session-run.tmp/viewE_synth40k_logs/`. First measurement at this scale. **Next session: monitor to completion, then launch Virginia per `data/test_evidence/view_e_launch_20261215/LAUNCH_RECEIPT_DRAFT.md` §6. No Encoding stage has started.** The generating session must not build labels, cases, scorers or learners. See the [top handoff entry](SESSION_HANDOFF.md).
+
+
 **2026-12-15 00:39 AZT — Owner authorized a full corpus pass for the updated MILM work** (recorded in [`VIEW_E_LAUNCH_PLAN.md` §6](docs/VIEW_E_LAUNCH_PLAN.md)). The launch gates still apply: manifest verification, a bounded fixture run with a must-fail case, and the population and synthetic-scale question. Run it in a new session. Nothing has been launched.
 
 

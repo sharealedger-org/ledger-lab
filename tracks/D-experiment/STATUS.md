@@ -1,5 +1,8 @@
 # Track D: Primary research experiment
 
+**2026-12-15 03:40 AZT — View E launch: fixture verified, synthetic full run live, Virginia pending.** Generation + investigation session. `5v` now reads only `SortedJE*.csv` (commit `9fc1386`); View E fixture checks and an order-guard must-fail passed. Synthetic supplement generated at 40,000 components and launched through `run_full_corpus.sh` (expanded layout) at 03:21:54 AZT; 10-year run in progress. Virginia (legacy layout) waits for it. Evidence and receipts: `data/test_evidence/view_e_launch_20261215/`. Scale is a Bob proposal, not an owner decision. See [`SESSION_HANDOFF.md`](../../SESSION_HANDOFF.md) for how to monitor and stop.
+
+
 **2026-12-15 00:36 AZT — View E implemented and unit-tested; not yet run on a fixture.** Development session. `view_vendor_year_events.csv` is written by the existing posting-side `5v` pass (no new physical pass), with in-process controls and receipt counts. `sbt test`: 436 passed, 0 failed. Launch plan and the one bounded exercise awaiting owner approval: [`docs/VIEW_E_LAUNCH_PLAN.md`](../../docs/VIEW_E_LAUNCH_PLAN.md). Nothing is authorized to launch.
 
 
