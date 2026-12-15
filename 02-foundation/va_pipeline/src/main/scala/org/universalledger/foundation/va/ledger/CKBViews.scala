@@ -259,7 +259,8 @@ object CKBViews {
     val dirs: Seq[File] = if (inPaths.nonEmpty) inPaths.map(new File(_)) else Seq(new File(inPath))
     val candidates: Seq[File] = dirs.flatMap { d =>
       if (d.exists() && d.isDirectory) {
-        val all = d.listFiles().filter(f => f.isFile && f.getName.startsWith("SortedJE")).toSeq
+        // .csv only: a SortedJE*.csv.sha256 receipt beside a merged file is not a journal partition.
+        val all = d.listFiles().filter(f => f.isFile && f.getName.startsWith("SortedJE") && f.getName.endsWith(".csv")).toSeq
         if (inPaths.isEmpty && yearStr.nonEmpty) {
           val shortYr = if (yearStr.length == 4) yearStr.substring(2, 4) else yearStr
           all.filter(_.getName.contains(s"FY$shortYr"))

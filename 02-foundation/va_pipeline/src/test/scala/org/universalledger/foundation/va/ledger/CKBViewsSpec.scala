@@ -514,6 +514,24 @@ class CKBViewsSpec extends AnyFunSuite {
     }
   }
 
+  test("CKBViews: a merged file's .sha256 receipt is not read as a journal partition") {
+    withTempDirectory("ckbv-sha256-") { tempDir =>
+      val rows = Seq(
+        makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2003", "2003/09/01", "100.00"),
+        makeRow("v002", "PO2", "COMMITMENT", "AGY1", "08015", "2003", "2003/09/01", "30.00"))
+      writeFile(tempDir, "SortedJEFY03merged.csv", rows)
+      Files.write(tempDir.resolve("SortedJEFY03merged.csv.sha256"), ("0" * 64 + "\n").getBytes("UTF-8"))
+
+      val log = new java.io.ByteArrayOutputStream()
+      Console.withOut(new java.io.PrintStream(log)) {
+        CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> "2003"))
+      }
+      val out = log.toString("UTF-8")
+      assert(out.contains("files_read=1 "), s"receipt was read as a partition; got:\n$out")
+      assert(out.contains("rows_skipped_short=0 "), s"receipt row counted as short; got:\n$out")
+    }
+  }
+
   // ── Test 14: order guard stops processing ───────────────────────────────────
   test("CKBViews: an input out of engine-key order stops the step") {
     withTempDirectory("ckbv-orderguard-") { tempDir =>
