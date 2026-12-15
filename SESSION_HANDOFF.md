@@ -1,5 +1,86 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 08:27:35 AZT (UTC−07:00) — Bob: MONITORING session. The live Virginia run is single-worker in reporting; owner ordered the fix; next session reviews every commit 12-02 to 12-06. START HERE
+
+**Author: Bob. Session type: monitoring plus investigation. Direct observation unless marked.** This session edited a receipt under `data/test_evidence/view_e_launch_20261215/synthetic_40000/` and opened `docs/AIM_RUN_PLAN.md` (closed to development). It is a generation and investigation session and **must not build labels, cases, scorers or learners.** It wrote no Python. A subagent wrote uncompiled Scala (below).
+
+### 1. State right now (08:27 AZT)
+
+| Item | State |
+|---|---|
+| Synthetic 40,000-component run (build 9fc1386, expanded layout, 10 years) | Finished `synth_rc=0`, 19 min 26 s. 30 of 30 reconciliation rows PASS. Source pairs 3,696,406 = 3,696,406. `5v` read 7,392,812 rows in 146 s wall. Evidence committed in `4649319`. |
+| Virginia full run (build 9fc1386, legacy layout, years 03 to 16, 4 lanes) | **Live.** Started 03:44:51. Prep and all 14 chains finished rc=0 (last 06:46:15). The cross-year `5v` has run since 06:19:13: **one JVM, pid 8071, 75 to 85% of one core**. It started 06:19:13. At 08:27 it had run 2 h 08 min, 1 h 41 min of that after the last chain ended at 06:46:15. A tool pause skipped the clock from 05:02 to 07:40; the run itself stayed alive. No fail marker. 236 GiB free. Driver pid 94443, output `~/workspace/va_fresh_root/output_full`, driver log `/tmp/viewE_launch/virginia.driver.log` (ends `va_rc=<n>`). Dashboard watcher pid 4965. **Do not kill it** unless the owner says so. |
+| `5v` progress | Unknown. Output files not yet written (A, C, D and the final reduce come last). View D spill files were 47 at 08:06. The read position was never measured (two `lsof` attempts failed). Hypothesis only. |
+| Uncommitted | Subagent edit to `CKBViews.scala` and `CKBViewsSpec.scala` (event-record output, **never compiled or tested**), `docs/AIM_VIEW_CONTRACT.md` §6.4, `docs/EVENT_RECORD_OUTPUT_SCOPE_20261215.md`, receipt notes. Do not compile while the run is live. |
+
+### 2. What went wrong: parallelism was eliminated again
+
+The owner reorganized the flow over the previous week to remove the practices that had removed parallelism, and the FY2003 and FY2004 runs showed the speed. The owner expected this run to use that model. **It does not.**
+
+- `scripts/run_full_corpus.sh` `views_pass` runs one `run_pipeline.sh --steps 5v --viewInPaths <all years>`. That is `CKBViews.apply`, legacy profile, one JVM that k-way merges 14 merged SJE files by vendor-first engine key.
+- The ranges and report-sort worker path was deleted 2026-12-04 13:26 (commit `c41779d`, owner: "Delete the ranges path immediately"). That path was a **single process** that ran as a global barrier; it was the wrong architecture. The intended replacement is per-IPID-partition extract with an ordered reduce (plan S7/S8, `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`; `docs/CKB_LAYER_EXECUTION_MODEL.md` "Views Across IPID Partitions").
+- AGENTS.md "Preserve Parallelism" was added 2026-12-06 04:06 (`0db7a8a`), two days after the deletion. No session compared `run_full_corpus.sh` with the new rule.
+- The View E launch plan recorded the stage as "already a single-worker fan-in" and concluded E did not widen it. **Nobody approved the single worker.** I launched on "a full pass" authorization and carried the gap. My receipt's "26 to 34 minutes" was taken from `AIM_RUN_PLAN.md` §2a, whose Virginia rows are the Nov 11 and Nov 15 runs (`5v` wall 1,556 s, 1,701 s, 2,019 s). **The owner says those figures are not the model to return to.** Do not use them as the expectation for the partitioned model. I did not establish why the live `5v` is slower than 26 to 34 minutes. Candidates, none measured: more input rows per year, the tuple-order comparator of commit `345cae8` (the all-CH sort spec is read as strings in `compareKeys`), the View E code of `fc2eb3b`, memory pressure (42 MB free, 1.1 GB swap in use at 08:18). None is measured.
+
+**What exists for the fix (checked in code):**
+- `scripts/run_reporting.sh --partitionPlan FILE --lanes N`: one `5v` extract JVM per IPID range (`--ipidPartition i --ipidPartitionCount n`, `OpaqueIdRanges`), up to N at once, then one `5r` reduce with `--sortLanes`. It refuses multi-year expanded reporting without a plan unless `--allowSerial true` with owner approval.
+- `ReportingPass` requires `inputOrder == expanded-il` for `--ipidPartition`, and both `SortedJE*.csv` and `LDGR<yyyy>.csv` in the input directories.
+- `MonthlySegmentPosting`, `CcpRequest` and `MonthEndReconstruction` take `--ipidPartition` and `--rangeCount`. `run_pipeline.sh --monthlyJournalPartitions N` (1 to 64) requires **expanded layout and opaque monthly prep**. `run_annual_from_partitions.sh` and `ReportingPartitionRecovery` exist.
+- `run_full_corpus.sh` calls none of them in the launch path. `views_pass` has no partition plan, no `--lanes` for reporting.
+- The Dec 6 CCP timings (`data/test_evidence/ccp_20261206/*times.csv`) show a 2,000-component FY2036 to FY2037 fixture with 8 IPID partitions: per-cutoff reporting about 55 to 60 s. **I did not find the FY2003 and FY2004 partitioned run the owner means.** Next session: find it (handoffs 12-06 to 12-12, `session-run.tmp/` partition folders, `ipid-contract-reference-20261205`, `ccp-aim-*`) and take its wall times as the target.
+
+### 3. Second confusion: which synthetic layout is "the full corpus"
+
+I could not reconcile this from the records, and it needs the owner and a review, not a guess.
+
+- The 40,000-component synthetic run used `--ilLayout expanded` with an identity map. Virginia ran `--ilLayout legacy`. They are different invocations with different roots (receipt §5). AGENTS.md wants Virginia supplemented by synthetic, kept separate in provenance.
+- The partitioned reporting and partitioned posting paths were built for the **expanded layout with opaque IDs**. The legacy layout (Virginia as launched) has no partitioned reporting path. So the model the owner wants either needs Virginia run in the expanded/opaque layout, or the partition path extended to legacy. The records do not say which was intended for the full corpus.
+- Record at least this much for the review: (a) is Virginia to run expanded with the identity map (`session-run.tmp/phase1_identity_upgrade_v1/identity_map.csv`, committed copy `data/test_evidence/phase1_identity_upgrade_20261116/identity_map.csv`)? (b) The 12-12 FY03/FY04 exploration compared `legacy` and `opaque` arms. They differed by about 50 of 118,000 multi-instrument cells in FY03, so identity mode did not drive the earlier results. (c) The 12-06 monthly-partitioned runs `inline-controls-*` and `s3-corpus-fixture-20261205` were on expanded fixtures.
+- The owner's statement (2026-12-15 about 08:20, recorded by Bob): over the last week the effort was aimed at **one full corpus run**, with all of it reaching the full run, up to 12-06 and the days before. Bob did not find that this goal was written in one place that the 12-15 launch sessions read. `RESEARCH_ORIENTATION.md` and `STATUS.md` are required reading; check whether either says it.
+
+### 4. Owner orders this session (verbatim sense, 08:20 to 08:27 AZT)
+
+1. "We don't want to go back to the Nov. run." The partitioned, parallel model **is the only execution model to use again, whatever is added to it.** The FY2003 and FY2004 runs proved its speed.
+2. "We are going to fix this now, and prove it is fixed." The fix is to make the full corpus launch use per-partition reporting by vendor/IPID range, lanes wide.
+3. Write this entry. The next session reviews **every commit from about 12-02 to 12-06** and makes sure each was applied to **every script we will ever use again**.
+4. Earlier this session (03:50): retries for infrastructure faults approved; disk floor 50 GiB; commit evidence approved; Encoding design is a blind session, not this one; Python on committed outputs approved for Encoding; do not restart the live run. Next run with an event-level output was to follow it if it finished. **That plan is superseded by 1 to 3: no next run until the reporting model is fixed and proven.**
+
+### 5. What the next session does, in order
+
+1. **Read, do not run.** `RESEARCH_ORIENTATION.md`, `STATUS.md`, this entry, `AGENTS.md` (Preserve Parallelism and Launch Gate), `docs/CKB_LAYER_EXECUTION_MODEL.md` "Views Across IPID Partitions", `docs/implementation_plans/CORPUS_IDENTITY_AND_PARTITION_PLAN_2026-12-04.md`. It reads no generator or truth file (development rule).
+2. **Review every commit 2026-12-02 to 2026-12-06** (`git log --since=2026-12-02 --until=2026-12-07` gives 55). For each one, list what it changed in orchestration or Scala behavior, and test it against **every script used for a full or exploration run**: `run_full_corpus.sh`, `run_pipeline.sh`, `run_reporting.sh`, `explore_run.sh`, `run_annual_from_partitions.sh`, `run_monthly_*`, `run_ccp_*`, `run_phase2_*`, both dashboards, `write_canonical_evidence.sh`. Output: a table of commit, intent, scripts that should carry it, scripts that do, scripts that do not. Known examples to start from: `c41779d` (ranges path deleted, S7/S8 not built), `0db7a8a` (partition recovery, `--partitionPlan`, AGENTS.md rule, `run_annual_from_partitions.sh`), `821d774` (reuse of verified journal partitions), `65922fb` (expanded synthetic pipeline), `345cae8` (tuple-order key comparator in `CKBViews`).
+3. **Find the FY2003 and FY2004 partitioned run** the owner means and record its configuration, partition count, lanes, commit and wall times. That is the target and the template.
+4. **Decide the layout** with the owner (§3), then design the fix: per-IPID-partition `5v`/extract on committed posting output, ordered reduce, `--lanes` equal to slots, View E and (if wanted) the event-record output as partition-local outputs that the downstream merges in order. State the critical path and which jobs start when each partition commits (AGENTS.md "Elapsed Time").
+5. **Prove it**: a bounded fixture with a case that must fail, controls unchanged against the single-JVM output on the same inputs, then comparable wall-clock. Label any speed-up unmeasured until timed.
+6. **Add a launch gate**: `run_full_corpus.sh` must refuse (or print a blocking line and exit) when any stage runs on one worker without a recorded owner approval. Receipt template gets a "workers per stage" table.
+7. Only then compile and test the uncommitted event-record Scala, decide whether it joins the partitioned path, and plan the next run.
+
+### 6. Do not
+
+- Kill pid 8071 or the driver. Do not compile with `sbt` while it runs (4 CPUs, 16 GB, swap in use).
+- Reuse the 26 to 34 minute figure. It is withdrawn in `LAUNCH_RECEIPT_DRAFT.md` §8.
+- Start another corpus run on build 9fc1386 before the fix.
+- Treat the synthetic 40,000 run as the full corpus. It is a rehearsal of the expanded layout on 3.7% of Virginia scale.
+
+### 7. What I did not verify
+
+The `5v` read position and ETA. Why `5v` is slower than the Nov figures. Whether the legacy layout can use `--ipidPartition`. Where the FY2003/FY2004 partitioned run is. Whether `RESEARCH_ORIENTATION.md` states the single-full-run goal. Each is open.
+
+## 2026-12-15 03:53 AZT (UTC−07:00) — Bob: MONITORING session, owner standing orders, Virginia run live
+
+**Author: Bob. Session type: monitoring (did not open `docs/restricted/`, the closed config or truth sidecars; wrote no Python).** Owner answers, in session at about 03:50 AZT, to the seven questions in this session. Bob's wording of each, with limits marked as Bob's.
+
+1. **Retries: approved, more than one.** "Keep going if you can." Bob's limit: retry **infrastructure faults** (sbt boot-socket collision, killed process, machine sleep). A failed financial or reconciliation control (`*.fail` marker from a control, `corpus_end_FAILED`, a non-PASS row) is **not retried**: stop, read the log, report. Bob's cap of three attempts per step is Bob's own, not the owner's.
+2. **Disk floor: 50 GiB free.** Stop below it.
+3. **Commit evidence: approved** (receipts and CSVs under `data/test_evidence/`, never `session-run.tmp/` or generated inputs). Done for the synthetic run in `4649319`.
+4. **MILM Encoding design and build is NOT for the launching or monitoring session.** Owner agreed with the blindness rule. A separate blind session does it.
+5. **Python for Encoding training and evaluation: standing approval**, post-engine, not timed, on committed outputs. It does not cover launch, monitoring or engine work. State why Scala cannot do it before each script (`MILM_ENCODING_PLAN.md` item 2).
+6. **Event-level data.** Owner: not a new pass if it is MILM processing after this run. Bob's reading, for the owner to correct: anything built from **committed outputs of this run** (View E, the views, instrument ledgers) is not a new pass and is covered. **Option B of `MILM_ENCODING_PLAN.md` (event records from the merged SJE) rereads transaction detail, so it stays a new physical pass** and needs a pass-plan entry. Not recorded as approved.
+7. **Post-run sequence: do all of it that can be done:** read controls, compare passes to the pass plan, update the receipt, commit evidence.
+
+**Live run:** Virginia full corpus, years 03–16, build 9fc1386, started 03:44:51 AZT (driver pid 94443; `/tmp/viewE_launch/virginia.driver.log` ends with `va_rc=<n>`; logs `~/workspace/va_fresh_logs/`; output `~/workspace/va_fresh_root/output_full`). At 03:51: no fail marker, 414 GiB free, 11 GB written. A failed first attempt (03:43:10) is in `~/workspace/va_fresh_root/aborted_20261215_034310/`; see `LAUNCH_RECEIPT_DRAFT.md` §8. Dashboard watcher pid 4965 is on the Virginia paths.
+
+
 
 ## 2026-12-15 03:40 AZT (UTC−07:00) — Bob: GENERATION + INVESTIGATION session, View E launch, synthetic run live
 
