@@ -257,7 +257,8 @@ append_process() {
       output_rows="$(( $(file_data_rows "$OUT_PATH/view_monthly_order_volume.csv") \
                       + $(file_data_rows "$OUT_PATH/view_vendor_year_survival.csv") \
                       + $(file_data_rows "$OUT_PATH/view_agency_year_commodity_mix.csv") \
-                      + $(file_data_rows "$OUT_PATH/view_agency_year_payment_totals.csv") ))"
+                      + $(file_data_rows "$OUT_PATH/view_agency_year_payment_totals.csv") \
+                      + $(file_data_rows "$OUT_PATH/view_vendor_year_events.csv") ))"
       ;;
     6)
       input_file="$OUT_PATH/LDGR20${short_year}.csv"
@@ -395,7 +396,8 @@ append_process() {
         view_monthly_order_volume.csv \
         view_vendor_year_survival.csv \
         view_agency_year_commodity_mix.csv \
-        view_agency_year_payment_totals.csv; do
+        view_agency_year_payment_totals.csv \
+        view_vendor_year_events.csv; do
       local vpath="$OUT_PATH/$view_file"
       local vname="${view_file%.csv}_fy${short_year}"
       [[ -f "$vpath" ]] && append_partition "$vname" "analytical_view" "05-perspectives" \

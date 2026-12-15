@@ -1,5 +1,8 @@
 # Track D: Primary research experiment
 
+**2026-12-15 00:36 AZT — View E implemented and unit-tested; not yet run on a fixture.** Development session. `view_vendor_year_events.csv` is written by the existing posting-side `5v` pass (no new physical pass), with in-process controls and receipt counts. `sbt test`: 436 passed, 0 failed. Launch plan and the one bounded exercise awaiting owner approval: [`docs/VIEW_E_LAUNCH_PLAN.md`](../../docs/VIEW_E_LAUNCH_PLAN.md). Nothing is authorized to launch.
+
+
 **2026-12-14 15:30 AZT — Encoding synthetic generator built and run through the engine on a bounded fixture.** Profile `component-variability-v3` (2,000 components, FY2031–FY2040) passed source checks, the expanded-layout engine pass and its controls; v2 output is byte-identical. Generation-session detail is in the closed `docs/restricted/` page, so a blind session must not open it. Not done: View E, a full-scale run, manifest verification of a full corpus. Nothing is authorized to launch. See the [handoff](../../SESSION_HANDOFF.md) and [data design §8](../../docs/MILM_ENCODING_DATA_DESIGN.md).
 
 **2026-12-14 10:43 AZT — Substrate close-out pending with Bob.** The [handoff](../../SESSION_HANDOFF.md) corrects the missing-interval claim and gives the evidence for the close-out. Encoding remains open. No new experiment was run.

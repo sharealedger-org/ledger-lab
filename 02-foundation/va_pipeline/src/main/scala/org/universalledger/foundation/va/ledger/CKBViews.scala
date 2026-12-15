@@ -100,16 +100,33 @@ package org.universalledger.foundation.va.ledger
 //        fund_id = transCenterID (col 13); populated on payment rows.
 //        object_code = transProjectID (col 14); populated on payment rows.
 //
-//    PLANNED, NOT IMPLEMENTED (AIM generator v3; owner approved the events view 2026-12-10; the other two
-//    are a draft menu awaiting owner review).  Design: docs/AIM_VIEW_CONTRACT.md §6.
-//    All three are keyed on Virginia fiscal year (virginiaFiscalYear), not on the raw column-22 value, so a
-//    monthly run does not turn them into month-grain tables as View B and View C are.  Event definition is
-//    the View B definition (COMMITMENT debit rows).  No truth fields and no arrival-delay column.
-//      View E  view_vendor_year_events.csv        (vendor, fiscal_year): compact and wide column sets
+//    View E  view_vendor_year_events.csv  (IMPLEMENTED 2026-12-15; owner approved 2026-12-10)
+//      Design: docs/AIM_VIEW_CONTRACT.md §6.1.  Key (vendor_id, fiscal_year) where fiscal_year is the
+//      VIRGINIA fiscal year (virginiaFiscalYear of column 22), so a monthly run does not make this a
+//      month-grain table as View B is.  Event definition is the View B definition (COMMITMENT debit rows).
+//      Task-agnostic, no truth fields, no population label, no arrival-delay column.
+//      cols (37): vendor_id, vendor_surrogate_key, fiscal_year, event_count, total_amount, mean_line_amount,
+//             stddev_line_amount (population, 4 dp), largest_line_share (4 dp), active_month_count,
+//             first_active_month, last_active_month (fiscal months, July = 1),
+//             prior_year_event_count, prior_year_total,
+//             m01_count..m12_count, m01_amount..m12_amount (fiscal-month order, July = m01).
+//      prior_year_*: the previous Virginia fiscal year's row; EMPTY for the vendor's first year in the input
+//             (so "new" is distinguishable); "0" when the vendor has an earlier year but no events in the
+//             immediately preceding one.  "First year" means first year in the files read by this pass.
+//      Fiscal month comes from the transaction date (deriveFiscalMonth, as View A); an unreadable date falls
+//             back to the month in a YYYY/MM column 22, else January, and is counted in events_month_fallback.
+//      An event whose column 22 maps to no Virginia fiscal year is excluded from E and counted in
+//             events_excluded_unknown_fy; control 1 includes it so nothing is lost silently.
+//      Controls enforced in-process (the step stops on failure): (1) E total + excluded total == sum of
+//             View B total_amount; (3) E rows == distinct (vendor, Virginia fiscal year) pairs counted from
+//             the per-vendor fiscal-year map.  (2) month columns sum to the compact totals by construction.
+//             Controls 4 and 5 of the contract apply to the draft agency views and to the evaluation step.
+//      State: one vendor key group (like View B); no new sort, no new detail read, no new physical pass.
+//
+//    PLANNED, NOT IMPLEMENTED (draft menu awaiting owner review).  Design: docs/AIM_VIEW_CONTRACT.md §6.
 //      View F  view_agency_year_events.csv        (agency, fiscal_year)
 //      View G  view_agency_class_year_mix.csv     (agency, nigp_class_3digit, fiscal_year)
-//    Same pass and same ordering as A–D: no new sort and no new detail read.  Until implemented, the
-//    "four view files" statements in this header remain the accurate description of the code.
+//    They would use the same pass and ordering as A–E.  Until implemented, this header describes the code.
 //
 //    Materialization: one merge pass, no spill.  Views A, C, D are bounded maps over their declared keys;
 //    View B is streamed per vendor key group.  The completed-vendor set used by the split-group guard is
@@ -117,7 +134,8 @@ package org.universalledger.foundation.va.ledger
 //
 //    Controls emitted:
 //      RESULT step=5v year=... rc=0 records_read=N rows_skipped_short=N files_read=N
-//             view_monthly=N view_vendor=N view_agency_commodity=N view_agency_payment=N elapsed_s=N
+//             view_monthly=N view_vendor=N view_agency_commodity=N view_agency_payment=N
+//             view_events=N events_excluded_unknown_fy=N events_month_fallback=N events_total=X elapsed_s=N
 //      RESOURCE step=5v year=... jvm_heap_bytes=N
 //
 //  Canonical state vs analytical output: these files are analytical outputs only.
@@ -181,6 +199,34 @@ object CKBViews {
   // View D: agency-year payment totals
   //   key: (agency, fiscalYear, fundId, objectCode)
   private case class AgencyPaymentAcc(var totalAmt: BigDecimal = 0, var paymentCount: Long = 0L)
+
+  // View E: vendor-year events — lives only while its vendor key group is open
+  //   key: Virginia fiscal year within the current vendor.  Holds both column sets of the view
+  //   (compact summary and the 12-month wide profile, July = index 0).
+  private final class EventYearAcc {
+    var count:  Long       = 0L
+    var total:  BigDecimal = BigDecimal(0)
+    var sumSq:  BigDecimal = BigDecimal(0)
+    var maxAmt: BigDecimal = BigDecimal(0)
+    val monthCount: Array[Long]       = new Array[Long](12)
+    val monthAmt:   Array[BigDecimal] = Array.fill(12)(BigDecimal(0))
+
+    def add(amt: BigDecimal, fiscalMonth: Int): Unit = {
+      count += 1
+      total += amt
+      sumSq += amt * amt
+      if (amt > maxAmt) maxAmt = amt
+      monthCount(fiscalMonth - 1) += 1
+      monthAmt(fiscalMonth - 1)   += amt
+    }
+  }
+
+  private val ViewEHeader: String =
+    "vendor_id,vendor_surrogate_key,fiscal_year,event_count,total_amount,mean_line_amount," +
+    "stddev_line_amount,largest_line_share,active_month_count,first_active_month,last_active_month," +
+    "prior_year_event_count,prior_year_total," +
+    (1 to 12).map(m => f"m$m%02d_count").mkString(",") + "," +
+    (1 to 12).map(m => f"m$m%02d_amount").mkString(",")
 
   // One open input of the k-way merge
   private final class MergeInput(val file: File, val reader: BufferedReader) {
@@ -250,9 +296,20 @@ object CKBViews {
     val viewCFile = new File(outPath, "view_agency_year_commodity_mix.csv")
     val viewDFile = new File(outPath, "view_agency_year_payment_totals.csv")
 
+    val viewEFile = new File(outPath, "view_vendor_year_events.csv")
+
     var totalRecordsRead = 0L
     var rowsSkippedShort = 0L
     var nVendor          = 0L
+
+    // View E counters and control inputs (docs/AIM_VIEW_CONTRACT.md §7)
+    var nEvents             = 0L          // rows written to View E
+    var expectedEventRows   = 0L          // distinct (vendor, Virginia fiscal year) pairs, counted from View B's own map
+    var eventsTotal         = BigDecimal(0)
+    var excludedEvents      = 0L          // COMMITMENT debit rows whose column 22 maps to no Virginia fiscal year
+    var excludedTotal       = BigDecimal(0)
+    var monthFallbacks      = 0L          // events whose fiscal month could not be read from the date
+    var survivalTotal       = BigDecimal(0)  // sum of total_amount written to View B
 
     def flushViewDSpill(): Unit = {
       if (paymentMap.nonEmpty) {
@@ -277,7 +334,9 @@ object CKBViews {
     }
 
     val writerB = new PrintWriter(viewBFile)
+    val writerE = new PrintWriter(viewEFile)
     try {
+      writerE.println(ViewEHeader)
       writerB.println(
         "vendor_id,vendor_surrogate_key,fiscal_year,first_order_year,present_next_year," +
         "total_amount,po_count,nigp_class_modal,agency_count,distinct_nigp_classes"
@@ -317,9 +376,12 @@ object CKBViews {
       val groupYears   = mutable.HashMap[String, VendorYearAcc]()
       val groupNormFy  = mutable.HashMap[String, Int]()            // raw col-22 -> Virginia fiscal year
       val groupTouched = mutable.HashSet[(String, String, String)]()  // View C keys touched by this vendor
+      val groupEvents  = mutable.HashMap[Int, EventYearAcc]()          // View E, by Virginia fiscal year
 
       def closeGroup(): Unit = {
         val normFys = groupNormFy.values.toSeq
+        expectedEventRows += normFys.filter(_ >= 0).toSet.size
+        writeEventRows(curVendor, groupEvents)
         for ((fy, acc) <- groupYears.toSeq.sortBy(_._1)) {
           val thisFy          = groupNormFy.getOrElse(fy, -1)
           val presentNextYear = if (normFys.exists(_ > thisFy)) 1 else 0
@@ -330,10 +392,42 @@ object CKBViews {
             s"${acc.totalAmt},${acc.poCount},$modalClass,${acc.agencySet.size},${acc.nigpClassFreq.size}"
           )
           nVendor += 1
+          survivalTotal += acc.totalAmt
         }
         groupTouched.foreach(k => commodityMap(k).vendorCount += 1)
         completed += curVendor
-        groupYears.clear(); groupNormFy.clear(); groupTouched.clear()
+        groupYears.clear(); groupNormFy.clear(); groupTouched.clear(); groupEvents.clear()
+      }
+
+      // View E rows for one closed vendor group: fiscal years ascending.  Prior-year values are the
+      // previous Virginia fiscal year's row; empty for the vendor's first year in the corpus; zero
+      // when the vendor has an earlier year but no events in the immediately preceding one.
+      def writeEventRows(vendor: String, years: mutable.HashMap[Int, EventYearAcc]): Unit = {
+        if (years.isEmpty) return
+        val ordered   = years.toSeq.sortBy(_._1)
+        val firstYear = ordered.head._1
+        val surrogate = vendorSurrogateKey(vendor)
+        for ((fy, acc) <- ordered) {
+          val (priorCount, priorTotal) = years.get(fy - 1) match {
+            case Some(p)                  => (p.count.toString, p.total.toString)
+            case None if fy > firstYear   => ("0", "0")
+            case None                     => ("", "")
+          }
+          val scale4     = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
+          val n          = BigDecimal(acc.count)
+          val mean       = scale4(acc.total / n)
+          val variance   = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
+          val stddev     = scale4(BigDecimal(math.sqrt(variance.toDouble)))
+          val share      = if (acc.total > BigDecimal(0)) scale4(acc.maxAmt / acc.total).toString else ""
+          val active     = acc.monthCount.indices.filter(i => acc.monthCount(i) > 0)
+          writerE.println(
+            s"$vendor,$surrogate,$fy,${acc.count},${acc.total},$mean,$stddev,$share," +
+            s"${active.size},${active.head + 1},${active.last + 1},$priorCount,$priorTotal," +
+            acc.monthCount.mkString(",") + "," + acc.monthAmt.mkString(",")
+          )
+          nEvents += 1
+          eventsTotal += acc.total
+        }
       }
 
       while (pq.nonEmpty) {
@@ -390,6 +484,17 @@ object CKBViews {
             accB.agencySet += agency
             if (!groupNormFy.contains(fiscYear)) groupNormFy(fiscYear) = virginiaFiscalYear(fiscYear)
 
+            // ── View E: vendor-year events, keyed on the Virginia fiscal year ──
+            val vaFy = groupNormFy(fiscYear)
+            if (vaFy < 0) {
+              excludedEvents += 1
+              excludedTotal  += amt
+            } else {
+              val (fiscalMonth, fellBack) = fiscalMonthIndex(transDate, fiscYear)
+              if (fellBack) monthFallbacks += 1
+              groupEvents.getOrElseUpdate(vaFy, new EventYearAcc).add(amt, fiscalMonth)
+            }
+
             // ── View C: agency-year commodity mix ─────────────────────────
             val keyC = (agency, fiscYear, nigp3)
             val accC = commodityMap.getOrElseUpdate(keyC, AgencyCommodityAcc())
@@ -417,8 +522,12 @@ object CKBViews {
       if (curVendor != null) closeGroup()
     } finally {
       writerB.close()
+      writerE.close()
       inputs.foreach(i => try i.reader.close() catch { case _: Exception => })
     }
+
+    // View E controls (AIM_VIEW_CONTRACT §7 controls 1 and 3); the step stops on a failure.
+    checkEventsViewControls(eventsTotal, excludedTotal, survivalTotal, nEvents, expectedEventRows)
 
     // ── Write the bounded views ────────────────────────────────────────────
     // View A
@@ -552,9 +661,10 @@ object CKBViews {
     println(s"Rows skipped (short): $rowsSkippedShort")
     println(s"View A rows (monthly order volume)      : $nMonthly")
     println(s"View B rows (vendor-year survival)      : $nVendor")
+    println(s"View E rows (vendor-year events)        : $nEvents")
     println(s"View C rows (agency-year commodity mix) : $nCommodity")
     println(s"View D rows (agency-year payments)      : $nPayment")
-    println(s"RESULT step=5v year=$yearStr rc=0 records_read=$totalRecordsRead rows_skipped_short=$rowsSkippedShort files_read=${jeFiles.size} view_monthly=$nMonthly view_vendor=$nVendor view_agency_commodity=$nCommodity view_agency_payment=$nPayment elapsed_s=$elapsedS aggregation_buffer_peak_keys=$peakViewDKeys buffer_overflow=${viewDSpillFiles.nonEmpty} partial_aggregate_rows=$finalReduceRows final_reduce_rows=$finalReduceRows final_reduce_seconds=$finalReduceSeconds reduction_ratio=${"%.4f".format(reductionRatio)}")
+    println(s"RESULT step=5v year=$yearStr rc=0 records_read=$totalRecordsRead rows_skipped_short=$rowsSkippedShort files_read=${jeFiles.size} view_monthly=$nMonthly view_vendor=$nVendor view_agency_commodity=$nCommodity view_agency_payment=$nPayment view_events=$nEvents events_excluded_unknown_fy=$excludedEvents events_month_fallback=$monthFallbacks events_total=$eventsTotal elapsed_s=$elapsedS aggregation_buffer_peak_keys=$peakViewDKeys buffer_overflow=${viewDSpillFiles.nonEmpty} partial_aggregate_rows=$finalReduceRows final_reduce_rows=$finalReduceRows final_reduce_seconds=$finalReduceSeconds reduction_ratio=${"%.4f".format(reductionRatio)}")
     println(s"RESOURCE step=5v year=$yearStr jvm_heap_bytes=$peakRss")
     println("Process End Time: " + Calendar.getInstance.getTime)
     println("*" * 100)
@@ -566,6 +676,45 @@ object CKBViews {
     val candidates = if (specParam.nonEmpty) Seq(specParam) else Seq.empty[String]
     val defaults   = Seq("../sort_specs/SortedJE.sortspec", "../../sort_specs/SortedJE.sortspec")
     (candidates ++ defaults).find(p => new File(p).exists()).getOrElse(defaults.head)
+  }
+
+  // ── View E controls ─────────────────────────────────────────────────────────
+  //
+  //  Control 1: View E's total plus the total of events that carry no Virginia fiscal year equals the
+  //             sum of View B's total_amount (both accumulate the same COMMITMENT debit rows).  The
+  //             excluded part is reported in RESULT and is expected to be zero in a launch run.
+  //  Control 3: View E's row count equals the number of distinct (vendor, Virginia fiscal year) pairs,
+  //             counted from View B's own per-vendor map.
+  //  Control 2 (months sum to the compact totals) holds by construction: both come from the same accumulator.
+  private[ledger] def checkEventsViewControls(
+    eventsTotal: BigDecimal, excludedTotal: BigDecimal, survivalTotal: BigDecimal,
+    eventRows: Long, expectedRows: Long
+  ): Unit = {
+    if (eventsTotal + excludedTotal != survivalTotal)
+      throw new IllegalStateException(
+        s"5v View E control 1 failed: events total $eventsTotal + excluded $excludedTotal != View B total $survivalTotal")
+    if (eventRows != expectedRows)
+      throw new IllegalStateException(
+        s"5v View E control 3 failed: $eventRows rows written, $expectedRows distinct (vendor, Virginia fiscal year) pairs")
+  }
+
+  // ── Fiscal month (July = 1 … June = 12) for View E's monthly profile ───────
+  //
+  //  The month comes from the transaction date through deriveFiscalMonth (the View A definition).  When the
+  //  date is unreadable the month of a "YYYY/MM" column 22 is used, else January; either way `fellBack`
+  //  is true so the count is visible in RESULT.
+  private val YearMonthParts = """\d{4}/(\d{2})""".r
+
+  private[ledger] def fiscalMonthIndex(transDate: String, fiscYear: String): (Int, Boolean) = {
+    val probe     = deriveFiscalMonth(transDate, "?")
+    val dateFails = probe == "?/01"
+    val ym        = if (dateFails) fiscYear else probe
+    val month = ym match {
+      case YearMonthParts(mm) if mm.toInt >= 1 && mm.toInt <= 12 => Some(mm.toInt)
+      case _                                                      => None
+    }
+    val m = month.getOrElse(1)
+    (((m + 5) % 12) + 1, dateFails || month.isEmpty)
   }
 
   // ── Virginia fiscal year (July–June) for the present_next_year flag only ───

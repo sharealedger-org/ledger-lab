@@ -913,16 +913,17 @@ run_step() {
       [[ -n "$records_written" ]] || records_written=$(echo "$out" | grep -i "Ledger Records Written:" | tail -1 | grep -oE '[0-9]+' | tail -1 || echo "?")
       ;;
     5v)
-      # Step 5v writes four view files; capture per-view row counts from the RESULT line
+      # Step 5v writes five view files (A, B, C, D and the events view E); capture per-view row counts
       result_line_5v=$(echo "$out" | grep -E "RESULT step=5v " | tail -1 || true)
       records_read=$(printf '%s\n' "$result_line_5v" | sed -nE 's/.*records_read=([0-9]+).*/\1/p' | tail -1)
       [[ -n "$records_read" ]] || records_read="?"
-      # Represent total view rows written as sum of all four view file counts
+      # Represent total view rows written as sum of all view file counts
       view_a=$(count_data_rows "$OUT_PATH/view_monthly_order_volume.csv")
       view_b=$(count_data_rows "$OUT_PATH/view_vendor_year_survival.csv")
       view_c=$(count_data_rows "$OUT_PATH/view_agency_year_commodity_mix.csv")
       view_d=$(count_data_rows "$OUT_PATH/view_agency_year_payment_totals.csv")
-      records_written=$(( view_a + view_b + view_c + view_d ))
+      view_e=$(count_data_rows "$OUT_PATH/view_vendor_year_events.csv")
+      records_written=$(( view_a + view_b + view_c + view_d + view_e ))
       ;;
     20)
       # GLPost: extract records_read and records_written from RESULT line

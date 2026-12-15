@@ -1,5 +1,11 @@
 # Ledger Lab: Status (read this first)
 
+**2026-12-15 00:39 AZT — Owner authorized a full corpus pass for the updated MILM work** (recorded in [`VIEW_E_LAUNCH_PLAN.md` §6](docs/VIEW_E_LAUNCH_PLAN.md)). The launch gates still apply: manifest verification, a bounded fixture run with a must-fail case, and the population and synthetic-scale question. Run it in a new session. Nothing has been launched.
+
+
+
+**2026-12-15 00:36 AZT — View E implemented (development session).** `view_vendor_year_events.csv` (vendor × Virginia fiscal year, 37 columns) is written by the existing posting-side `5v` pass with in-process controls 1 and 3, a must-fail test and receipt counts. `sbt test`: 436 passed, 0 failed. No fixture or corpus run yet, no new physical pass, nothing authorized to launch. Launch plan, pass-plan entry and one bounded exercise awaiting owner approval: [`docs/VIEW_E_LAUNCH_PLAN.md`](docs/VIEW_E_LAUNCH_PLAN.md).
+
 ## Current checkpoint
 
 **2026-12-14 15:30 AZT — Encoding synthetic generator built and run through the engine on a bounded fixture.** Profile `component-variability-v3` (2,000 components, FY2031–FY2040) passed source checks, the expanded-layout engine pass and its controls; v2 output is byte-identical. Generation-session detail is in the closed `docs/restricted/` page, so a blind session must not open it. Not done: View E, a full-scale run, manifest verification of a full corpus. Nothing is authorized to launch. See the [handoff](SESSION_HANDOFF.md) and [data design §8](docs/MILM_ENCODING_DATA_DESIGN.md).
