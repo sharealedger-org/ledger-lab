@@ -147,11 +147,67 @@ audit is run in this session or another depends on context.
    corpus may be larger (up to about 30% more rows). The preflight needs a measured minimum, not a guess.
 5. **Windows and CI.** The driver is Bash for macOS and Linux only, consistent with AGENTS.md.
 
+## 6a. Work item A result: the partition-commit contract (read 2026-12-15 10:44 AZT, Bob)
+
+Read: `run_annual_from_partitions.sh`, `run_reporting.sh`, `run_monthly_segment_posting.sh`, `run_monthly_cutoff_reporting.sh`,
+`run_ccp_pilot.sh` (lines 1 to 150), `ReportingPartitionRecovery.scala`, `MonthlyJournalSegments.scala`, `MonthlySegmentPosting.scala`,
+`ExpandedJournalPartitions.scala`, `ReportingPass.scala` (head), `ReportingSupport.scala` (`ReportingReduce`), `LedgerApp.scala` (dispatch).
+Not run. These are findings from the code.
+
+**1. A per-partition commit exists and is written at three places.**
+- *Journal segments, at prep (step `2m`):* `run_pipeline.sh --monthlyJournalPartitions N` makes `2m` write
+  `<range>/<month>/FY<yy>/SortedJEFY<yy>merged.csv` with a SHA-256 sidecar, then publishes `monthly_journal/partitions.csv` by atomic move
+  (`MonthlyJournalSegments`). Requires opaque identity, expanded layout and monthly granularity, steps exactly `ttl,2p,2m`.
+- *Posting, per range:* `run_monthly_segment_posting.sh OUT CATALOGS FROM UNTIL RANGES LANES` runs one `MonthlySegmentPosting` JVM per IPID range
+  through `xargs -P lanes`. Each range validates its journal receipts, posts month by month and writes `<range>/<month>/metrics/run_manifest.csv`
+  (`status complete`) plus `posted_months.csv`, then atomically moves its directory. **Posting is parallel across ranges.** A batch's `STATUS`
+  file reads `complete` only after every range finishes.
+- *Extract, per range:* `run_reporting.sh --partitionPlan FILE --lanes N` runs one `5v` extract per plan line (`--ipidPartition id --ipidPartitionCount N`),
+  at most `lanes` at a time, each writing `EXTRACT_COMPLETE` under `partitions/<id>/` (`ReportingPass.scala:593`).
+
+**2. What an extract needs to start.** `run_reporting.sh` checks that every input directory has `metrics/run_manifest.csv` with status
+`complete` (lines 85 to 93). `run_monthly_cutoff_reporting.sh` builds the plan from each range's `posted_months.csv` and each month's `run_manifest.csv`.
+So the commit that matters is per range and per month: range *p* can be extracted when range *p*'s months are committed. Nothing in the extract
+needs range *q*.
+
+**3. What is not per partition today (the barriers):**
+- `run_monthly_cutoff_reporting.sh` requires each batch's `STATUS == complete` (line 24), which is the whole batch, all ranges.
+- `run_reporting.sh` takes the plan whole: it starts partition 0 up to *lanes* at a time, and it does so only after the plan file exists.
+  It does not wait for or poll anything. The plan is complete when it starts.
+- `ReportingReduce` (`--step 5r`) requires every `EXTRACT_COMPLETE` before it begins and writes `PARTITION_SORTS_READY` and per-partition
+  `sort-<i>.started/.complete` markers. Its sort phase already runs the per-partition sorts on up to `--sortLanes` threads, then one merge.
+
+**So the owner's decision (extract per IPID partition in parallel) is already how `run_reporting.sh` works, and the contract it needs
+(per range and per month `run_manifest.csv`) already exists. The one global barrier before extract is the batch-level `STATUS`, plus
+`run_reporting.sh` waiting for its whole plan.** Starting a range's extract as soon as that range's posting commits would mean replacing the
+batch check by a per-range check. That is orchestration only; I have not designed it or tested it.
+
+**4. Finding that changes the plan: the partitioned path does not write the vendor views.**
+`CKBViews.apply` sends `reportProfile=expanded` to `ReportingPass` (line 317), and `ReportingPass` writes AIM feature files
+(`movement_history.csv`, `balance_history.csv`, `aim_*.csv`, `relationships.csv`, ...) and the spill that `ReportingReduce` turns into
+`cross_vendor_totals.csv`. A search of the Scala sources shows `view_*.csv` names only in `CKBViews` itself, and in no other file.
+So Views A to G and the event records are written only by the legacy single-pass `5v`, not by the partitioned extract.
+
+Consequence for stages 6 and 7: the delivery classes in §3a are the right target, but **today there is nothing in the partitioned path to
+deliver for Views A to G**. To get them partition-parallel the extract (`ReportingPass --ipidPartition`) must write them. I have not read all of
+`ReportingPass` and did not check whether it computes any view equivalent.
+
+**5. What the findings imply for the build order:**
+1. Views B and E and the event records are keyed by vendor, so each partition's extract can write its own file and no reduce is needed (class 3).
+   That needs `CKBViews` logic added to the partitioned extract, or a call into it per partition.
+2. Views A, C, D, F and G cross vendors. Each extract writes partials to a spill and `ReportingReduce` sorts and combines them, as it does today for
+   `cross_vendor_totals.csv`. `ReportingReduce` is single-purpose (one totals file); it would need to accept the view partials. The F and G
+   prior-year and first-time columns are computed in that reduce.
+3. This is new Scala in the engine path and **counts as a physical-pass accounting item under the AGENTS.md Corpus Launch Gate**: no new pass is
+   created if the views are computed during the extract's existing read, but that must be shown in the pass plan before launch.
+
 ## 7. Work order (extends enriched plan §7)
 
 | # | Work | Needs |
 |---|---|---|
-| A | Read `run_annual_from_partitions.sh`, `run_reporting.sh`, `ReportingPartitionRecovery.scala` for the partition-commit contract; answer question 1 | none |
+| A | **Done 2026-12-15 (§6a).** Partition-commit contract read; question 1 answered. | none |
+| A2 | **New (from §6a finding 4).** Carry Views A to G and the event records in the partitioned path: per-partition extract writes B, E and event records; partials for A, C, D, F, G feed a reduce that computes F/G prior-year and first-time columns. Needs a read of all of `ReportingPass` first, then a design reviewed with the pass plan | A |
+| A3 | Replace the batch-level `STATUS == complete` check in `run_monthly_cutoff_reporting.sh` with a per-range check, so a range's extract starts when that range's months commit. Orchestration only | A |
 | B | Write the stage and receipt contract (`docs/` page) and the profile file format | A |
 | C | Build `scripts/run_unattended.sh` for stages 0, 1, 4, 5, 6, 7 on the existing machinery, with the dashboard `VA_RUN_ROOT` support; test on `run_repo_fixture_smoke_test.sh`-sized data with a must-fail case | B |
 | D | Build the enrichment stages 2 and 3 (enriched plan §7 item 5) and plug them in | C |

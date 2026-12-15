@@ -1,5 +1,15 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 10:46 AZT (UTC−07:00) — Bob: work item A done; the partitioned path does not write the vendor views (mode 1 session)
+
+Read the partition-commit contract (list of files in [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md) §6a). Findings from the code, nothing run:
+- A per-range, per-month commit exists (`run_manifest.csv` `status complete`, `posted_months.csv`, `EXTRACT_COMPLETE`), and posting and extract already run one JVM per IPID range through `xargs -P` and a lane loop. The owner's rule (extract per IPID partition in parallel) matches how `run_reporting.sh --partitionPlan` works.
+- Global barriers before extract: the batch `STATUS == complete` check in `run_monthly_cutoff_reporting.sh` line 24, and `run_reporting.sh` taking the whole plan at start. `ReportingReduce` needs every `EXTRACT_COMPLETE`, as expected for a reduce.
+- **Views A to G and the event records are written only by the legacy single-pass `5v` (`CKBViews`).** `CKBViews.apply` hands `reportProfile=expanded` to `ReportingPass`, which writes AIM feature files and a spill for `cross_vendor_totals.csv`; no other source file writes a `view_*.csv`. The partitioned path therefore has nothing to deliver for the views yet. This is new work item A2; it needs a read of all of `ReportingPass`, a design and a pass-plan entry (AGENTS.md Corpus Launch Gate).
+- The 12-06 `paper1-monthly-40000` rehearsal's own driver is not in `scripts/`; `run_ccp_pilot.sh` is the nearest committed driver that calls `--monthlyJournalPartitions`, `run_monthly_segment_posting.sh` and `run_monthly_cutoff_reporting.sh`. I read lines 1 to 150 of it only.
+
+**Not done:** A2, A3, B to F. Not read: the rest of `run_ccp_pilot.sh`, all of `ReportingPass`.
+
 ## 2026-12-15 10:40 AZT (UTC−07:00) — Bob: owner decisions on extract start and the parallelism test (mode 1 session)
 
 **Owner decisions:** (1) extracts start in parallel, one per IPID partition, with each thread's output committed as its own file and the set (or the sort and reduce over the set) forming the view. Reason given: GenevaERS once wrote all threads to consolidated extract files and lost much CPU waiting on the writes; it has moved toward managing the files instead. (2) The existing smoke test stays; a second multi-year parallelism test is added, data source my choice. (3) The audit is the next session. Plan updated: [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md) §3a, §3b, §6.
