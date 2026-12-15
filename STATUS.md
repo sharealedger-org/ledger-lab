@@ -2,6 +2,8 @@
 
 ## Current checkpoint
 
+**2026-12-14 15:30 AZT — Encoding synthetic generator built and run through the engine on a bounded fixture.** Profile `component-variability-v3` (2,000 components, FY2031–FY2040) passed source checks, the expanded-layout engine pass and its controls; v2 output is byte-identical. Generation-session detail is in the closed `docs/restricted/` page, so a blind session must not open it. Not done: View E, a full-scale run, manifest verification of a full corpus. Nothing is authorized to launch. See the [handoff](SESSION_HANDOFF.md) and [data design §8](docs/MILM_ENCODING_DATA_DESIGN.md).
+
 **2026-12-14 10:46 AZT — Substrate exploration closed on existing evidence.** The [close-out](docs/MILM_SUBSTRATE_CLOSEOUT.md) records what the Virginia exploration showed and did not show. It is inconclusive for want of data, and no step beyond it is run. Phase 2 remains open for Encoding. The owner chose instrument ledger plus event sequence as the Encoding input (in session, 2026-12-14); the [Encoding plan](docs/MILM_ENCODING_PLAN.md) lists the decisions needed before any run.
 
 

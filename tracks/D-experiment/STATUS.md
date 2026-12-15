@@ -1,5 +1,7 @@
 # Track D: Primary research experiment
 
+**2026-12-14 15:30 AZT — Encoding synthetic generator built and run through the engine on a bounded fixture.** Profile `component-variability-v3` (2,000 components, FY2031–FY2040) passed source checks, the expanded-layout engine pass and its controls; v2 output is byte-identical. Generation-session detail is in the closed `docs/restricted/` page, so a blind session must not open it. Not done: View E, a full-scale run, manifest verification of a full corpus. Nothing is authorized to launch. See the [handoff](../../SESSION_HANDOFF.md) and [data design §8](../../docs/MILM_ENCODING_DATA_DESIGN.md).
+
 **2026-12-14 10:43 AZT — Substrate close-out pending with Bob.** The [handoff](../../SESSION_HANDOFF.md) corrects the missing-interval claim and gives the evidence for the close-out. Encoding remains open. No new experiment was run.
 
 **2026-12-14 follow-up.** Start with [the research question and Bob's measurement objection](../../docs/PHASE_2_RESEARCH_QUESTION.md). The immediate discussion concerns what Phase 2 has taught us about discovery and judgment, including the limits of what the two experiments can demonstrate.
