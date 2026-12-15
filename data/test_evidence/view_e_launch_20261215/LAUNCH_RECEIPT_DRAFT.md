@@ -95,3 +95,14 @@ Defaults from the script: root `~/workspace/va_fresh_root`, logs `~/workspace/va
 ## 7. Files in this directory
 
 `PASS_PLAN_FIXTURE.md`, `fixture_views.log`, `fixture_pipeline_results.log`, `mustfail_order_guard.log`, `fixture_view_e.sha256`, `va_source_check.log`, `LAUNCH_HASHES_9fc1386.txt`, `LAUNCH_HASHES_fc2eb3b_superseded.txt`, `fixture_views_rerun_9fc1386.log`, this receipt. Fixture outputs and the must-fail inputs are under `session-run.tmp/viewE_fixture_20261215/` (untracked scratch).
+
+## 8. Virginia run LAUNCHED (monitoring session, clock read 2026-12-15 03:43 AZT, Bob)
+
+Launched at 03:44:51 AZT (second attempt; see below) after the synthetic run finished `synth_rc=0` with 30/30 reconciliation PASS and both inline-financial checks PASS (see `synthetic_40000/LAUNCH_RECEIPT_SYNTHETIC_40000.md`, "Observed result"). Authority: `VIEW_E_LAUNCH_PLAN.md` section 6 and the handoff entry of 2026-12-15 03:40. The owner has not seen this launch.
+
+- Command: section 6 command plus `--evidenceOut data/test_evidence/view_e_launch_20261215/virginia/run --noDashboard`, run under `caffeinate -i -s`, build 9fc1386, `VA_PIPELINE_CLASSPATH` from `builds/9fc1386/classpath.txt`. Years 03 to 16, 4 lanes.
+- Preconditions checked: `output_full` empty, 425 GiB free, no other `run_full_corpus` process, Virginia manifests verified earlier (section 2; FY2009 PO gap open).
+- Driver stdout: `/tmp/viewE_launch/virginia.driver.log` (ends with `va_rc=<n>`). Logs: `~/workspace/va_fresh_logs/`. Wall-clock CSV `corpus_wallclock_20261215_034451.csv`.
+- Disk for a full Virginia run is unmeasured. Stop and ask the owner if free space falls under about 100 GiB.
+- **Aborted first attempt, 03:43:10 AZT:** started with `nohup ... &` inside a tool call; the processes died when the call returned (no `va_rc` line, no java). It produced only prep start markers, empty-ish `FY03` to `FY06` generation directories and a partial `pipeline_results.log`. No financial output was used. Moved intact to `~/workspace/va_fresh_root/aborted_20261215_034310/` (with its markers, admission dir, wall-clock CSV and driver log). A first relaunch raced the move and stopped at the "output_full already holds FY* entries" guard (rc 1, no work done). The 03:44:51 run is the one of record.
+- The second attempt is held awake by the script's own `caffeinate -i -s` (pid 94457 at 03:45), not by an outer wrapper.

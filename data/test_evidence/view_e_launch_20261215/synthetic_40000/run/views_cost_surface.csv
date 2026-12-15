@@ -1,0 +1,2 @@
+"run_id","run_timestamp","curve","config_description","years","steps",total_compute_s,total_storage_bytes,master_file_count,total_cost_proxy,"capability_layer","period_granularity","materialization_scope",ledger_row_count,ldgr_file_bytes,view_file_bytes,permutation_rows,permutation_capacity
+"run_20261215_033716_54187","2026-12-15 03:37:16","CCP3","fullcorpus-run2-views","40","5v",138,70384636,0,208.38,"CCP3","monthly","unspecified",0,0,70382398,0,0
