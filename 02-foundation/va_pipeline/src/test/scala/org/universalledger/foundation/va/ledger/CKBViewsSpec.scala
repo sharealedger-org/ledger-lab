@@ -647,12 +647,16 @@ class CKBViewsSpec extends AnyFunSuite {
     (1 to 12).map(m => f"m$m%02d_count").mkString(",") + "," +
     (1 to 12).map(m => f"m$m%02d_amount").mkString(",")
 
+  private val ViewEventRecordsHeader =
+    "vendor_id,vendor_surrogate_key,fiscal_year,fiscal_month,transaction_date,commitment_id,agency,nigp_class_3digit,amount"
+
   private def readHeader(file: File): String = {
     val src = Source.fromFile(file, "UTF-8")
     try src.getLines().next() finally src.close()
   }
 
   private def viewE(dir: Path): File = dir.resolve("view_vendor_year_events.csv").toFile
+  private def viewEventRecords(dir: Path): File = dir.resolve("view_vendor_event_records.csv").toFile
 
   test("View E: compact set is keyed on the Virginia fiscal year, not the raw month, and carries the declared columns") {
     withTempDirectory("ckbv-viewE-compact-") { tempDir =>
@@ -826,4 +830,257 @@ class CKBViewsSpec extends AnyFunSuite {
       assert(readCsvData(new File(tempDir.toFile, "view_agency_year_payment_totals.csv")).length == 1)
     }
   }
+
+  // ── Event Records: view_vendor_event_records.csv (docs/AIM_VIEW_CONTRACT.md §6.4) ───────────────
+  test("Event records: view_vendor_event_records.csv carries declared schema, ties to View E totals and event counts, and writes in engine-key order per vendor") {
+    withTempDirectory("ckbv-eventrecords-pos-") { tempDir =>
+      // Two vendors, multiple months, mixed commit IDs; 1 credit offset and 1 payment row (excluded)
+      val r1 = makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/01", "100.00")
+      val r2 = makeRow("v001", "PO2", "COMMITMENT", "AGY1", "08015", "2002/12", "2002/12/15", "200.00")
+      val r3 = makeRow("v001", "PO3", "COMMITMENT", "AGY2", "20401", "2003/08", "2003/08/01", "50.00")
+      val r4 = makeRow("v002", "PO4", "COMMITMENT", "AGY1", "08015", "2002/10", "2002/10/10", "300.00")
+      val credit  = makeRow("v001", "PO1", "COMMITMENT",      "AGY1", "0000",    "2002/09", "2002/09/01", "-100.00")
+      val payment = makeRow("v001", "0",   "EXPENSE_PAYMENT", "AGY1", "EXPOBJ1", "2002/09", "2002/09/01", "999.00")
+
+      writeSortedJE(tempDir, "03", r1, r2, r3, r4, credit, payment)
+
+      val log = new java.io.ByteArrayOutputStream()
+      Console.withOut(new java.io.PrintStream(log)) {
+        CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+      }
+
+      val evRecFile = viewEventRecords(tempDir)
+      assert(evRecFile.exists(), "view_vendor_event_records.csv must exist")
+      assert(readHeader(evRecFile) == ViewEventRecordsHeader)
+
+      val recs = readCsvData(evRecFile)
+      assert(recs.length == 4, s"Expected 4 event record rows (credit & payment excluded); got ${recs.length}")
+
+      // Verify row structure: vendor_id(0), surrogate(1), vaFy(2), fiscalMonth(3), transDate(4), commitId(5), agency(6), nigp3(7), amount(8)
+      val r0 = recs.head
+      assert(r0.length == 9, s"Expected 9 columns; got ${r0.length}")
+      assert(r0(0) == "v001")
+      assert(r0(1) == CKBViews.vendorSurrogateKey("v001"))
+      assert(r0(2) == "2003") // 2002/09 maps to Virginia FY2003
+      assert(r0(3) == "3")    // September is fiscal month 3
+      assert(r0(4) == "2002/09/01")
+      assert(r0(5) == "PO1")
+      assert(r0(6) == "AGY1")
+      assert(r0(7) == "080")
+      assert(r0(8) == "100.00")
+
+      // Control 7 tie: sum of event record amounts == View E total
+      val eRows = readCsvData(viewE(tempDir))
+      val viewETotal = eRows.map(r => BigDecimal(r(4))).sum
+      val recsTotal  = recs.map(r => BigDecimal(r(8))).sum
+      assert(recsTotal == viewETotal, s"Control 7: recs total $recsTotal must equal View E total $viewETotal")
+      assert(recsTotal == BigDecimal("650.00"))
+
+      // Control 8 tie: event record row count == sum of View E event_count
+      val viewEEventCountSum = eRows.map(r => r(3).toLong).sum
+      assert(recs.length.toLong == viewEEventCountSum, s"Control 8: recs count ${recs.length} must equal View E count sum $viewEEventCountSum")
+
+      // RESULT line reports view_event_records
+      val logStr = log.toString("UTF-8")
+      assert(logStr.contains("view_event_records=4"), s"RESULT line must contain view_event_records=4; got:\n$logStr")
+    }
+  }
+
+  test("Event records: unknown fiscal year events are excluded from event records and controls still reconcile") {
+    withTempDirectory("ckbv-eventrecords-unknownfy-") { tempDir =>
+      val validRow   = makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/01", "100.00")
+      val unknownRow = makeRow("v001", "PO2", "COMMITMENT", "AGY1", "08015", "unknown", "2002/09/01", "11.00")
+
+      writeSortedJE(tempDir, "03", validRow, unknownRow)
+
+      val log = new java.io.ByteArrayOutputStream()
+      Console.withOut(new java.io.PrintStream(log)) {
+        CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+      }
+
+      val recs = readCsvData(viewEventRecords(tempDir))
+      assert(recs.length == 1, s"Unknown FY row must be excluded; got ${recs.length} rows")
+      assert(recs.head(0) == "v001" && recs.head(2) == "2003" && BigDecimal(recs.head(8)) == BigDecimal("100.00"))
+
+      val logStr = log.toString("UTF-8")
+      assert(logStr.contains("view_event_records=1"), logStr)
+      assert(logStr.contains("events_excluded_unknown_fy=1"), logStr)
+    }
+  }
+
+  test("Event records: controls 7 and 8 must-fail on one-cent amount mismatch or row count mismatch") {
+    val ok = BigDecimal("650.00")
+    // Passes with matching totals and counts
+    CKBViews.checkEventsViewControls(
+      eventsTotal = ok, excludedTotal = BigDecimal(0), survivalTotal = ok,
+      eventRows = 3L, expectedRows = 3L,
+      eventRecordRows = 4L, expectedEventRecordRows = 4L,
+      eventRecordsTotal = ok
+    )
+
+    // Control 7 must-fail: 1 cent off
+    val cent = intercept[IllegalStateException] {
+      CKBViews.checkEventsViewControls(
+        eventsTotal = ok, excludedTotal = BigDecimal(0), survivalTotal = ok,
+        eventRows = 3L, expectedRows = 3L,
+        eventRecordRows = 4L, expectedEventRecordRows = 4L,
+        eventRecordsTotal = ok - BigDecimal("0.01")
+      )
+    }
+    assert(cent.getMessage.contains("control 7"), cent.getMessage)
+
+    // Control 8 must-fail: row count mismatch
+    val rows = intercept[IllegalStateException] {
+      CKBViews.checkEventsViewControls(
+        eventsTotal = ok, excludedTotal = BigDecimal(0), survivalTotal = ok,
+        eventRows = 3L, expectedRows = 3L,
+        eventRecordRows = 3L, expectedEventRecordRows = 4L,
+        eventRecordsTotal = ok
+      )
+    }
+    assert(rows.getMessage.contains("control 8"), rows.getMessage)
+  }
+
+  test("Event records: views A through E are unchanged in content and structure by adding event records") {
+    withTempDirectory("ckbv-eventrecords-unchanged-") { tempDir =>
+      val rows = Seq(
+        makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/01", "100.00"),
+        makeRow("v001", "PO2", "COMMITMENT", "AGY1", "08115", "2003/08", "2003/08/01", "50.00"),
+        makeRow("v002", "PO3", "COMMITMENT", "AGY2", "20401", "2002/09", "2002/09/01", "30.00"),
+        makeRow("v002", "0",   "EXPENSE_PAYMENT", "AGY2", "OBJ1", "2002/09", "2002/09/01", "75.00"))
+      writeSortedJE(tempDir, "03", rows: _*)
+
+      CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+
+      // Check all 5 existing view files exist and have unchanged headers and shapes
+      assert(readHeader(new File(tempDir.toFile, "view_monthly_order_volume.csv")) ==
+        "fiscal_period,nigp_class_3digit,agency,po_line_count,total_committed_amount,revision_count")
+      assert(readHeader(new File(tempDir.toFile, "view_vendor_year_survival.csv")) ==
+        "vendor_id,vendor_surrogate_key,fiscal_year,first_order_year,present_next_year,total_amount,po_count,nigp_class_modal,agency_count,distinct_nigp_classes")
+      assert(readHeader(new File(tempDir.toFile, "view_agency_year_commodity_mix.csv")) ==
+        "agency,fiscal_year,nigp_class_3digit,po_count,total_committed_amount,revision_count,vendor_count,min_order_amount,max_order_amount")
+      assert(readHeader(new File(tempDir.toFile, "view_agency_year_payment_totals.csv")) ==
+        "agency,fiscal_year,fund_id,object_code,total_payment_amount,payment_count")
+      assert(readHeader(viewE(tempDir)) == ViewEHeader)
+
+      assert(readCsvData(new File(tempDir.toFile, "view_vendor_year_survival.csv")).length == 3)
+      assert(readCsvData(viewE(tempDir)).length == 3)
+      assert(readCsvData(viewEventRecords(tempDir)).length == 3)
+    }
+  }
+
+  // ── Views F and G: agency-year events and agency-class-year mix (docs/AIM_VIEW_CONTRACT.md §6.2, §6.3) ──
+  private val ViewFHeader =
+    "agency,fiscal_year,event_count,total_amount,mean_line_amount,stddev_line_amount," +
+    "active_vendor_count,first_time_vendor_count,largest_vendor_share,active_month_count," +
+    "prior_year_event_count,prior_year_total"
+  private val ViewGHeader = "agency,nigp_class_3digit,fiscal_year,event_count,total_amount,active_vendor_count"
+
+  private def viewF(dir: Path): File = dir.resolve("view_agency_year_events.csv").toFile
+  private def viewG(dir: Path): File = dir.resolve("view_agency_class_year_mix.csv").toFile
+
+  // v001: AGY1 FY2003 100 (Sep), AGY1 FY2004 50 (Aug).  v002: AGY1 FY2003 30 (Sep), AGY2 FY2003 70 (Dec).
+  // A credit and a payment row are present and must not count.
+  private val agencyViewRows = Seq(
+    makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/01", "100.00"),
+    makeRow("v001", "PO2", "COMMITMENT", "AGY1", "08015", "2003/08", "2003/08/01", "50.00"),
+    makeRow("v001", "PO1", "COMMITMENT", "AGY1", "0000",  "2002/09", "2002/09/01", "-100.00"),
+    makeRow("v002", "PO3", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/05", "30.00"),
+    makeRow("v002", "PO4", "COMMITMENT", "AGY2", "20401", "2002/12", "2002/12/01", "70.00"),
+    makeRow("v002", "0",   "EXPENSE_PAYMENT", "AGY2", "OBJ1", "2002/09", "2002/09/01", "75.00"))
+
+  test("View F: agency-year rows carry the declared columns and exact values, with empty prior for the first year") {
+    withTempDirectory("ckbv-viewF-") { tempDir =>
+      writeSortedJE(tempDir, "03", agencyViewRows: _*)
+      CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+
+      assert(readHeader(viewF(tempDir)) == ViewFHeader)
+      val rows = readCsvData(viewF(tempDir))
+      assert(rows.length == 3, s"AGY1 FY2003, AGY1 FY2004, AGY2 FY2003; got ${rows.length}")
+      val a03 = rows(0); val a04 = rows(1); val b03 = rows(2)
+      assert(a03.take(2).toSeq == Seq("AGY1", "2003"))
+      assert(a03(2).toLong == 2L && BigDecimal(a03(3)) == BigDecimal("130.00"))
+      assert(BigDecimal(a03(4)) == BigDecimal("65.0000"), s"mean; got ${a03(4)}")
+      assert(BigDecimal(a03(5)) == BigDecimal("35.0000"), s"population stddev of 100 and 30; got ${a03(5)}")
+      assert(a03(6).toLong == 2L && a03(7).toLong == 2L, "two vendors, both first-time in FY2003")
+      assert(BigDecimal(a03(8)) == BigDecimal("0.7692"), s"largest vendor 100 of 130; got ${a03(8)}")
+      assert(a03(9).toInt == 1, "September only")
+      assert(a03(10) == "" && a03(11) == "", "first year for the agency: prior values empty, not zero")
+      assert(a04.take(2).toSeq == Seq("AGY1", "2004"))
+      assert(a04(2).toLong == 1L && BigDecimal(a04(3)) == BigDecimal("50.00"))
+      assert(a04(6).toLong == 1L && a04(7).toLong == 0L, "v001 is active but not first-time in FY2004")
+      assert(BigDecimal(a04(8)) == BigDecimal("1.0000"))
+      assert(a04(10) == "2" && BigDecimal(a04(11)) == BigDecimal("130.00"), "prior year is the FY2003 row")
+      assert(b03.take(2).toSeq == Seq("AGY2", "2003"))
+      assert(b03(2).toLong == 1L && BigDecimal(b03(3)) == BigDecimal("70.00") && b03(10) == "")
+    }
+  }
+
+  test("View G: agency-class-year rows carry the declared columns and a vendor is counted once per key") {
+    withTempDirectory("ckbv-viewG-") { tempDir =>
+      writeSortedJE(tempDir, "03", agencyViewRows: _*)
+      CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+
+      assert(readHeader(viewG(tempDir)) == ViewGHeader)
+      val rows = readCsvData(viewG(tempDir)).map(_.toSeq)
+      assert(rows.length == 3, s"three keys; got ${rows.length}")
+      assert(rows(0).take(3) == Seq("AGY1", "080", "2003") && rows(0)(3) == "2" &&
+        BigDecimal(rows(0)(4)) == BigDecimal("130.00") && rows(0)(5) == "2")
+      assert(rows(1).take(3) == Seq("AGY1", "080", "2004") && rows(1)(3) == "1" &&
+        BigDecimal(rows(1)(4)) == BigDecimal("50.00") && rows(1)(5) == "1")
+      assert(rows(2).take(3) == Seq("AGY2", "204", "2003") && rows(2)(3) == "1" &&
+        BigDecimal(rows(2)(4)) == BigDecimal("70.00") && rows(2)(5) == "1")
+    }
+  }
+
+  test("Views F and G: totals and event counts tie to View E, and RESULT reports their row counts") {
+    withTempDirectory("ckbv-viewFG-ties-") { tempDir =>
+      writeSortedJE(tempDir, "03", agencyViewRows: _*)
+      val out = new java.io.ByteArrayOutputStream()
+      Console.withOut(out) {
+        CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+      }
+      val eTotal = readCsvData(viewE(tempDir)).map(r => BigDecimal(r(4))).sum
+      val eCount = readCsvData(viewE(tempDir)).map(_(3).toLong).sum
+      assert(readCsvData(viewF(tempDir)).map(r => BigDecimal(r(3))).sum == eTotal)
+      assert(readCsvData(viewG(tempDir)).map(r => BigDecimal(r(4))).sum == eTotal)
+      assert(readCsvData(viewF(tempDir)).map(_(2).toLong).sum == eCount)
+      assert(readCsvData(viewG(tempDir)).map(_(3).toLong).sum == eCount)
+      val text = out.toString("UTF-8")
+      assert(text.contains("view_agency_year_events=3") && text.contains("view_agency_class_year_mix=3"), text)
+    }
+  }
+
+  test("Views F and G: must-fail — a total one cent off View E, or a row-count mismatch, stops the step") {
+    val ok = BigDecimal("250.00")
+    CKBViews.checkAgencyViewControls(ok, 4L, ok, 4L, 3L, 3L, ok, 4L, 3L, 3L)
+    val fTotal = intercept[IllegalStateException] {
+      CKBViews.checkAgencyViewControls(ok, 4L, ok - BigDecimal("0.01"), 4L, 3L, 3L, ok, 4L, 3L, 3L)
+    }
+    assert(fTotal.getMessage.contains("View F control 1"), fTotal.getMessage)
+    val gTotal = intercept[IllegalStateException] {
+      CKBViews.checkAgencyViewControls(ok, 4L, ok, 4L, 3L, 3L, ok + BigDecimal("0.01"), 4L, 3L, 3L)
+    }
+    assert(gTotal.getMessage.contains("View G control 1"), gTotal.getMessage)
+    val gCount = intercept[IllegalStateException] {
+      CKBViews.checkAgencyViewControls(ok, 4L, ok, 4L, 3L, 3L, ok, 3L, 3L, 3L)
+    }
+    assert(gCount.getMessage.contains("View G control"), gCount.getMessage)
+    val fRows = intercept[IllegalStateException] {
+      CKBViews.checkAgencyViewControls(ok, 4L, ok, 4L, 2L, 3L, ok, 4L, 3L, 3L)
+    }
+    assert(fRows.getMessage.contains("View F control 4"), fRows.getMessage)
+  }
+
+  test("Views F and G: a row with no usable fiscal year is excluded from F and G exactly as from E") {
+    withTempDirectory("ckbv-viewFG-excl-") { tempDir =>
+      writeSortedJE(tempDir, "03",
+        makeRow("v001", "PO1", "COMMITMENT", "AGY1", "08015", "2002/09", "2002/09/01", "100.00"),
+        makeRow("v001", "PO2", "COMMITMENT", "AGY1", "08015", "bogus",   "2002/09/01", "40.00"))
+      CKBViews(Map("inPath" -> tempDir.toString, "outPath" -> tempDir.toString, "year" -> ""))
+      assert(readCsvData(viewF(tempDir)).map(r => BigDecimal(r(3))).sum == BigDecimal("100.00"))
+      assert(readCsvData(viewG(tempDir)).map(r => BigDecimal(r(4))).sum == BigDecimal("100.00"))
+    }
+  }
+
 }

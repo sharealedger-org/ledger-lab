@@ -2,11 +2,13 @@
 
 **Written:** 2026-12-10 09:41 AZT (UTC−07:00), clock read shortly before writing. **Author:** Bob (agent session).
 **Status:** the events view (§6.1, View E) was approved by the owner 2026-12-10 and **implemented 2026-12-15** in `CKBViews`; see
-[`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). It has run only in unit tests so far. The agency views (§6.2, §6.3) and the
-rest of the menu are a **DRAFT for owner review** and are not implemented.
-**Blindness:** this document is deliberately free of generator and planted-structure content. An AIM **development** session
+[`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). The event-record output (§6.4) was approved in principle and **implemented 2026-12-15**; see
+[`EVENT_RECORD_OUTPUT_SCOPE_20261215.md`](EVENT_RECORD_OUTPUT_SCOPE_20261215.md). The agency views (§6.2, §6.3) were approved by the owner
+2026-12-15 ("build F and G where a spec exists") and **implemented 2026-12-15** in `CKBViews` exactly as specified here (mode 1 implementation of
+a mode 2 specification). The rest of the menu (§9) is a **DRAFT for owner review** and is not implemented.
+**Blindness:** this document is deliberately free of generator and planted-structure content. A mode 2 (Learn) session
 may read it (see the AIM Blindness Rule in [`AGENTS.md`](../AGENTS.md)). The generator gate,
-[`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md), may not be read by a development session.
+[`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md), may not be read by a mode 2 session.
 **Related:** [`AIM_RUN_PLAN.md`](AIM_RUN_PLAN.md) §2b (many views, one pass) and §7a (learner data selection).
 
 ---
@@ -73,6 +75,7 @@ eligibility or split flags (`vendor_surrogate_key` already supplies the split ke
 | File | One row is | State held in `5v` | Use |
 |---|---|---|---|
 | `view_vendor_year_events.csv` | vendor × fiscal year | one vendor key group (existing `VendorYearAcc` pattern) | vendor-level outcome tasks and text records |
+| `view_vendor_event_records.csv` | vendor × event | one vendor key group (streamed in engine order) | event-level text-record rendering and sequence models |
 | `view_agency_year_events.csv` | agency × fiscal year | bounded map, agency × year | agency-level tasks and agency context |
 | `view_agency_class_year_mix.csv` | agency × NIGP class (3 digits) × fiscal year | bounded map, as View C | composition features |
 
@@ -89,17 +92,27 @@ Two column sets in one file, so there is one pass and no second file to reconcil
   from "zero activity".
 - Text records for the Prior arms are rendered only from the compact columns.
 
-### 6.2 `view_agency_year_events.csv` (draft)
+### 6.2 `view_agency_year_events.csv` (owner approved and implemented 2026-12-15)
 
 `agency`, `fiscal_year`, event count, total amount, mean and standard deviation of line amount, active vendor count,
 first-time vendor count (vendors whose first corpus fiscal year is this one), largest-vendor share of amount, active-month
 count, prior-year event count, prior-year total. Vendor-derived columns accumulate when each vendor key group closes. That is
 exact because a vendor's rows are contiguous, as `vendorCount` is in View C.
 
-### 6.3 `view_agency_class_year_mix.csv` (draft)
+### 6.3 `view_agency_class_year_mix.csv` (owner approved and implemented 2026-12-15)
 
 `agency`, `nigp_class_3digit`, `fiscal_year`, event count, total amount, active vendor count. Shares of the agency-year total
 are computed downstream. This is View C re-keyed on fiscal year.
+
+### 6.4 `view_vendor_event_records.csv` (owner approved in principle, implemented 2026-12-15)
+
+Event-level record stream emitted alongside View E from the single read in `CKBViews`.
+
+- **Granularity & Scope:** One row per `COMMITMENT` debit event whose raw fiscal year maps to a Virginia fiscal year. Rows with unmappable fiscal years are excluded (and counted in `events_excluded_unknown_fy`), matching View E.
+- **Columns (9):** `vendor_id`, `vendor_surrogate_key`, `fiscal_year` (Virginia fiscal year, July–June), `fiscal_month` (1 to 12, July = 1), `transaction_date`, `commitment_id`, `agency`, `nigp_class_3digit`, `amount`.
+- **Order:** Buffered per open vendor group and written in engine-key order as the vendor key group closes (vendor-ordered, and within a vendor, engine-key ordered).
+- **Rules:** Task-agnostic, raw amounts, no truth field, no population label, no arrival delay.
+- **Row-count caveat:** Extrapolates to roughly 27M rows on the full ~224M SJE Virginia corpus (~12% event rate). While §5 notes views approaching tens of millions of rows are out of scope for summary feature tables, this file is an event-level record extract for downstream sampling and text-record rendering by Python learners (data design §8.2, scope 2026-12-15 §3).
 
 ## 7. Controls (all must pass)
 
@@ -111,6 +124,8 @@ are computed downstream. This is View C re-keyed on fiscal year.
 5. The files contain no column named in the truth-sidecar manifest. This check is run by the evaluation step, which may read
    that manifest. A development session does not.
 6. A must-fail case: a view whose total differs from the survival total by one cent fails control 1.
+7. The sum of `amount` over `view_vendor_event_records.csv` equals the View E total (`eventsTotal`).
+8. The row count of `view_vendor_event_records.csv` equals the sum of `event_count` over `view_vendor_year_events.csv`.
 
 ## 8. Owner decisions needed
 
