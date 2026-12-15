@@ -103,7 +103,13 @@ So the stages that are not parallel as I would first build them are 0, 1, 7b, 7c
    - the F and G prior-year and first-time columns match the single-JVM output across year boundaries;
    - a **must-fail case**: remove one committed partition and require the driver to stop, write `FAILED` and never write `RUN_COMPLETE`;
    - the per-stage workers table is present in the evidence bundle.
-   It takes minutes, not hours, because the fixture is small. The fixture would come from the Scala generator with a small configuration, or from slicing the downloaded files for two to three years. Because it needs several years, the existing single-year fixture cannot serve. Which source to use is an owner decision.
+   It takes minutes, not hours because the fixture is small (unmeasured; the duration is a hypothesis until timed).
+   **Fixture source (Bob's choice, owner had no preference):** the Scala generator (`PhaseTwoCorpus`) with a small committed
+   configuration, for example a few hundred components over four fiscal years, in the expanded layout with its identity map and
+   generation receipt. Reasons: the generator already produces what the expanded driver path requires (identity map, hash receipt, vendor
+   master, dimensions), the output is known in size, and a Virginia slice would need the enrichment stage that is not built yet. When
+   stages 2 and 3 exist, add a second configuration that runs the enrichment on a three-year Virginia slice. The component count and
+   year list are set when the fixture is built, then recorded in the profile.
 
 ## 4. Dashboard contract
 
@@ -132,10 +138,7 @@ audit is run in this session or another depends on context.
 
 ## 6. Open questions before building
 
-1. **Barrier between posting and extract.** The partitioned extract reads IPID partitions of posted years. Can partition *p*'s extract
-   start when every year's partition *p* has committed posting, instead of waiting for all years entirely? The 12-06 run's recovery used
-   retained partitions for this. I have not yet read how `run_annual_from_partitions.sh` and the partition plan define "committed" per
-   partition and year. Reading it is the first design task.
+1. **Extract start (resolved by owner, 2026-12-15).** Extracts start in parallel, one per IPID partition. Reason (GenevaERS history, owner): GenevaERS once wrote every thread's output to one consolidated set of extract files, and the waiting on those parallel writes consumed much CPU. It has moved toward managing the files (each thread commits its own, the set is the output) over consolidated writes. This is the same principle as §3a. Remaining detail, my reading and not yet checked in the code: partition *p*'s extract starts when partition *p* of every year it reads has committed posting, not when all partitions of all years have. Work item A checks how `run_annual_from_partitions.sh` and `ReportingPartitionRecovery.scala` record that commit.
 2. **Layout.** Expanded layout with opaque IDs and an identity map for Virginia too. `run_full_corpus.sh` currently requires a generated
    input receipt and `SOURCE_PAIR_CONTROL_READY` for expanded. Enrichment must produce both for Virginia-based inputs.
 3. **Does one profile cover the 12-06 monthly shape and the Virginia scale?** The 12-06 rehearsal used 8 partitions and 4 lanes on a
@@ -162,5 +165,5 @@ Stage 7's worker count and the enrichment's new generation pass need that approv
 
 1. Approve this shape (one driver, stage receipts, `VA_RUN_ROOT` for the dashboard), or change it.
 2. Confirm `dataRoot` means the layout the downloader already produces (`VARawFiles`, `VAPOData`, `aRef*` tables).
-3. Keep the existing smoke test as is (owner, 2026-12-15) and add the second, multi-year parallelism smoke test in §3b. Decide its source: a small configuration of the Scala generator, or a slice of the downloaded Virginia files.
+3. Settled (owner, 2026-12-15): keep the existing smoke test, add the multi-year parallelism test in §3b. The fixture source is Bob's choice, recorded in §3b.
 4. Audit framework (§5): next session (owner, 2026-12-15).
