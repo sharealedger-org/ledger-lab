@@ -1,5 +1,35 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 10:55 AZT (UTC−07:00) — Bob: START HERE. Session close, mode 1 (Build) session
+
+**Author: Bob. Mode 1.** This session read generator-side documents, so it must not build labels, cases, scorers or learners. All work is committed (`fb88a64`); the tree was clean and no `sbt` was running at close.
+
+**Read first, in order:** `AGENTS.md` (note the new two-mode blindness rule, the enriched-corpus section, and the Python exception), `RESEARCH_ORIENTATION.md`, `STATUS.md`, then this entry, then [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md) §6a, §7, §8 and [`docs/ENRICHED_CORPUS_PLAN_20261215.md`](docs/ENRICHED_CORPUS_PLAN_20261215.md).
+
+**What this session did (all committed):** `213b8e5` Views F and G, event records, 446 tests pass, AGENTS.md changes, enriched plan; `740afd7` evidence for the 12-15 Virginia run; `9f0a78a`, `c110611`, `fd2bb9e`, `fb88a64` the unattended-run plan and its updates. Built nothing outside `CKBViews.scala` and its spec. Launched nothing.
+
+**Owner decisions (in session, 2026-12-15):**
+- CCP cost-curve runs are closed, final period-over-period CCP evidence, unchanged. The full-corpus MILM run takes the CCP-era changes and makes them permanent. November runs are not a model.
+- **Corpus = enriched Virginia.** Original rows with a real party enter the engine unchanged. Rows with no real party (payroll, tax, deed revenue on `0000000000`) go to a **replacement audit file** and are replaced by generated stable-identity rows. No cap on synthetic volume. The earlier "40,000" was a component count in the 12-06 rehearsal (about 3.7% of Virginia scale), not a cap and not the target.
+- AIM Blindness Rule is now two modes: 1 Build (open to everything), 2 Learn (closed to generator internals). Views are designed in mode 2 and implemented in mode 1, as written.
+- Python is acceptable without approval for document and text-file editing; not for financial data. (I used `python3` for document edits in this session: AGENTS.md, plans and this file.)
+- Build Views F and G and the event-record output where a spec exists. Done.
+- Redo the full corpus run before the encoding tests. The 12-15 Virginia run is retained history.
+- The unattended run starts from an already-downloaded VA data root; **download stays a separate script**. Dashboard tracks every stage. The repository audit is **the next session**.
+- Extracts start in parallel, one per IPID partition (GenevaERS history: file management over consolidated writes).
+- Keep the existing smoke test; add a multi-year parallelism test, fixture from the Scala generator (my choice).
+- Taxpayer addition is enough for the Substrate gap; no further Substrate work. Stable taxpayers with entry, exit and a mix of types.
+
+**First work next session: A2.** Read all of `ReportingPass.scala`, then design how the partitioned extract writes Views A to G and the event records (B, E, event records as per-partition files; A, C, D, F, G via partials and a reduce). Then A3 (per-range commit check in `run_monthly_cutoff_reporting.sh`), then B (stage and receipt contract), C (`run_unattended.sh`), D (enrichment stages 2 and 3), E (bounded fixture runs), F (launch, owner approval).
+
+**Still open, do not lose:**
+1. **The 12-02 to 12-06 commit review (55 commits) from the 08:27 entry was not done.** It is item 1 of the enriched plan §7.
+2. The 12-06 run's own driver is not in `scripts/` under a name I found. `run_ccp_pilot.sh` is the nearest; I read lines 1 to 150 only.
+3. Before launch the owner decides: stage 7c reduce worker counts (AGENTS.md approval); whether F and G go through the partitioned reduce or stay single-pass for the first run; the taxpayer type list; confirmation of the expanded layout with the identity map for Virginia.
+4. Disk and profile values for the full corpus are not set and must not be inferred from the 12-06 or 12-15 times.
+5. Observations from the 12-15 run (not findings): View E events by year are very uneven (FY04, FY05, FY09 near-empty on the PO side), and 1,555 vendor-years hold 67% of events. FY2002 has 34 rows in View E; cause not checked.
+6. The 12-15 Virginia run did not contain F, G or event-record code (built after launch).
+
 ## 2026-12-15 10:46 AZT (UTC−07:00) — Bob: work item A done; the partitioned path does not write the vendor views (mode 1 session)
 
 Read the partition-commit contract (list of files in [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md) §6a). Findings from the code, nothing run:
@@ -81,7 +111,7 @@ Read the partition-commit contract (list of files in [`docs/UNATTENDED_FULL_RUN_
 
 
 
-## 2026-12-15 08:27:35 AZT (UTC−07:00), amended 08:35 AZT (§8) — Bob: MONITORING session. The live Virginia run is single-worker in reporting; owner ordered the fix; next session reviews every commit 12-02 to 12-06. START HERE
+## 2026-12-15 08:27:35 AZT (UTC−07:00), amended 08:35 AZT (§8) — Bob: MONITORING session. The live Virginia run is single-worker in reporting; owner ordered the fix; next session reviews every commit 12-02 to 12-06. (Superseded as the start point by the 10:55 AZT entry above; its facts and the commit-review order still stand)
 
 **Author: Bob. Session type: monitoring plus investigation. Direct observation unless marked.** This session edited a receipt under `data/test_evidence/view_e_launch_20261215/synthetic_40000/` and opened `docs/AIM_RUN_PLAN.md` (closed to development). It is a generation and investigation session and **must not build labels, cases, scorers or learners.** It wrote no Python. A subagent wrote uncompiled Scala (below).
 
@@ -244,7 +274,7 @@ The `5v` read position and ETA. Why `5v` is slower than the Nov figures. Whether
 
 ### Rule breach to report
 
-This session ran three `python3` heredocs without the owner approval AGENTS.md requires before writing Python. One edited the markdown receipt `synthetic_40000/LAUNCH_RECEIPT_SYNTHETIC_40000.md` (inserting the authorization paragraph); two only printed a string. No financial data, engine, or measured path was touched, and the edit is visible in the file. It should have been a native edit. The owner did not approve it. A later session should not treat Python as authorized for the launch work.
+This session ran three `python3` heredocs without the owner approval AGENTS.md requires before writing Python. One edited the markdown receipt `synthetic_40000/LAUNCH_RECEIPT_SYNTHETIC_40000.md` (inserting the authorization paragraph); two only printed a string. No financial data, engine, or measured path was touched, and the edit is visible in the file. It should have been a native edit. The owner did not approve it. A later session should not treat Python as authorized for the launch work. **Superseded 2026-12-15:** AGENTS.md now allows Python without approval for document and text-file editing only (not for transactions, ledgers, views or any financial data).
 
 
 ## 2026-12-15 00:36 AZT (UTC−07:00) — Bob: DEVELOPMENT session, View E implemented, launch plan written
