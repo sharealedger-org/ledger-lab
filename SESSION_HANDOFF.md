@@ -1,6 +1,17 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
 
+## 2026-12-15 00:36 AZT (UTC−07:00) — Bob: DEVELOPMENT session, View E implemented, launch plan written
+
+**Author: Bob. Direct observation. Session type: DEVELOPMENT** (AIM Blindness Rule). I read `RESEARCH_ORIENTATION.md`, `STATUS.md`, this handoff's top entries, the Encoding data design and plan, `AIM_VIEW_CONTRACT.md`, `CKBViews.scala`, its spec and the launch scripts. I opened no closed file, generator source, truth sidecar or fixture data. **One disclosure:** a grep for "View E" printed line 77 of `docs/restricted/GENERATOR_V3_ENCODING_20261214.md`. It said only that event-level files were not produced, with no mechanism, effect size, pair rule, wording group or exit class. I judge the session still a development session; the owner may disagree.
+
+**Done.** View E (`view_vendor_year_events.csv`, contract §6.1) is added to `CKBViews` and accumulated in the same ordered merge loop as View B, with controls 1 and 3 enforced in-process, new RESULT keys (`view_events`, `events_excluded_unknown_fy`, `events_month_fallback`, `events_total`), and the fifth file counted in the `run_pipeline.sh` and `write_canonical_evidence.sh` receipts (counting only, no logic; `bash -n` passes). Eight new tests in `CKBViewsSpec`, including a must-fail. `sbt test`: 436 passed, 0 failed, 10 cancelled (live-corpus gates). No Python.
+
+**Not done.** No `5v` run on any fixture or corpus output. `run_full_corpus.sh` was not run end to end after the receipt edits. No full-scale run, no manifest verification of a full corpus. Views F and G not built. Control 3's expected count comes from the same map E uses, so it is not independent (stated in the plan). Nothing is authorized to launch.
+
+**Owner decisions needed.** (1) Approve the one bounded re-run of `views_pass` over the committed v3 fixture, which the plan's pass-plan section specifies (a rerun physical pass under contract §3). (2) Any `run_full_corpus.sh` launch now writes E, so the data design's open question whether Virginia writes event files is settled by running Virginia at all. (3) Whether to add an independent control 3 in Scala. Details and the caveats for the MILM design session (left-censoring in the first corpus year, stub PO years reading as a zero prior year) are in [`docs/VIEW_E_LAUNCH_PLAN.md`](docs/VIEW_E_LAUNCH_PLAN.md).
+
+
 
 ## 2026-12-14 15:30 AZT (UTC−07:00) — Bob: generation session, housekeeping after the engine pass
 

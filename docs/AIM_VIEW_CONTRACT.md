@@ -1,8 +1,9 @@
 # AIM View Contract: learner-facing views from the posting-side `5v` pass
 
 **Written:** 2026-12-10 09:41 AZT (UTC−07:00), clock read shortly before writing. **Author:** Bob (agent session).
-**Status:** the events view was approved by the owner 2026-12-10. The agency views and the whole menu are a **DRAFT for owner
-review**. Nothing here is implemented.
+**Status:** the events view (§6.1, View E) was approved by the owner 2026-12-10 and **implemented 2026-12-15** in `CKBViews`; see
+[`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). It has run only in unit tests so far. The agency views (§6.2, §6.3) and the
+rest of the menu are a **DRAFT for owner review** and are not implemented.
 **Blindness:** this document is deliberately free of generator and planted-structure content. An AIM **development** session
 may read it (see the AIM Blindness Rule in [`AGENTS.md`](../AGENTS.md)). The generator gate,
 [`AIM_GENERATOR_V3_GATE.md`](AIM_GENERATOR_V3_GATE.md), may not be read by a development session.
