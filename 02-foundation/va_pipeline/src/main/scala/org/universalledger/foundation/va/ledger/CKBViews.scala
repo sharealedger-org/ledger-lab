@@ -123,10 +123,36 @@ package org.universalledger.foundation.va.ledger
 //             Controls 4 and 5 of the contract apply to the draft agency views and to the evaluation step.
 //      State: one vendor key group (like View B); no new sort, no new detail read, no new physical pass.
 //
-//    PLANNED, NOT IMPLEMENTED (draft menu awaiting owner review).  Design: docs/AIM_VIEW_CONTRACT.md §6.
-//      View F  view_agency_year_events.csv        (agency, fiscal_year)
-//      View G  view_agency_class_year_mix.csv     (agency, nigp_class_3digit, fiscal_year)
-//    They would use the same pass and ordering as A–E.  Until implemented, this header describes the code.
+//    Event records  view_vendor_event_records.csv  (IMPLEMENTED 2026-12-15)
+//      Design: docs/AIM_VIEW_CONTRACT.md §6.4 and docs/EVENT_RECORD_OUTPUT_SCOPE_20261215.md.
+//      One row per COMMITMENT debit event whose column 22 maps to a Virginia fiscal year.
+//      cols (9): vendor_id, vendor_surrogate_key, fiscal_year, fiscal_month,
+//                transaction_date, commitment_id, agency, nigp_class_3digit, amount.
+//      Written in engine-key order per vendor as the vendor key group closes.
+//      Controls: (7) sum of amount == View E eventsTotal; (8) row count == sum of View E event_count.
+//
+//    View F  view_agency_year_events.csv  (IMPLEMENTED 2026-12-15; owner: build F and G where a spec exists)
+//      Design: docs/AIM_VIEW_CONTRACT.md §6.2.  Key (agency, Virginia fiscal year); same event definition and
+//      fiscal-year rule as View E (events with no Virginia fiscal year are excluded here as in E).
+//      cols (12): agency, fiscal_year, event_count, total_amount, mean_line_amount, stddev_line_amount
+//             (population, 4 dp), active_vendor_count, first_time_vendor_count (vendors whose first Virginia
+//             fiscal year in the files read is this one), largest_vendor_share (4 dp; empty when total <= 0),
+//             active_month_count, prior_year_event_count, prior_year_total.
+//      prior_year_*: EMPTY for the agency's first year in the input, "0" when an earlier year exists but not the
+//             immediately preceding one.  Vendor-derived columns accumulate when each vendor key group closes
+//             (exact, because a vendor's rows are contiguous).  Bounded state: agency x fiscal year.
+//
+//    View G  view_agency_class_year_mix.csv  (IMPLEMENTED 2026-12-15)
+//      Design: docs/AIM_VIEW_CONTRACT.md §6.3.  Key (agency, nigp_class_3digit, Virginia fiscal year).
+//      cols (6): agency, nigp_class_3digit, fiscal_year, event_count, total_amount, active_vendor_count.
+//      Bounded state: agency x class x fiscal year, as View C.
+//      Controls (in-process, step stops on failure): F and G total == View E total; F and G event_count sum ==
+//             View E event count; rows written == distinct keys held; contract control 4 is therefore a
+//             consistency check against the keys the pass saw, not an independent file read.
+//      No new sort, no new detail read, no new physical pass.  Not carried by the expanded ReportingPass path.
+//      For partitioned (IPID) delivery F and G are reduced views: partial results per partition are additive
+//             (vendors are disjoint across partitions; max-vendor amount is a max, the month mask is an OR);
+//             prior-year and first-year columns are computed at the reduction.  Not yet built.
 //
 //    Materialization: one merge pass, no spill.  Views A, C, D are bounded maps over their declared keys;
 //    View B is streamed per vendor key group.  The completed-vendor set used by the split-group guard is
@@ -135,7 +161,7 @@ package org.universalledger.foundation.va.ledger
 //    Controls emitted:
 //      RESULT step=5v year=... rc=0 records_read=N rows_skipped_short=N files_read=N
 //             view_monthly=N view_vendor=N view_agency_commodity=N view_agency_payment=N
-//             view_events=N events_excluded_unknown_fy=N events_month_fallback=N events_total=X elapsed_s=N
+//             view_events=N events_excluded_unknown_fy=N events_month_fallback=N events_total=X elapsed_s=N ... view_event_records=N
 //      RESOURCE step=5v year=... jvm_heap_bytes=N
 //
 //  Canonical state vs analytical output: these files are analytical outputs only.
@@ -221,12 +247,61 @@ object CKBViews {
     }
   }
 
+  // View F: agency-year events.  key: (agency, Virginia fiscal year).  Vendor-derived fields are
+  // updated when each vendor key group closes.
+  private final class AgencyYearAcc {
+    var count:            Long       = 0L
+    var total:            BigDecimal = BigDecimal(0)
+    var sumSq:            BigDecimal = BigDecimal(0)
+    var vendorCount:      Long       = 0L
+    var firstTimeVendors: Long       = 0L
+    var maxVendorAmt:     BigDecimal = BigDecimal(0)
+    var monthMask:        Int        = 0
+
+    def add(amt: BigDecimal, fiscalMonth: Int): Unit = {
+      count += 1
+      total += amt
+      sumSq += amt * amt
+      monthMask |= (1 << (fiscalMonth - 1))
+    }
+  }
+
+  // View G: agency x class x fiscal year mix.
+  private final class ClassMixAcc {
+    var count:       Long       = 0L
+    var total:       BigDecimal = BigDecimal(0)
+    var vendorCount: Long       = 0L
+  }
+
+  // Event-level record representation for buffering per vendor key group
+  private case class EventRecord(
+    vaFy:        Int,
+    fiscalMonth: Int,
+    transDate:   String,
+    commitId:    String,
+    agency:      String,
+    nigp3:       String,
+    rawAmt:      String,
+    amt:         BigDecimal
+  )
+
   private val ViewEHeader: String =
     "vendor_id,vendor_surrogate_key,fiscal_year,event_count,total_amount,mean_line_amount," +
     "stddev_line_amount,largest_line_share,active_month_count,first_active_month,last_active_month," +
     "prior_year_event_count,prior_year_total," +
     (1 to 12).map(m => f"m$m%02d_count").mkString(",") + "," +
     (1 to 12).map(m => f"m$m%02d_amount").mkString(",")
+
+  private val ViewFHeader: String =
+    "agency,fiscal_year,event_count,total_amount,mean_line_amount,stddev_line_amount," +
+    "active_vendor_count,first_time_vendor_count,largest_vendor_share,active_month_count," +
+    "prior_year_event_count,prior_year_total"
+
+  private val ViewGHeader: String =
+    "agency,nigp_class_3digit,fiscal_year,event_count,total_amount,active_vendor_count"
+
+  private val ViewEventRecordsHeader: String =
+    "vendor_id,vendor_surrogate_key,fiscal_year,fiscal_month,transaction_date,commitment_id,agency,nigp_class_3digit,amount"
 
   // One open input of the k-way merge
   private final class MergeInput(val file: File, val reader: BufferedReader) {
@@ -298,19 +373,29 @@ object CKBViews {
     val viewDFile = new File(outPath, "view_agency_year_payment_totals.csv")
 
     val viewEFile = new File(outPath, "view_vendor_year_events.csv")
+    val viewEventRecordsFile = new File(outPath, "view_vendor_event_records.csv")
+    val viewFFile = new File(outPath, "view_agency_year_events.csv")
+    val viewGFile = new File(outPath, "view_agency_class_year_mix.csv")
+
+    // Views F and G: bounded maps over their declared keys
+    val agencyYearMap = mutable.HashMap[(String, Int), AgencyYearAcc]()
+    val classMixMap   = mutable.HashMap[(String, String, Int), ClassMixAcc]()
 
     var totalRecordsRead = 0L
     var rowsSkippedShort = 0L
     var nVendor          = 0L
 
-    // View E counters and control inputs (docs/AIM_VIEW_CONTRACT.md §7)
+    // View E & event-record counters and control inputs (docs/AIM_VIEW_CONTRACT.md §7)
     var nEvents             = 0L          // rows written to View E
+    var totalEventCount     = 0L          // sum of View E event_count
     var expectedEventRows   = 0L          // distinct (vendor, Virginia fiscal year) pairs, counted from View B's own map
     var eventsTotal         = BigDecimal(0)
     var excludedEvents      = 0L          // COMMITMENT debit rows whose column 22 maps to no Virginia fiscal year
     var excludedTotal       = BigDecimal(0)
     var monthFallbacks      = 0L          // events whose fiscal month could not be read from the date
     var survivalTotal       = BigDecimal(0)  // sum of total_amount written to View B
+    var nEventRecords       = 0L          // rows written to view_vendor_event_records.csv
+    var eventRecordsTotal   = BigDecimal(0)  // sum of amount in view_vendor_event_records.csv
 
     def flushViewDSpill(): Unit = {
       if (paymentMap.nonEmpty) {
@@ -336,7 +421,9 @@ object CKBViews {
 
     val writerB = new PrintWriter(viewBFile)
     val writerE = new PrintWriter(viewEFile)
+    val writerEventRecs = new PrintWriter(viewEventRecordsFile)
     try {
+      writerEventRecs.println(ViewEventRecordsHeader)
       writerE.println(ViewEHeader)
       writerB.println(
         "vendor_id,vendor_surrogate_key,fiscal_year,first_order_year,present_next_year," +
@@ -377,12 +464,26 @@ object CKBViews {
       val groupYears   = mutable.HashMap[String, VendorYearAcc]()
       val groupNormFy  = mutable.HashMap[String, Int]()            // raw col-22 -> Virginia fiscal year
       val groupTouched = mutable.HashSet[(String, String, String)]()  // View C keys touched by this vendor
-      val groupEvents  = mutable.HashMap[Int, EventYearAcc]()          // View E, by Virginia fiscal year
+      val groupEvents       = mutable.HashMap[Int, EventYearAcc]()     // View E, by Virginia fiscal year
+      val groupEventRecords = mutable.ArrayBuffer[EventRecord]()       // Event records, buffered in engine-key order
+      val groupAgencyAmt    = mutable.HashMap[(String, Int), BigDecimal]()  // View F: this vendor's amount per (agency, FY)
+      val groupMixTouched   = mutable.HashSet[(String, String, Int)]()      // View G keys touched by this vendor
 
       def closeGroup(): Unit = {
         val normFys = groupNormFy.values.toSeq
         expectedEventRows += normFys.filter(_ >= 0).toSet.size
         writeEventRows(curVendor, groupEvents)
+        if (groupEvents.nonEmpty) {
+          val vendorFirstFy = groupEvents.keys.min
+          for (((ag, fy), vAmt) <- groupAgencyAmt) {
+            val accF = agencyYearMap((ag, fy))
+            accF.vendorCount += 1
+            if (fy == vendorFirstFy) accF.firstTimeVendors += 1
+            if (vAmt > accF.maxVendorAmt) accF.maxVendorAmt = vAmt
+          }
+          groupMixTouched.foreach(k => classMixMap(k).vendorCount += 1)
+        }
+        writeEventRecords(curVendor, groupEventRecords)
         for ((fy, acc) <- groupYears.toSeq.sortBy(_._1)) {
           val thisFy          = groupNormFy.getOrElse(fy, -1)
           val presentNextYear = if (normFys.exists(_ > thisFy)) 1 else 0
@@ -397,7 +498,8 @@ object CKBViews {
         }
         groupTouched.foreach(k => commodityMap(k).vendorCount += 1)
         completed += curVendor
-        groupYears.clear(); groupNormFy.clear(); groupTouched.clear(); groupEvents.clear()
+        groupYears.clear(); groupNormFy.clear(); groupTouched.clear(); groupEvents.clear(); groupEventRecords.clear()
+        groupAgencyAmt.clear(); groupMixTouched.clear()
       }
 
       // View E rows for one closed vendor group: fiscal years ascending.  Prior-year values are the
@@ -428,6 +530,20 @@ object CKBViews {
           )
           nEvents += 1
           eventsTotal += acc.total
+          totalEventCount += acc.count
+        }
+      }
+
+      // Event-level records for one closed vendor group: written in engine-key order as delivered.
+      def writeEventRecords(vendor: String, records: Seq[EventRecord]): Unit = {
+        if (records.isEmpty) return
+        val surrogate = vendorSurrogateKey(vendor)
+        for (r <- records) {
+          writerEventRecs.println(
+            s"$vendor,$surrogate,${r.vaFy},${r.fiscalMonth},${r.transDate},${r.commitId},${r.agency},${r.nigp3},${r.rawAmt}"
+          )
+          nEventRecords += 1
+          eventRecordsTotal += r.amt
         }
       }
 
@@ -494,6 +610,18 @@ object CKBViews {
               val (fiscalMonth, fellBack) = fiscalMonthIndex(transDate, fiscYear)
               if (fellBack) monthFallbacks += 1
               groupEvents.getOrElseUpdate(vaFy, new EventYearAcc).add(amt, fiscalMonth)
+              groupEventRecords += EventRecord(vaFy, fiscalMonth, transDate, commitId, agency, nigp3, rawAmt, amt)
+
+              // ── View F: agency-year events ──
+              agencyYearMap.getOrElseUpdate((agency, vaFy), new AgencyYearAcc).add(amt, fiscalMonth)
+              groupAgencyAmt((agency, vaFy)) = groupAgencyAmt.getOrElse((agency, vaFy), BigDecimal(0)) + amt
+
+              // ── View G: agency-class-year mix ──
+              val keyG = (agency, nigp3, vaFy)
+              val accG = classMixMap.getOrElseUpdate(keyG, new ClassMixAcc)
+              accG.count += 1
+              accG.total += amt
+              groupMixTouched += keyG
             }
 
             // ── View C: agency-year commodity mix ─────────────────────────
@@ -524,11 +652,21 @@ object CKBViews {
     } finally {
       writerB.close()
       writerE.close()
+      writerEventRecs.close()
       inputs.foreach(i => try i.reader.close() catch { case _: Exception => })
     }
 
-    // View E controls (AIM_VIEW_CONTRACT §7 controls 1 and 3); the step stops on a failure.
-    checkEventsViewControls(eventsTotal, excludedTotal, survivalTotal, nEvents, expectedEventRows)
+    // View E and event-record controls (AIM_VIEW_CONTRACT §7 controls 1, 3, 7, 8); the step stops on a failure.
+    checkEventsViewControls(eventsTotal, excludedTotal, survivalTotal, nEvents, expectedEventRows,
+      nEventRecords, totalEventCount, eventRecordsTotal)
+
+    // Views F and G
+    val nAgencyYear = writeAgencyYearView(viewFFile, agencyYearMap)
+    val nClassMix   = writeClassMixView(viewGFile, classMixMap)
+    checkAgencyViewControls(
+      eventsTotal, totalEventCount,
+      agencyYearMap.values.map(_.total).sum, agencyYearMap.values.map(_.count).sum, nAgencyYear, agencyYearMap.size.toLong,
+      classMixMap.values.map(_.total).sum, classMixMap.values.map(_.count).sum, nClassMix, classMixMap.size.toLong)
 
     // ── Write the bounded views ────────────────────────────────────────────
     // View A
@@ -663,9 +801,12 @@ object CKBViews {
     println(s"View A rows (monthly order volume)      : $nMonthly")
     println(s"View B rows (vendor-year survival)      : $nVendor")
     println(s"View E rows (vendor-year events)        : $nEvents")
+    println(s"Event record rows (vendor event records): $nEventRecords")
+    println(s"View F rows (agency-year events)        : $nAgencyYear")
+    println(s"View G rows (agency-class-year mix)     : $nClassMix")
     println(s"View C rows (agency-year commodity mix) : $nCommodity")
     println(s"View D rows (agency-year payments)      : $nPayment")
-    println(s"RESULT step=5v year=$yearStr rc=0 records_read=$totalRecordsRead rows_skipped_short=$rowsSkippedShort files_read=${jeFiles.size} view_monthly=$nMonthly view_vendor=$nVendor view_agency_commodity=$nCommodity view_agency_payment=$nPayment view_events=$nEvents events_excluded_unknown_fy=$excludedEvents events_month_fallback=$monthFallbacks events_total=$eventsTotal elapsed_s=$elapsedS aggregation_buffer_peak_keys=$peakViewDKeys buffer_overflow=${viewDSpillFiles.nonEmpty} partial_aggregate_rows=$finalReduceRows final_reduce_rows=$finalReduceRows final_reduce_seconds=$finalReduceSeconds reduction_ratio=${"%.4f".format(reductionRatio)}")
+    println(s"RESULT step=5v year=$yearStr rc=0 records_read=$totalRecordsRead rows_skipped_short=$rowsSkippedShort files_read=${jeFiles.size} view_monthly=$nMonthly view_vendor=$nVendor view_agency_commodity=$nCommodity view_agency_payment=$nPayment view_events=$nEvents events_excluded_unknown_fy=$excludedEvents events_month_fallback=$monthFallbacks events_total=$eventsTotal elapsed_s=$elapsedS aggregation_buffer_peak_keys=$peakViewDKeys buffer_overflow=${viewDSpillFiles.nonEmpty} partial_aggregate_rows=$finalReduceRows final_reduce_rows=$finalReduceRows final_reduce_seconds=$finalReduceSeconds reduction_ratio=${"%.4f".format(reductionRatio)} view_event_records=$nEventRecords view_agency_year_events=$nAgencyYear view_agency_class_year_mix=$nClassMix")
     println(s"RESOURCE step=5v year=$yearStr jvm_heap_bytes=$peakRss")
     println("Process End Time: " + Calendar.getInstance.getTime)
     println("*" * 100)
@@ -679,7 +820,7 @@ object CKBViews {
     (candidates ++ defaults).find(p => new File(p).exists()).getOrElse(defaults.head)
   }
 
-  // ── View E controls ─────────────────────────────────────────────────────────
+  // ── View E & Event Record controls ──────────────────────────────────────────
   //
   //  Control 1: View E's total plus the total of events that carry no Virginia fiscal year equals the
   //             sum of View B's total_amount (both accumulate the same COMMITMENT debit rows).  The
@@ -687,9 +828,13 @@ object CKBViews {
   //  Control 3: View E's row count equals the number of distinct (vendor, Virginia fiscal year) pairs,
   //             counted from View B's own per-vendor map.
   //  Control 2 (months sum to the compact totals) holds by construction: both come from the same accumulator.
+  //  Control 7: Sum of event-record amounts equals View E total (eventsTotal).
+  //  Control 8: Event-record row count equals sum of View E event_count.
   private[ledger] def checkEventsViewControls(
     eventsTotal: BigDecimal, excludedTotal: BigDecimal, survivalTotal: BigDecimal,
-    eventRows: Long, expectedRows: Long
+    eventRows: Long, expectedRows: Long,
+    eventRecordRows: Long = -1L, expectedEventRecordRows: Long = -1L,
+    eventRecordsTotal: BigDecimal = null
   ): Unit = {
     if (eventsTotal + excludedTotal != survivalTotal)
       throw new IllegalStateException(
@@ -697,6 +842,79 @@ object CKBViews {
     if (eventRows != expectedRows)
       throw new IllegalStateException(
         s"5v View E control 3 failed: $eventRows rows written, $expectedRows distinct (vendor, Virginia fiscal year) pairs")
+    if (eventRecordsTotal != null && eventRecordsTotal != eventsTotal)
+      throw new IllegalStateException(
+        s"5v event records control 7 failed: event records total $eventRecordsTotal != View E total $eventsTotal")
+    if (eventRecordRows >= 0 && eventRecordRows != expectedEventRecordRows)
+      throw new IllegalStateException(
+        s"5v event records control 8 failed: $eventRecordRows event record rows written != View E event count sum $expectedEventRecordRows")
+  }
+
+  // ── Views F and G: writers and controls ────────────────────────────────────
+
+  // View F rows: agency, then fiscal year ascending.  Prior-year values are the previous Virginia fiscal
+  // year's row; empty for the agency's first year in the input; "0" when an earlier year exists but the
+  // immediately preceding one has no events.
+  private def writeAgencyYearView(file: File, map: mutable.HashMap[(String, Int), AgencyYearAcc]): Long = {
+    val scale4    = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
+    val firstYear = map.keys.groupBy(_._1).map { case (ag, ks) => ag -> ks.map(_._2).min }
+    var rows = 0L
+    val pw = new PrintWriter(file)
+    try {
+      pw.println(ViewFHeader)
+      for (((ag, fy), acc) <- map.toSeq.sortBy(k => (k._1._1, k._1._2))) {
+        val (priorCount, priorTotal) = map.get((ag, fy - 1)) match {
+          case Some(p)                           => (p.count.toString, p.total.toString)
+          case None if fy > firstYear(ag)        => ("0", "0")
+          case None                              => ("", "")
+        }
+        val n        = BigDecimal(acc.count)
+        val mean     = scale4(acc.total / n)
+        val variance = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
+        val stddev   = scale4(BigDecimal(math.sqrt(variance.toDouble)))
+        val share    = if (acc.total > BigDecimal(0)) scale4(acc.maxVendorAmt / acc.total).toString else ""
+        pw.println(
+          s"$ag,$fy,${acc.count},${acc.total},$mean,$stddev,${acc.vendorCount},${acc.firstTimeVendors}," +
+          s"$share,${Integer.bitCount(acc.monthMask)},$priorCount,$priorTotal"
+        )
+        rows += 1
+      }
+    } finally pw.close()
+    rows
+  }
+
+  private def writeClassMixView(file: File, map: mutable.HashMap[(String, String, Int), ClassMixAcc]): Long = {
+    var rows = 0L
+    val pw = new PrintWriter(file)
+    try {
+      pw.println(ViewGHeader)
+      for (((ag, n3, fy), acc) <- map.toSeq.sortBy(k => (k._1._1, k._1._2, k._1._3))) {
+        pw.println(s"$ag,$n3,$fy,${acc.count},${acc.total},${acc.vendorCount}")
+        rows += 1
+      }
+    } finally pw.close()
+    rows
+  }
+
+  //  Contract §7 controls for the agency views: (1) each view's total equals View E's total (E ties to View B
+  //  in checkEventsViewControls); event counts tie to View E's; (4) rows written equal the keys the pass held.
+  private[ledger] def checkAgencyViewControls(
+    eventsTotal: BigDecimal, eventCount: Long,
+    fTotal: BigDecimal, fCount: Long, fRowsWritten: Long, fKeys: Long,
+    gTotal: BigDecimal, gCount: Long, gRowsWritten: Long, gKeys: Long
+  ): Unit = {
+    if (fTotal != eventsTotal)
+      throw new IllegalStateException(s"5v View F control 1 failed: agency-year total $fTotal != View E total $eventsTotal")
+    if (gTotal != eventsTotal)
+      throw new IllegalStateException(s"5v View G control 1 failed: class-mix total $gTotal != View E total $eventsTotal")
+    if (fCount != eventCount)
+      throw new IllegalStateException(s"5v View F control failed: agency-year event count $fCount != View E event count $eventCount")
+    if (gCount != eventCount)
+      throw new IllegalStateException(s"5v View G control failed: class-mix event count $gCount != View E event count $eventCount")
+    if (fRowsWritten != fKeys)
+      throw new IllegalStateException(s"5v View F control 4 failed: $fRowsWritten rows written, $fKeys distinct (agency, fiscal year) keys")
+    if (gRowsWritten != gKeys)
+      throw new IllegalStateException(s"5v View G control 4 failed: $gRowsWritten rows written, $gKeys distinct (agency, class, fiscal year) keys")
   }
 
   // ── Fiscal month (July = 1 … June = 12) for View E's monthly profile ───────
