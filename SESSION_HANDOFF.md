@@ -1,5 +1,11 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 10:40 AZT (UTC−07:00) — Bob: owner decisions on extract start and the parallelism test (mode 1 session)
+
+**Owner decisions:** (1) extracts start in parallel, one per IPID partition, with each thread's output committed as its own file and the set (or the sort and reduce over the set) forming the view. Reason given: GenevaERS once wrote all threads to consolidated extract files and lost much CPU waiting on the writes; it has moved toward managing the files instead. (2) The existing smoke test stays; a second multi-year parallelism test is added, data source my choice. (3) The audit is the next session. Plan updated: [`docs/UNATTENDED_FULL_RUN_PLAN_20261215.md`](docs/UNATTENDED_FULL_RUN_PLAN_20261215.md) §3a, §3b, §6.
+
+**My choice, to be reviewed:** the parallelism test fixture comes from the Scala generator with a small committed configuration in the expanded layout (identity map, hash receipt), because the driver's expanded path already requires those and a Virginia slice would need the unbuilt enrichment stage. **Unchecked:** that partition *p*'s extract can start when *p* of each year it reads has committed posting; work item A reads `run_annual_from_partitions.sh` and `ReportingPartitionRecovery.scala` for how that commit is recorded. Nothing built.
+
 ## 2026-12-15 10:24 AZT (UTC−07:00) — Bob: commit made; unattended full-run plan written (mode 1 session)
 
 **Committed:** `213b8e5` (Views F and G, event records, AGENTS.md changes, enriched plan; 446 tests pass) and `740afd7` (12-15 Virginia run evidence). Commit before the rerun is done, so the next run has a clean build identity.
