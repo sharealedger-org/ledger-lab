@@ -1,0 +1,70 @@
+[2026-12-15 00:54:01] ======================================================================
+[2026-12-15 00:54:01] Universal Ledger Pipeline Run  [run_20261215_005401_48876]
+[2026-12-15 00:54:01]   curve              = CCP3
+[2026-12-15 00:54:01]   config             = mustfail-order
+[2026-12-15 00:54:01]   profile            = legacy
+[2026-12-15 00:54:01]   materialization    = unspecified
+[2026-12-15 00:54:01]   period_granularity = monthly
+[2026-12-15 00:54:01]   engine_launch      = compiled-java (-Xms256m -Xmx1024m)
+[2026-12-15 00:54:01]   inPath  = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/inputs/VARawFiles/
+[2026-12-15 00:54:01]   outPath = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/VIEWS.generations/run_20261215_005401_48876/
+[2026-12-15 00:54:01]   years   = 40
+[2026-12-15 00:54:01]   steps   = 5v
+[2026-12-15 00:54:01]   resource_timing = macos
+[2026-12-15 00:54:01]   identity_mode   = legacy
+[2026-12-15 00:54:01]   il_layout       = expanded
+[2026-12-15 00:54:01]   agency_unattributed = false
+[2026-12-15 00:54:01]   logFile = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/VIEWS.generations/run_20261215_005401_48876/pipeline_results.log
+[2026-12-15 00:54:01] ======================================================================
+[2026-12-15 00:54:01] ------  Year 40  -------------------------------------------------------
+[2026-12-15 00:54:01] START  step=5v  year=40  quarter=01
+****************************************************************************************************
+                                    Ledger Lab
+                                    VA Corpus
+                  Using State of Virginia Public Financial Data
+                  step=5v - Views (CKB)  all years (2 input directories)  quarter=01
+                  started 2026-12-15T00:54:02
+****************************************************************************************************
+[CLI] step=5v  inPath=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/inputs/VARawFiles/  outPath=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/VIEWS.generations/run_20261215_005401_48876/  year=40  quarter=01
+-----------------------------------
+****************************************************************************************************
+                     Step 5v — CKB View Extraction (CKBViews)
+Start Time: Tue Dec 15 00:54:02 MST 2026
+****************************************************************************************************
+  Input directories: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/FY39, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/FY40
+  Output directory: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/VIEWS.generations/run_20261215_005401_48876/
+  Year filter     : (all)
+  SortedJE files  : 2
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/FY39/SortedJEFY39merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/FY40/SortedJEFY40merged.csv
+****************************************************************************************************
+                                  End of Ledger Lab step
+                  step=5v - Views (CKB)  all years (2 input directories)  quarter=01
+                  status=FAILED  elapsed=0:00:01
+****************************************************************************************************
+Exception in thread "main" java.lang.IllegalStateException: 5v order guard: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/FY40/SortedJEFY40merged.csv line 2 is out of engine-key order (key 'v999569956772731227102461517805011395
+	at org.universalledger.foundation.va.ledger.CKBViews$.advance$1(CKBViews.scala:365)
+	at org.universalledger.foundation.va.ledger.CKBViews$.apply(CKBViews.scala:435)
+	at org.universalledger.foundation.va.ledger.LedgerApp$.dispatch(LedgerApp.scala:290)
+	at org.universalledger.foundation.va.ledger.LedgerApp$.runCLI(LedgerApp.scala:139)
+	at org.universalledger.foundation.va.ledger.LedgerApp$.main(LedgerApp.scala:114)
+	at org.universalledger.foundation.va.ledger.LedgerApp.main(LedgerApp.scala)
+        2.35 real         3.81 user         0.28 sys
+           231104512  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+               63675  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   3  signals received
+                   3  voluntary context switches
+                9953  involuntary context switches
+         11295133757  instructions retired
+         13845986278  cycles elapsed
+           216334336  peak memory footprint
+Failed attempt cleaned: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/mustfail/VIEWS.generations/run_20261215_005401_48876

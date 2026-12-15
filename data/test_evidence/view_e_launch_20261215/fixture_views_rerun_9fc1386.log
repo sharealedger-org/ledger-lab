@@ -1,0 +1,103 @@
+[2026-12-15 01:06:33] ======================================================================
+[2026-12-15 01:06:33] Universal Ledger Pipeline Run  [run_20261215_010633_50074]
+[2026-12-15 01:06:33]   curve              = CCP3
+[2026-12-15 01:06:33]   config             = fullcorpus-run2-views
+[2026-12-15 01:06:33]   profile            = legacy
+[2026-12-15 01:06:33]   materialization    = unspecified
+[2026-12-15 01:06:33]   period_granularity = monthly
+[2026-12-15 01:06:33]   engine_launch      = compiled-java (-Xms256m -Xmx1024m)
+[2026-12-15 01:06:33]   inPath  = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/inputs/VARawFiles/
+[2026-12-15 01:06:33]   outPath = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/
+[2026-12-15 01:06:33]   years   = 40
+[2026-12-15 01:06:33]   steps   = 5v
+[2026-12-15 01:06:33]   resource_timing = macos
+[2026-12-15 01:06:33]   identity_mode   = legacy
+[2026-12-15 01:06:33]   il_layout       = expanded
+[2026-12-15 01:06:33]   agency_unattributed = false
+[2026-12-15 01:06:33]   logFile = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/pipeline_results.log
+[2026-12-15 01:06:33] ======================================================================
+[2026-12-15 01:06:33] ------  Year 40  -------------------------------------------------------
+[2026-12-15 01:06:33] START  step=5v  year=40  quarter=01
+****************************************************************************************************
+                                    Ledger Lab
+                                    VA Corpus
+                  Using State of Virginia Public Financial Data
+                  step=5v - Views (CKB)  all years (10 input directories)  quarter=01
+                  started 2026-12-15T01:06:34
+****************************************************************************************************
+[CLI] step=5v  inPath=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/inputs/VARawFiles/  outPath=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/  year=40  quarter=01
+-----------------------------------
+****************************************************************************************************
+                     Step 5v — CKB View Extraction (CKBViews)
+Start Time: Tue Dec 15 01:06:34 MST 2026
+****************************************************************************************************
+  Input directories: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY31, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY32, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY33, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY34, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY35, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY36, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY37, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY38, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY39, /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY40
+  Output directory: /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/
+  Year filter     : (all)
+  SortedJE files  : 10
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY31/SortedJEFY31merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY32/SortedJEFY32merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY33/SortedJEFY33merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY34/SortedJEFY34merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY35/SortedJEFY35merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY36/SortedJEFY36merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY37/SortedJEFY37merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY38/SortedJEFY38merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY39/SortedJEFY39merged.csv
+    /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/output/FY40/SortedJEFY40merged.csv
+****************************************************************************************************
+Files processed     : 10
+Records read        : 364856
+Rows skipped (short): 0
+View A rows (monthly order volume)      : 120
+View B rows (vendor-year survival)      : 30167
+View E rows (vendor-year events)        : 5536
+View C rows (agency-year commodity mix) : 120
+View D rows (agency-year payments)      : 240
+RESULT step=5v year=40 rc=0 records_read=364856 rows_skipped_short=0 files_read=10 view_monthly=120 view_vendor=30167 view_agency_commodity=120 view_agency_payment=240 view_events=5536 events_excluded_unknown_fy=0 events_month_fallback=0 events_total=60000000.00 elapsed_s=6 aggregation_buffer_peak_keys=240 buffer_overflow=false partial_aggregate_rows=0 final_reduce_rows=0 final_reduce_seconds=0 reduction_ratio=0.0000
+RESOURCE step=5v year=40 jvm_heap_bytes=268435456
+Process End Time: Tue Dec 15 01:06:41 MST 2026
+****************************************************************************************************
+****************************************************************************************************
+                                  End of Ledger Lab step
+                  step=5v - Views (CKB)  all years (10 input directories)  quarter=01
+                  status=ok  elapsed=0:00:07
+****************************************************************************************************
+       11.58 real        18.39 user         0.77 sys
+           329474048  maximum resident set size
+                   0  average shared memory size
+                   0  average unshared data size
+                   0  average unshared stack size
+              137318  page reclaims
+                   0  page faults
+                   0  swaps
+                   0  block input operations
+                   0  block output operations
+                   0  messages sent
+                   0  messages received
+                   4  signals received
+                  54  voluntary context switches
+               38772  involuntary context switches
+         48182482599  instructions retired
+         64737444008  cycles elapsed
+           305635328  peak memory footprint
+[2026-12-15 01:06:45] RESULT step=5v year=40 quarter=01 elapsed_s=12 rc=0 records_read=364856 records_written=36183 input_bytes=0 output_bytes=5491 outPath_bytes=3518201
+[2026-12-15 01:06:45] RESOURCE step=5v year=40 peak_rss_bytes=329474048 peak_memory_footprint_bytes=305635328 jvm_heap_bytes=268435456 cpu_user_seconds=18.39 cpu_system_seconds=0.77 cpu_total_seconds=19.160000
+[2026-12-15 01:06:45] ======================================================================
+[2026-12-15 01:06:45] Pipeline complete.  [run_20261215_010633_50074]
+[2026-12-15 01:06:45]   total_compute_s     = 12
+[2026-12-15 01:06:45]   total_storage_bytes = 3518581
+[2026-12-15 01:06:45]   master_file_count   = 0  (enabled=Y rows in ViewSpec.csv)
+[2026-12-15 01:06:45]   capability_layer    = CCP3
+[2026-12-15 01:06:45]   period_granularity  = monthly
+[2026-12-15 01:06:45]   materialization     = unspecified
+[2026-12-15 01:06:45]   ldgr_row_count      = 0
+[2026-12-15 01:06:45]   ldgr_file_bytes     = 0
+[2026-12-15 01:06:45]   view_file_bytes     = 3516343
+[2026-12-15 01:06:45]   permutation_rows    = 0
+[2026-12-15 01:06:45]   permutation_capacity = 0
+[2026-12-15 01:06:45]   cost_surface        = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/cost_surface.csv
+[2026-12-15 01:06:45] ======================================================================
+[2026-12-15 01:06:45] Cost point recorded → /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/cost_surface.csv
+Canonical evidence written to /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/metrics
+Interpretation written to /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/interpretation/interpretation.csv and /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215_rerun/VIEWS.generations/run_20261215_010633_50074/interpretation/run_report.md

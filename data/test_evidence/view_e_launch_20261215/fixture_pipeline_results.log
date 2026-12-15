@@ -1,0 +1,38 @@
+[2026-12-15 00:53:00] ======================================================================
+[2026-12-15 00:53:00] Universal Ledger Pipeline Run  [run_20261215_005300_48288]
+[2026-12-15 00:53:00]   curve              = CCP3
+[2026-12-15 00:53:00]   config             = fullcorpus-run2-views
+[2026-12-15 00:53:00]   profile            = legacy
+[2026-12-15 00:53:00]   materialization    = unspecified
+[2026-12-15 00:53:00]   period_granularity = monthly
+[2026-12-15 00:53:00]   engine_launch      = compiled-java (-Xms256m -Xmx1024m)
+[2026-12-15 00:53:00]   inPath  = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/gen_v3/exp/inputs/VARawFiles/
+[2026-12-15 00:53:00]   outPath = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/VIEWS.generations/run_20261215_005300_48288/
+[2026-12-15 00:53:00]   years   = 40
+[2026-12-15 00:53:00]   steps   = 5v
+[2026-12-15 00:53:00]   resource_timing = macos
+[2026-12-15 00:53:00]   identity_mode   = legacy
+[2026-12-15 00:53:00]   il_layout       = expanded
+[2026-12-15 00:53:00]   agency_unattributed = false
+[2026-12-15 00:53:00]   logFile = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/VIEWS.generations/run_20261215_005300_48288/pipeline_results.log
+[2026-12-15 00:53:00] ======================================================================
+[2026-12-15 00:53:00] ------  Year 40  -------------------------------------------------------
+[2026-12-15 00:53:00] START  step=5v  year=40  quarter=01
+[2026-12-15 00:53:08] RESULT step=5v year=40 quarter=01 elapsed_s=8 rc=0 records_read=364856 records_written=36183 input_bytes=0 output_bytes=5491 outPath_bytes=3518189
+[2026-12-15 00:53:08] RESOURCE step=5v year=40 peak_rss_bytes=329400320 peak_memory_footprint_bytes=314556416 jvm_heap_bytes=268435456 cpu_user_seconds=11.52 cpu_system_seconds=0.54 cpu_total_seconds=12.060000
+[2026-12-15 00:53:08] ======================================================================
+[2026-12-15 00:53:08] Pipeline complete.  [run_20261215_005300_48288]
+[2026-12-15 00:53:08]   total_compute_s     = 8
+[2026-12-15 00:53:08]   total_storage_bytes = 3518568
+[2026-12-15 00:53:08]   master_file_count   = 0  (enabled=Y rows in ViewSpec.csv)
+[2026-12-15 00:53:08]   capability_layer    = CCP3
+[2026-12-15 00:53:08]   period_granularity  = monthly
+[2026-12-15 00:53:08]   materialization     = unspecified
+[2026-12-15 00:53:08]   ldgr_row_count      = 0
+[2026-12-15 00:53:08]   ldgr_file_bytes     = 0
+[2026-12-15 00:53:08]   view_file_bytes     = 3516343
+[2026-12-15 00:53:08]   permutation_rows    = 0
+[2026-12-15 00:53:08]   permutation_capacity = 0
+[2026-12-15 00:53:08]   cost_surface        = /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/VIEWS.generations/run_20261215_005300_48288/cost_surface.csv
+[2026-12-15 00:53:08] ======================================================================
+[2026-12-15 00:53:08] Cost point recorded → /Users/ktwitchell001/workspace/sharealedger/ledger-lab/session-run.tmp/viewE_fixture_20261215/VIEWS.generations/run_20261215_005300_48288/cost_surface.csv
