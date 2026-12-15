@@ -1,5 +1,7 @@
 # Next session
 **2026-12-15 — Enriched Virginia full-corpus plan written (Phase 3 preparation).** Read [`ENRICHED_CORPUS_PLAN_20261215.md`](ENRICHED_CORPUS_PLAN_20261215.md) and the new AGENTS.md sections (enrichment model, two-mode AIM Blindness Rule). First work: review the 12-02 to 12-06 commits against every launch script, then make partitioned reporting the `run_full_corpus.sh` path. Nothing is authorized to launch.
+**2026-12-15 — Unattended full-run plan written.** See [`UNATTENDED_FULL_RUN_PLAN_20261215.md`](UNATTENDED_FULL_RUN_PLAN_20261215.md): one driver from downloaded data to reporting outputs (download stays separate), stage receipts, dashboard `VA_RUN_ROOT`. First work: item A, read the partition-commit contract. Nothing authorized to launch.
+
 
 
 **2026-12-15 00:36 AZT — View E implemented and unit-tested; not yet run.** Read [`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). Owner decisions first: (1) approve the bounded `views_pass` re-run over the committed v3 fixture (a rerun physical pass under view contract §3), (2) whether Virginia writes event files (any `run_full_corpus.sh` launch now writes View E), (3) whether control 3 should be re-derived from View B in Scala, (4) the left-censoring and stub-year caveats for the MILM design session. Nothing is authorized to launch.
