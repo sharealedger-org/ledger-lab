@@ -22,6 +22,7 @@ There is one dashboard, in two permanent files. It is committed to the repositor
 - **Test the empty state.** Render a run before the process starts (all Queued, nothing to measure), a finished run, and the legacy path. The scripts run under `set -u`, and a variable that is only set once something has started stops the render with no output. Check the live page after each change, not only the finished fixture.
 - **Edit the repository files in place.** Do not splice code through scratch files in `/tmp`. The dashboard is committed so that every new user gets it.
 - **A running watcher holds the old script.** After editing, stop the `--watch` process and start it again, using the tool's background option so it survives. Run a one-off render in the foreground with a timeout.
+- **The page does not reload itself.** It has a Refresh button and a "Rendered HH:MM:SS (N ago)" stamp that turns red after 10 minutes. The button only reloads the file, so it shows the last render. `--watch` writes a fresh render every 20 s, or every `VA_DASHBOARD_INTERVAL` seconds. Each render costs a few CPU-seconds on a loaded machine, so use a long interval (for example 600) while a run needs the CPU, or render once with no `--watch`.
 - **The driver is off limits while a run is in flight.** Dashboard scripts are safe to edit. `run_unattended.sh` and the scripts its launch receipt hashes are not.
 - **Report what you saw.** In this file, record which run each change was checked on and what was not yet seen (for example a section that has only been seen Queued on a live run).
 
