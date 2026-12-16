@@ -4,6 +4,15 @@
 
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated backlog below preserves earlier decisions and open items for review.
+- [ ] 2026-12-16 03:20 AZT: **Dashboard: wall-clock and marker data for the unattended driver (owner request).**
+  Context: the HTML dashboard (`scripts/corpus_dashboard_html.sh`, shared reader `scripts/dashboard_full_corpus.sh`) took its header, cards, projection, per-step timings and progress from files that only `run_full_corpus.sh` writes (`corpus_wallclock_<stamp>.csv`, `markers_<stamp>/{prep,chain,il_controls}_<yy>.{ok,fail}`, `run2_prep_fy<yy>.log`, `run2_chain_fy<yy>.log`). `scripts/run_unattended.sh` writes none of them; it writes `stages/<id>/{STARTED,COMPLETE,FAILED}`, `logs/<id>.log`, `stage_starts.csv`, `admission/` and `pass_plan_observed.csv`. Without them, an unattended run loses these dashboard inputs, shown as "—": GL Balance (step 20) and Permutation (step 21) timings, the projection and ETA, the retry count, the exp-month progress bar, and the corpus header (run stamp, build, lanes, vendor master).
+  Needed (pick one, owner to decide):
+  1. **Dashboard-side mapping only (preferred, no driver change):** read the driver's `stages/` timestamps, `launch_receipt.txt` and `RESULT` lines in `post/monthly/*.log` and `logs/prep-<yy>.log`, and show "—" where the driver does not record a value. Steps 20 and 21 only if the posting scripts log them.
+  2. **Driver writes the wall-clock and marker files** in the existing format (`corpus_start`, `corpus_end`, `prep_start_fy<yy>`, `chain_start_fy<yy>`, ...). This changes `run_unattended.sh`, whose script hashes are recorded in each launch receipt (`script_sha256.txt`), so do it between runs, with a fixture run and the test in `scripts/test_unattended_parallel.sh`.
+  Do not change the driver while a run is in flight. Run in progress at the time of writing: `va_fresh_root/enriched_full_20261216_r2`.
+- [ ] 2026-12-16 03:20 AZT: **Dashboard: state the principles and rework the page to follow them (owner direction).** Write the principles at the top of [`docs/CORPUS_DASHBOARD.md`](docs/CORPUS_DASHBOARD.md) (one dashboard shaped by the process, not the driver; header and cards always shown; one overview row per phase with its detail collapsed behind it; detail sections in process order; read-only; "—" for unmeasured values; a change names the process it adds and is checked on a finished and a live run). Then: restore the header and cards for an unattended run; replace the flat stage rows with one row per phase; make enrichment one summary row plus a collapsible section just before the SJE generation and posting section; fold the per-year columns added in `0f3ba43` into the existing SJE grid instead of a second "Per-year detail" section; leave the `run_full_corpus.sh` path unchanged.
+
+
 
 - [x] 2026-12-02: **MILM first constructed iteration — mechanism check PASS.**
   `MilmFixture` (two held-out program versions from MILM_DESIGN.md §"First constructed iteration"),
