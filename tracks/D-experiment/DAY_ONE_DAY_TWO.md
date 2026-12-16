@@ -1,6 +1,6 @@
 # Day one and day two: what is the instrument ledger for?
 
-**2026-12-16 10:06 AZT — Bob (mode 1 session, writing for mode 3).** Track E, open question 1. Written from an owner
+**2026-12-16 10:06 AZT — Bob (mode 1 session, writing for mode 3).** Track D mode 3 scope work ([MODE3_SCOPE.md](MODE3_SCOPE.md)), open question 1. Written from an owner
 discussion during the first enriched full-corpus run. Statements are labelled `observed`, `owner` or `inferred`.
 Nothing here uses generator, truth or mechanism detail.
 
