@@ -1,4 +1,23 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-15 23:50 AZT (UTC−07:00) — Bob: START HERE. Identity fixed; audit partly closed; nothing launched (mode 1, Build)
+
+**Author: Bob. Mode 1 (Build).** Owner went to bed after "fix the IDs as best you can" and "work agenticly". Direct observation. Record: [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md). Commits `a2d585b`, `f2dd606`... see `git log`. **Nothing was launched on Virginia.** Launch (F) still needs owner approval.
+
+**Done**
+1. **Identity fix** (`standardizeAndSort.scala`): padded master ids now resolve through the 9-digit (or bare) key of the phase 1 registry; PO literals stay exact-only; exact wins; the validator still rejects a forged id. 38,303 of 38,322 previously missed master ids now resolve; 19 junk master rows keep run-local ids. New `IdentityRegistryLookupSpec` (6). Full `sbt test`: **465 passed, 0 failed, 10 canceled** (all 10 are environment gates: absent `output_full/REPORT/relationships.csv`, Windows-only, one fixture env var).
+2. **End-to-end**: bounded enrich fixture with two real registry vendors, then with the real 77,153-row `VendorMaster_full.csv`, both `RUN_COMPLETE` through `run_unattended.sh`. Registry ids reach crosswalk, posted ledger and merged SJE. Fixture-sized only.
+3. **Source manifest**: all 385 `VARawFiles`/`VAPOData` files in `va_fresh_root` match `data/corpus_profile/source_catalog.csv` on size and SHA-256. `VA_opendata_FY2009.txt` is on disk but not cataloged.
+4. **Profile gap closed**: `profiles/enriched_full.profile` had no `enrich=true`, so it would have taken the non-enrich branch and failed preflight (no `--receipt`, no `VendorMaster.csv` under dataRoot). Added `enrich=true`, `enrichSeed=enrich-virginia-v1`, `vendorMaster=.../data/VendorMaster_full.csv`. Launch needs `--dataRoot /Users/ktwitchell001/workspace/va_fresh_root` and `--identityMap data/test_evidence/phase1_identity_upgrade_20261116/identity_map.csv`. Not run at Virginia scale.
+
+**Still open (owner)**
+- Launch approval (F), and the payroll-rule scope and invented replacement parameters from the 17:16 entry.
+- Four older scripts still pass options removed in `c41779d` (`run_four_configurations.sh`, `run_phase2_validation.sh`, `run_phase2_measured.sh`, `run_phase2_measured_v2.sh`): fix or retire? Changes script interfaces, so not done.
+- 87 groups of PO ids differ only by leading zeros; kept separate per the identity contract.
+**Still open (audit)**: commits `0db7a8a`, `b0508c0`, `3995048`, `a802b80` were listed by file only, not read; scale and memory of enrichment on about 100M rows are unmeasured; pass-plan comparison against a bounded run was done only for the fixture.
+
+**Python disclosure:** `python3` for text edits to Markdown and the profile only. Raw Virginia and vendor files were read only with `awk`, `comm`, `stat`, `shasum`. No financial data was read or transformed in Python.
+
+
 The dated handoffs below preserve prior decisions and observations.
 ## 2026-12-15 17:30 AZT (UTC−07:00) — Bob: audit started; identity map mismatch found (mode 1, Build)
 

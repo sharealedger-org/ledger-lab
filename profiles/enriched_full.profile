@@ -35,3 +35,13 @@ viewPartialKeys=1000000
 # the raw copy and report spill.
 minStartGiB=400
 minFreeGiB=50
+
+# Enrichment (owner decision 2026-12-15, item D). Added 2026-12-15 23:47 AZT by Bob after the audit found the profile had no enrich=true:
+# without it the driver takes the non-enrich branch and needs --receipt, --rangeRefs and a VendorMaster.csv under dataRoot.
+# dataRoot must be the ORIGINAL Virginia root (VARawFiles, VAPOData, aRef*.txt, VAAccountingRules.csv); its 385 source files match
+# data/corpus_profile/source_catalog.csv on SHA-256 (docs/AUDIT_COMMITS_20261202_20261206_20261215.md section 3c).
+# vendorMaster is the 77,153-row master (7.8 MB, under the loader's 16 MiB bound). With the 12-16 registry-key fix, padded master
+# ids resolve to the phase 1 registry ids. enrichSeed is the driver's default, written out so the receipt records it.
+enrich=true
+enrichSeed=enrich-virginia-v1
+vendorMaster=/Users/ktwitchell001/workspace/sharealedger/ledger-lab/data/VendorMaster_full.csv
