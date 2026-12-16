@@ -268,26 +268,62 @@ section_reporting_rows() {
   done < <(dashboard_reporting_processes "$1")
 }
 
-# Reporting timeline: one bar per process on a shared time axis, so overlap is visible. Same reader as the terminal view.
+# Reporting detail text per process, "label<TAB>partial sort<TAB>details", for the Extract and Reporting sections.
+section_timeline_details() {
+  local report="$1" root="$1" v f
+  [[ ! -d "$report.attempt" ]] || root="$report.attempt"
+  dashboard_reporting_processes "$report" | awk -F'\t' '{
+    l = $1
+    if (l ~ /^IPID partition /) sub(/IPID partition /, "Extract ", l)
+    else if (l ~ /^Cross-partition reduce/) l = "Cross-vendor reduce (5r)"
+    print l "\t" $3 "\t" $5 }'
+  for v in A B C D E F G R; do
+    f="$root/VIEW_${v}_COMPLETE"; [[ -f "$f" ]] || f="$report/VIEW_${v}_COMPLETE"
+    if [[ -f "$f" ]]; then printf 'View %s (5w)\t—\t%s\n' "$v" "$(head -c 120 "$f" | tr '\n' ' ')"; fi
+  done
+}
+
+# Timeline rows for one section (mode extract|reporting) on the time axis of ALL processes, so overlap between the two
+# sections is visible. Same reader as the terminal view.
 section_timeline_rows() {
-  local tl="$1" lo='' hi='' label st b e left width cls
+  local tl="$1" mode="$2" details="$3" lo='' hi='' label st b e left width cls srt det d span=1
   while IFS=$'\t' read -r label st b e; do
     [[ "$b" =~ ^[0-9]+$ ]] || continue
     if [[ -z "$lo" ]] || (( b < lo )); then lo=$b; fi
     if [[ -z "$hi" ]] || (( e > hi )); then hi=$e; fi
   done <<<"$tl"
-  local span=1
   if [[ -n "$lo" ]] && (( hi - lo >= 1 )); then span=$(( hi - lo )); fi
   while IFS=$'\t' read -r label st b e; do
+    if [[ "$mode" == extract && "$label" != Extract* ]]; then continue; fi
+    if [[ "$mode" != extract && "$label" == Extract* ]]; then continue; fi
     case "$st" in Done) cls=st-done ;; Running) cls=st-active ;; Failed) cls=st-fail ;; *) cls=st-queued ;; esac
+    d=$(awk -F'\t' -v k="$label" '$1 == k { print $2 "\t" $3; exit }' <<<"$details")
+    IFS=$'\t' read -r srt det <<<"$d"
+    printf '<tr><th scope="row">%s</th><td class="%s">%s</td>' "$label" "$cls" "$st"
+    if [[ "$mode" == extract ]]; then printf '<td class="%s">%s</td>' "$(status_class "${srt:-Queued}")" "${srt:-—}"; fi
     if [[ "$b" =~ ^[0-9]+$ ]]; then
       left=$(( (b - lo) * 1000 / span )); width=$(( (e - b) * 1000 / span )); (( width >= 5 )) || width=5
-      printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>+%s</td><td>%s</td><td class="tl"><div class="tlbar"><div class="tlfill %s" style="left:%d.%d%%;width:%d.%d%%"></div></div></td></tr>\n' \
-        "$label" "$cls" "$st" "$(dashboard_hms "$((b - lo))")" "$(dashboard_hms "$((e - b))")" "$cls" "$((left / 10))" "$((left % 10))" "$((width / 10))" "$((width % 10))"
+      printf '<td>+%s</td><td>%s</td><td>%s</td><td class="tl"><div class="tlbar"><div class="tlfill %s" style="left:%d.%d%%;width:%d.%d%%"></div></div></td></tr>\n' \
+        "$(dashboard_hms "$((b - lo))")" "$(dashboard_hms "$((e - b))")" "${det:-—}" "$cls" "$((left / 10))" "$((left % 10))" "$((width / 10))" "$((width % 10))"
     else
-      printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>—</td><td>—</td><td class="tl"></td></tr>\n' "$label" "$cls" "$st"
+      printf '<td>—</td><td>—</td><td>%s</td><td class="tl"></td></tr>\n' "${det:-—}"
     fi
   done <<<"$tl"
+}
+
+# One collapsible section: summary counts and peak concurrency (within the section), then its rows.
+section_timeline_block() {
+  local id="$1" title="$2" mode="$3" tl="$4" details="$5" note="$6" part win peak started total done_n head
+  if [[ "$mode" == extract ]]; then part=$(grep -E '^Extract' <<<"$tl" || true); else part=$(grep -Ev '^Extract' <<<"$tl" || true); fi
+  IFS=$'\t' read -r win peak started total < <(dashboard_timeline_summary <<<"$part")
+  done_n=$(awk -F'\t' '$2 == "Done" { n++ } END { print n + 0 }' <<<"$part")
+  printf '<details id="%s" open><summary>%s &mdash; %s/%s done, peak <b>%s</b> at once</summary><p class="projection">%s</p>\n' \
+    "$id" "$title" "$done_n" "$total" "$peak" "$note"
+  if [[ "$mode" == extract ]]; then head='<th>Process</th><th>State</th><th>Partial sort</th><th>Start</th><th>Elapsed</th><th>Details</th><th>Timeline (shared axis)</th>'
+  else head='<th>Process</th><th>State</th><th>Start</th><th>Elapsed</th><th>Details</th><th>Timeline (shared axis)</th>'; fi
+  printf '<table><thead><tr>%s</tr></thead><tbody>\n' "$head"
+  section_timeline_rows "$tl" "$mode" "$details"
+  printf '</tbody></table></details>\n'
 }
 
 stat_card() {
@@ -582,23 +618,19 @@ fi)
 </details>
 
 $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" ]]; then
-  printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'
-  if [[ -f "$report_dir/reporting_partitions.tsv" || -f "$report_dir.attempt/reporting_partitions.tsv" ]]; then
-    printf '<caption>Partial sorts start after all extracts commit. The cross-partition reduce consumes their sorted runs.</caption>\n'
-  fi
-  printf '<thead><tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col">Partial sort</th><th scope="col">Elapsed</th><th scope="col">Details</th></tr></thead><tbody>\n'
-  section_reporting_rows "$report_dir"
-  printf '</tbody></table>\n'
   tl=$(dashboard_reporting_timeline "$report_dir")
-  IFS=$'\t' read -r tl_win tl_peak tl_started tl_total < <(dashboard_timeline_summary <<<"$tl")
-  if (( tl_total > 0 )); then
-    printf '<details id="timeline-detail" open><summary>Reporting timeline &mdash; %s of %s processes started, peak <b>%s</b> at once</summary><p class="projection">%s window. Rows are drawn from the plan before they start. Extracts are one process per IPID range. The eight views (5w) and the cross-vendor reduce (5r) are separate processes that start when the extracts commit.</p>\n' \
-      "$tl_started" "$tl_total" "$tl_peak" "$(dashboard_hms "$tl_win")"
-    printf '<table><thead><tr><th>Process</th><th>State</th><th>Start</th><th>Elapsed</th><th>Timeline</th></tr></thead><tbody>\n'
-    section_timeline_rows "$tl"
-    printf '</tbody></table></details>\n'
+  if [[ -n "$tl" ]]; then
+    tl_details=$(section_timeline_details "$report_dir")
+    section_timeline_block extract-detail 'Extract' extract "$tl" "$tl_details" \
+      'One process per IPID range, each reading that range&rsquo;s posted months for every fiscal year in the window. At most the lane count run at once. Rows are drawn from the launch receipt before they start. The bar is drawn on the same time axis as the Reporting section.'
+    section_timeline_block reporting-detail 'Reporting (views and reduce)' reporting "$tl" "$tl_details" \
+      'The eight views (5w, A to G and R) and the cross-vendor reduce (5r) are separate processes. They start together when all extracts commit and run under the shared job-slot admission, so a start time includes any wait for a slot.'
+  else
+    printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'
+    printf '<thead><tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col">Partial sort</th><th scope="col">Elapsed</th><th scope="col">Details</th></tr></thead><tbody>\n'
+    section_reporting_rows "$report_dir"
+    printf '</tbody></table></section>\n'
   fi
-  printf '</section>\n'
 fi)
 
 <h2>Refresh / Monitor</h2>
