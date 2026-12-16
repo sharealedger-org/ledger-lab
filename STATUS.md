@@ -1,4 +1,7 @@
 # Ledger Lab: Status (read this first)
+**2026-12-15 17:30 AZT — Work committed (`9eb27cf`); audit started, partial; identity map mismatch found; nothing launched.** Bob, mode 1. The identity map keys (9-digit) do not match the 10-digit master ids the code looks up (38,322 of 59,934 miss). Owner decision needed before F. See [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md) and [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md).
+
+
 
 **2026-12-15 17:12 AZT — Item D (enrichment) built and run on a bounded fixture; full-corpus profile written; nothing launched.** Bob, mode 1. Enrichment stages `enrich-<yy>` run inside `scripts/run_unattended.sh` (generate, then verify) before prep; three Scala controls pass and their must-fail cases fail; 18 checks in `scripts/test_unattended_parallel.sh` pass; full `sbt test` 459 passed, 0 failed. Profile `profiles/enriched_full.profile`. **Open:** owner decision on the payroll-rule scope (the rule matches the exact word PAYROLL only), invented (unfitted) replacement parameters, the audit, and launch (F). See [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md).
 
