@@ -1,4 +1,12 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-16 14:45 AZT (UTC−07:00) — Bob: Owner approval recorded: pivot-theorem test on the fixture approach; it is a separate work effort
+
+**Owner decision (`owner`, 2026-12-16 ~14:44 AZT), recorded at the owner's instruction.** The pivot-theorem test goes ahead as its own work effort, on a **bounded fixture**, in Scala, with no MILM. The approach is the one in [`PHASE2_CONCLUDING_PLAN_20261216.md`](tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md) §5 step 2: one SJE build emits two arms, the IL with CAR joins and a conventional GL plus subledgers; CAR attributes are added in rounds; each arm records whether it can answer, whether it needs a rebuild or a wider key, and rows, bytes and seconds; the IL-key-refines-GL-key premise is verified; totals tie, with a case that must fail.
+
+**Still open for that effort (not decided by this entry):** which bounded fixture (the CCP 2,000-component fixture was proposed), whether the GL arm is written as a second structure in the posting pass (a pass-plan item that needs the owner's approval), and whether the CAR is the real vendor master or a synthetic one with attribute rounds. The owner's wording approved "the fixture approach"; I have not treated the three items above as approved.
+
+**Order (`owner`):** the positive full-corpus work goes first; the pivot test is the second effort. Nothing for the pivot test has been built.
+
 ## 2026-12-16 14:25 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): relaunch added to the unattended driver; View E docs removed; nothing launched on Virginia
 
 **Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. The entry below this one (mode 3) still holds the plan; this entry adds the build.
