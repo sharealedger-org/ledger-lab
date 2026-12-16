@@ -276,8 +276,8 @@ section_timeline_rows() {
     if [[ -z "$lo" ]] || (( b < lo )); then lo=$b; fi
     if [[ -z "$hi" ]] || (( e > hi )); then hi=$e; fi
   done <<<"$tl"
-  [[ -n "$lo" ]] || return 0
-  local span=$(( hi - lo )); (( span >= 1 )) || span=1
+  local span=1
+  if [[ -n "$lo" ]] && (( hi - lo >= 1 )); then span=$(( hi - lo )); fi
   while IFS=$'\t' read -r label st b e; do
     case "$st" in Done) cls=st-done ;; Running) cls=st-active ;; Failed) cls=st-fail ;; *) cls=st-queued ;; esac
     if [[ "$b" =~ ^[0-9]+$ ]]; then
@@ -591,12 +591,12 @@ $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" 
   printf '</tbody></table>\n'
   tl=$(dashboard_reporting_timeline "$report_dir")
   IFS=$'\t' read -r tl_win tl_peak tl_started tl_total < <(dashboard_timeline_summary <<<"$tl")
-  if (( tl_started > 0 )); then
-    printf '<h2>Reporting timeline</h2><p class="projection">%s window &middot; peak <b>%s</b> processes at once &middot; %s of %s started. Extracts are one process per IPID range. The eight views (5w) and the cross-vendor reduce (5r) are separate processes that start when the extracts commit.</p>\n' \
-      "$(dashboard_hms "$tl_win")" "$tl_peak" "$tl_started" "$tl_total"
+  if (( tl_total > 0 )); then
+    printf '<details id="timeline-detail" open><summary>Reporting timeline &mdash; %s of %s processes started, peak <b>%s</b> at once</summary><p class="projection">%s window. Rows are drawn from the plan before they start. Extracts are one process per IPID range. The eight views (5w) and the cross-vendor reduce (5r) are separate processes that start when the extracts commit.</p>\n' \
+      "$tl_started" "$tl_total" "$tl_peak" "$(dashboard_hms "$tl_win")"
     printf '<table><thead><tr><th>Process</th><th>State</th><th>Start</th><th>Elapsed</th><th>Timeline</th></tr></thead><tbody>\n'
     section_timeline_rows "$tl"
-    printf '</tbody></table>\n'
+    printf '</tbody></table></details>\n'
   fi
   printf '</section>\n'
 fi)
