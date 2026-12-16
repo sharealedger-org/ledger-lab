@@ -1,9 +1,9 @@
 # AIM View Contract: learner-facing views from the posting-side `5v` pass
 
 **Written:** 2026-12-10 09:41 AZT (UTC−07:00), clock read shortly before writing. **Author:** Bob (agent session).
-**Status:** the events view (§6.1, View E) was approved by the owner 2026-12-10 and **implemented 2026-12-15** in `CKBViews`; see
-[`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). The event-record output (§6.4) was approved in principle and **implemented 2026-12-15**; see
-[`EVENT_RECORD_OUTPUT_SCOPE_20261215.md`](EVENT_RECORD_OUTPUT_SCOPE_20261215.md). The agency views (§6.2, §6.3) were approved by the owner
+**Status:** **View E (§6.1) and the event-record output (§6.4) are retired (owner decision 2026-12-16).** Their launch and scope pages
+were removed from `docs/`; the text below is kept as history, and the code in `CKBViews` and `PartitionViews` is untouched until the owner
+decides on it. Views A to D, F and G are the live set. The events view was approved by the owner 2026-12-10 and implemented 2026-12-15. The agency views (§6.2, §6.3) were approved by the owner
 2026-12-15 ("build F and G where a spec exists") and **implemented 2026-12-15** in `CKBViews` exactly as specified here (mode 1 implementation of
 a mode 2 specification). The rest of the menu (§9) is a **DRAFT for owner review** and is not implemented.
 **Blindness:** this document is deliberately free of generator and planted-structure content. A mode 2 (Learn) session

@@ -28,8 +28,10 @@ starts; running steps finish.
 | `enrich_verify` | (item D, not built) replacement and reproduction controls, must-fail fixture | each year's generation | by year | controls PASS |
 | `prep` (`prep-<yy>` per year) | `ttl,2p,2m` with `--monthlyJournalPartitions N` | compile (until D exists) | years concurrent, `lanes` wide | year's partition catalog |
 | `post` | `run_monthly_segment_posting.sh` per range | all years' prep catalogs | ranges, `lanes` wide | each range's `posted_months.csv` |
-| `extract` | `run_monthly_cutoff_reporting.sh` then `run_reporting.sh --partitionPlan --vendorViews true --viewPartialKeys N` | every range's `posted_months.csv` (per-range wait, A3; overlap not yet built) | partitions, `lanes` wide | `EXTRACT_COMPLETE` and `view_control.csv` per partition |
-| (inside `extract`) | `5w --view <v>` for A..G and R, plus `5r` for `cross_vendor_totals.csv` | all extracts commit | 8 `5w` processes at 1 worker each, concurrent with `5r` | `VIEW_<v>_COMPLETE` x8 and `REPORT_COMPLETE` |
+| `extract` | `run_monthly_cutoff_reporting.sh` with `VA_REPORTING_PHASE=extract`, then `run_reporting.sh --phase extract --partitionPlan` | every range's `posted_months.csv` (per-range wait, A3; overlap not yet built) | partitions, `lanes` wide | `EXTRACT_COMPLETE` and `view_control.csv` per partition, then `EXTRACTS_COMPLETE` (report directory still `report/run.attempt`) |
+| `report` | the same scripts with `VA_REPORTING_PHASE=reduce` (`--phase reduce`): `5w --view <v>` for A..G and R, plus `5r` for `cross_vendor_totals.csv` | `EXTRACTS_COMPLETE` | 8 `5w` processes at 1 worker each, concurrent with `5r` | `VIEW_<v>_COMPLETE` x8 and `REPORT_COMPLETE`; `report/run.attempt` renamed to `report/run` |
+
+Before 2026-12-16 `extract` was one stage that included the views and the reduce (the dashboards' "Reporting and views" row). The split moves a receipt boundary only: `report` begins when the last extract commits, which is when the views began before, so no pass is added and no overlap is lost.
 | `controls` | ties to posted control totals and the audit file | views and reduce | 1 | all PASS |
 | `evidence` | hash list of every output, run summary | controls | 1 | `RUN_COMPLETE` |
 
@@ -183,3 +185,26 @@ The expanded layout needs the identity map, a generation hash receipt and a vend
 5. **Reporting reference files:** no per-range vendor, contract or remitter dimensions exist for Virginia, so every range receives `-`. The fixture run completes without them; whether the views that group by instrument class need them at full scale is untested (section 8.8).
 6. **Virginia expanded layout:** the committed identity map is the 11-16 file and was not checked against Virginia IDs; the enrich-mode preflight does not verify a source manifest for Virginia (`manifest.csv` and `synthetic_assignments.csv` do not exist for it). Plan item 7 (verify manifests: Virginia source, audit file, assignments) is open.
 7. The original-file hash is taken during generation. It is not compared with `source_catalog.csv` in this version.
+
+## 9. Relaunch (mode 1, 2026-12-16)
+
+`run_unattended.sh --workRoot EXISTING --relaunch sje|post|extract|report [--only YY,YY] [--fresh true]` runs the named stage and every later stage again over an existing run. It takes the same profile, data root, identity map and receipt arguments as the first launch.
+
+**What it reuses (no new physical pass).** Only committed outputs: the SJE catalogs (`prep/FY<yy>/monthly_journal`), the posted ranges (`post/monthly/<r>/posted_months.csv`) and the committed partition extracts (`EXTRACT_COMPLETE`). Nothing reads transaction or ledger detail that the first launch did not read. The admission directory is kept: the relaunch joins the recorded budget (inherited mode), so slot events accumulate in one place.
+
+| Relaunch | Needs COMPLETE | Default (no `--fresh`) | `--fresh true` / `--only` |
+|---|---|---|---|
+| `sje` | nothing | redo every year whose `prep-<yy>` is not COMPLETE; an incomplete `enrich-<yy>` is regenerated with it | `--only YY` redoes those years even when COMPLETE (prep only); `--fresh true` also regenerates their enrichment. Posting, extract and report restart from empty |
+| `post` | all `prep-<yy>` | resume: ranges with `posted_months.csv` are kept, others are removed and posted again (`VA_POSTING_RESUME=1`; window must match) | `--fresh true` deletes `post/monthly` and posts all ranges. Extract and report restart from empty |
+| `extract` | `post` | resume: partitions with `EXTRACT_COMPLETE` are kept, others are cleared and rerun; the plan must equal the earlier plan | `--fresh true` deletes `report/run*` and extracts all. Report reruns |
+| `report` | `extract` | refused when `report` is COMPLETE (add `--fresh true`); after a failure it reruns | the earlier view and `5r` outputs move to `report/run.attempt/reduce_prior_<epoch>/`; the committed extracts are read, not rebuilt |
+
+**Receipts.** Every receipt of the named stage and of every later stage (`STARTED`, `COMPLETE`, `FAILED`, the log, `fail/*.fail`, `RUN_COMPLETE`, `RUN_STOPPED`, `launch_receipt.txt`, `script_sha256.txt`) is renamed `<name>.prior_<epoch>`. None is deleted. The new `launch_receipt.txt` carries `relaunch=`, `relaunch_epoch=`, `relaunch_only=`, `relaunch_fresh=` and `relaunch_prior_receipt=`, and the script hashes are recomputed, so a relaunch under changed scripts has its own identity. The dashboards read the same receipt shapes; `Reporting and views` reads both `extract` and `report`.
+
+**What is deleted.** Only outputs that would be rebuilt from an input the relaunch changed: `post/monthly` when an upstream year is redone or `--fresh` post is chosen, `report/run*` and its plan when extract is redone, an enrichment year's `enriched/FY<yy>` when it is regenerated. The driver refuses to delete outside `workRoot`.
+
+**Refusals.** A live `RUN_PID` or a Java process whose command line names the run root; an upstream stage that is not COMPLETE; years or ranges that differ from the first launch; a stage that is already COMPLETE without `--fresh true` (or `--only` for sje).
+
+**Start gate.** A relaunch checks free disk against `minFreeGiB`, not `minStartGiB`: the run's earlier outputs are already on disk and the start gate exists to protect a new run.
+
+**Limits, stated plainly.** (1) A redone SJE year changes the catalogs, so posting, extract and report restart from empty; there is no per-year partial post. (2) The reduce reads the extract partials: a changed `viewPartialKeys` needs `--relaunch extract --fresh true`. (3) The test (`scripts/test_unattended_relaunch.sh`) runs on the two-year enrich fixture only; nothing has been relaunched on Virginia data.

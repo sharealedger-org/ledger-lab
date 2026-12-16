@@ -4,7 +4,7 @@
 
 
 
-**2026-12-15 00:36 AZT — View E implemented and unit-tested; not yet run.** Read [`VIEW_E_LAUNCH_PLAN.md`](VIEW_E_LAUNCH_PLAN.md). Owner decisions first: (1) approve the bounded `views_pass` re-run over the committed v3 fixture (a rerun physical pass under view contract §3), (2) whether Virginia writes event files (any `run_full_corpus.sh` launch now writes View E), (3) whether control 3 should be re-derived from View B in Scala, (4) the left-censoring and stub-year caveats for the MILM design session. Nothing is authorized to launch.
+**2026-12-15 00:36 AZT — View E implemented and unit-tested; not yet run.** The launch plan page was removed 2026-12-16 (View E retired). Owner decisions then open: (1) approve the bounded `views_pass` re-run over the committed v3 fixture (a rerun physical pass under view contract §3), (2) whether Virginia writes event files (any `run_full_corpus.sh` launch now writes View E), (3) whether control 3 should be re-derived from View B in Scala, (4) the left-censoring and stub-year caveats for the MILM design session. Nothing is authorized to launch.
 
 
 

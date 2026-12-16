@@ -1,5 +1,25 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
-## 2026-12-16 11:36 AZT (UTC−07:00) — Bob: START HERE. Mode 3 (Scope) session: Phase 2 concluding plan recorded; nothing run, built, deleted or moved
+## 2026-12-16 14:25 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): relaunch added to the unattended driver; View E docs removed; nothing launched on Virginia
+
+**Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. The entry below this one (mode 3) still holds the plan; this entry adds the build.
+
+**Owner request (~12:08 AZT):** "add relaunch capabilities to the driver for SJE, Post, Extract and Report. remove view e docs. We'll be in mode 1. and commit."
+
+**Built (`observed`: tested on the bounded enrich fixture only).**
+- `scripts/run_unattended.sh --workRoot EXISTING --relaunch sje|post|extract|report [--only YY,YY] [--fresh true]`. The named stage and every later stage run again; earlier stages must be COMPLETE. Committed units are kept: a year with COMPLETE receipts, a range with `posted_months.csv`, a partition with `EXTRACT_COMPLETE`. Old receipts, logs and fail markers are renamed `*.prior_<epoch>`, never deleted. The new `launch_receipt.txt` records the relaunch and the script hashes are recomputed. Contract: `docs/UNATTENDED_RUN_STAGE_CONTRACT_20261215.md` §9.
+- **`extract` is now two stages, `extract` and `report`.** Receipt boundary only: `report` starts when the last extract commits, which is when the views started before. `run_reporting.sh --phase all|extract|reduce` and `VA_REPORTING_PHASE` in `run_monthly_cutoff_reporting.sh` carry it. `--phase reduce` reads the committed extract partials and adds no pass over transaction or ledger detail. The dashboard "Reporting and views" row reads both stages.
+- `run_monthly_segment_posting.sh` takes `VA_POSTING_RESUME=1`: committed ranges are kept, the rest are removed and posted again.
+- A relaunch checks free disk against `minFreeGiB`, not `minStartGiB`, and refuses on a live `RUN_PID`, a live Java process naming the run root, changed years or ranges, or an upstream stage that is not COMPLETE.
+- **Tests:** `scripts/test_unattended_relaunch.sh` (new, 33 assertions, PASS: baseline, report refusal and relaunch, post resume, extract resume, sje `--only` and `--only --fresh`, three must-fail cases with recovery; the eight view files equal the baseline byte for byte after every relaunch). Evidence: `/tmp/relaunch_test_20261216/` (TEST_RESULT, logs). `scripts/test_unattended_parallel.sh` re-run as the regression check after the extract/report split: all 8 assertions PASS (28 checks, including the eight views byte-equal to a single JVM, and both must-fail cases). Evidence: `/tmp/parallel_test_20261216b/`.
+- **View E docs removed:** `docs/VIEW_E_LAUNCH_PLAN.md` and `docs/EVENT_RECORD_OUTPUT_SCOPE_20261215.md` (`git rm`; history keeps them). Links fixed in `AIM_VIEW_CONTRACT.md` (retirement note in the header), `NEXT_SESSION_PLAN.md`, `MILM_ENCODING_DATA_DESIGN.md`, `STATUS.md` and one `CKBViews.scala` comment. **Not touched, owner to decide:** the View E and event-record code in `CKBViews.scala` and `PartitionViews.scala`, `data/test_evidence/view_e_launch_20261215/`, the §6.1/§6.4 text in the view contract, and historical entries in this file and the status pages.
+
+**Not done, stated plainly.**
+- Nothing was relaunched on the Virginia run (`enriched_full_20261216_r2`). Its `RUN_STOPPED`, `post/` removal and the old driver receipts predate this build; a relaunch there would run `--relaunch post --fresh true`, and its start gate now reads `minFreeGiB=50` (221 GiB free).
+- **The day-one flow is not built** (no monthly closes, SJE-to-IL tie in posting, extract from `LDGR` only). Relaunching post on the old posting code would redo the day-two shape. That build is the next mode 1 item.
+- Not yet done: fixing the six stale CCP scripts; the owner's yes on View E edits in `MILM_ENCODING_PLAN.md`.
+- Limits: a redone SJE year restarts posting, extract and report from empty; a changed `viewPartialKeys` needs `--relaunch extract --fresh true`.
+
+## 2026-12-16 11:36 AZT (UTC−07:00) — Bob: Mode 3 (Scope) session: Phase 2 concluding plan recorded; nothing run, built, deleted or moved
 
 **Mode of this session: mode 3 (Scope).** Opened no generator, enrichment or truth file. The only code read was `ReportingPass.scala`, `PartitionViews.scala` and the head of `ExpandedInstrumentLedger.scala`, to see what extract reads. The position is in [`tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md`](tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md). Read it before the entry below. Short form (`owner` positions):
 

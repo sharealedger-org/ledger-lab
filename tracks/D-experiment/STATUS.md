@@ -1,5 +1,7 @@
 # Track D: Primary research experiment
 
+**2026-12-16 14:25 AZT — Mode 1 (Build): relaunch added to the unattended driver; View E docs removed.** Bob, with the owner. `run_unattended.sh --relaunch sje|post|extract|report` (with `--only`, `--fresh`) resumes from committed units and sets old receipts aside. `extract` is split into `extract` and `report` (receipt boundary only). `scripts/test_unattended_relaunch.sh`: 33 assertions PASS on the bounded enrich fixture, views byte-equal after every relaunch, three must-fail cases. Two View E docs removed, links fixed. Not relaunched on Virginia; the day-one flow (no closes, tie in posting, extract from `LDGR`) is not built. See the [handoff](../../SESSION_HANDOFF.md) and contract §9.
+
 **2026-12-16 12:05 AZT — Mode 3 (Scope): day-one flow specification written for the second full-corpus run.** Bob, with the owner. Views A, B, C, D, F and G and the AIM tables can be produced from the IL alone. Posting writes no monthly closes and carries the SJE-to-IL tie. Extract reads `LDGR` only. See [DAY_ONE_FLOW_SPEC_20261216.md](DAY_ONE_FLOW_SPEC_20261216.md). Nothing built or run.
 
 

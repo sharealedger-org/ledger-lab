@@ -124,7 +124,7 @@ package org.universalledger.foundation.va.ledger
 //      State: one vendor key group (like View B); no new sort, no new detail read, no new physical pass.
 //
 //    Event records  view_vendor_event_records.csv  (IMPLEMENTED 2026-12-15)
-//      Design: docs/AIM_VIEW_CONTRACT.md §6.4 and docs/EVENT_RECORD_OUTPUT_SCOPE_20261215.md.
+//      Design: docs/AIM_VIEW_CONTRACT.md §6.4 (retired 2026-12-16; scope page removed, see git history).
 //      One row per COMMITMENT debit event whose column 22 maps to a Virginia fiscal year.
 //      cols (9): vendor_id, vendor_surrogate_key, fiscal_year, fiscal_month,
 //                transaction_date, commitment_id, agency, nigp_class_3digit, amount.
