@@ -11,6 +11,21 @@ There is one dashboard, in two permanent files. It is committed to the repositor
 5. **Read-only.** The dashboard reads receipts and logs. It runs no engine step, changes no run file, and is safe to edit while a run is in flight. The driver and the scripts it hashes are not.
 6. **Show "—" for anything the run does not measure.** Do not estimate or back-fill. A missing value is information.
 7. **A change names the process it adds, and is checked on a finished run and a live run.** Record the check in this file. Keep the old `run_full_corpus.sh` view unchanged unless the owner asks.
+8. **Draw the structure before the process runs.** The shape of a later stage is usually known from the launch receipt or the code (for example `ranges=8` gives eight extracts, and there are always eight views and one reduce). Show those rows as Queued in their collapsible section from the start. They fill in as receipts appear. Do not wait for the first receipt to create the section.
+9. **One section per process, in the process's own unit.** Extracts are one process per IPID range, not per fiscal year. The views are one process per view. Read the launching script and name the unit it really uses before labelling a row. Extract and Reporting are separate sections because they are separate processes with a barrier between them. A tool-first table plus a second table or chart of the same processes is duplication: replace the old one.
+10. **Show parallelism, not only elapsed time.** Elapsed time hides overlap. Give each process a start and an end on one time axis shared by the related sections, and show the peak number running at once. Say what each start time means. An extract starts when its `STARTED` receipt is written, which is after job-slot admission. A view starts when its log is created, so it includes any wait for a slot.
+11. **Both dashboards use one reader.** The terminal and HTML views call the same shared functions in `scripts/dashboard_full_corpus.sh` (`dashboard_run_stages`, `dashboard_run_facts`, `dashboard_reporting_timeline`). Change the reader once and render it in both. Do not give the HTML page its own parsing.
+12. **An unattended run reads only its own receipts.** When `VA_RUN_ROOT` is set, ignore the legacy wall-clock and marker files, and build the run name, years, lanes and ranges from `launch_receipt.txt`.
+
+### Working practices
+
+- **Test the empty state.** Render a run before the process starts (all Queued, nothing to measure), a finished run, and the legacy path. The scripts run under `set -u`, and a variable that is only set once something has started stops the render with no output. Check the live page after each change, not only the finished fixture.
+- **Edit the repository files in place.** Do not splice code through scratch files in `/tmp`. The dashboard is committed so that every new user gets it.
+- **A running watcher holds the old script.** After editing, stop the `--watch` process and start it again, using the tool's background option so it survives. Run a one-off render in the foreground with a timeout.
+- **The driver is off limits while a run is in flight.** Dashboard scripts are safe to edit. `run_unattended.sh` and the scripts its launch receipt hashes are not.
+- **Report what you saw.** In this file, record which run each change was checked on and what was not yet seen (for example a section that has only been seen Queued on a live run).
+
+## Files
 
 Use the two permanent dashboard scripts. Both are read-only and share the same workflow status reader.
 
