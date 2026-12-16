@@ -976,7 +976,7 @@ run_step() {
     result_line+=" $ipid_bounds"
   fi
   if [[ "$step" == "2p" ]]; then
-    for field in records_accepted skipped_quarantine reader_rejects physical_lines; do
+    for field in records_accepted skipped_quarantine reader_rejects backdated_moved physical_lines; do
       local value
       value=$(printf '%s\n' "$result_line_2p" | sed -nE "s/.*(^| )${field}=([^ ]+).*/\\2/p" | tail -1)
       [[ -z "$value" ]] || result_line+=" $field=$value"

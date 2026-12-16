@@ -486,6 +486,7 @@ object standardizeAndSort {
     var skippedRows   = 0L   // every quarantined record: reader rejects + the three field guards
     var readerRejects = 0L   // subset of skippedRows rejected by PORecordReader (structure)
     var outsideCutoff = 0L
+    var backdatedMoved = 0L  // PO source months before the fiscal year, posted in its first month (Phase 3 interim rule)
     var totalRows     = 0L
     var totalAmt      = BigDecimal(0)
     var jrnlID        = 0
@@ -570,27 +571,32 @@ object standardizeAndSort {
 
                 // Build the fiscal period key for this PO row.
                 // monthly → parse ORDEREDDATE (MM/DD/YYYY) → "YYYY/MM"; fall back to yearStr.
-                val poPeriodKey: String = if (periodGranularity == "monthly") {
+                // A source month before the fiscal year is posted in the fiscal year's first month and flagged;
+                // the source date stays in transTransDate (docs/PHASE_3_BACKDATING_DESIGN.md section 4, option 2).
+                val (poPeriodKey: String, poBackdated: Boolean) = if (periodGranularity == "monthly") {
                   val dateParts = ordDate.split("/")
                   if (dateParts.length == 3 && dateParts(2).length == 4)
-                    dateParts(2) + "/" + f"${dateParts(0).toInt}%02d"
-                  else yearStr
-                } else annualFiscalPeriod(yearStr)
+                    MonthlyJournalSegments.poPostingPeriod(
+                      dateParts(2) + "/" + f"${dateParts(0).toInt}%02d", annualFiscalPeriod(yearStr).toInt)
+                  else (yearStr, false)
+                } else (annualFiscalPeriod(yearStr), false)
+                val dateFlag = if (poBackdated) MonthlyJournalSegments.BackdatedPreFiscalYearFlag else " "
                 val contract = contracts.map(_.next(rec.ordinal))
                 val eligible = sourceUntil.forall(cutoff =>
                   MonthlyJournalSegments.month(poPeriodKey, annualFiscalPeriod(yearStr).toInt).isBefore(cutoff))
                 if (!eligible) outsideCutoff += 1
                 else {
                   sourceRows += 1
+                  if (poBackdated) backdatedMoved += 1
 
                   val debitRow  = makePORow(vendorId, poNumber, jid, "1", "COMMITMENT",
                                             agency, nigpCode, poPeriodKey, acctDate, ordDate,
                                             amt.toString(), uomCode, price.toString(), qty.toString(),
-                                            commDesc, sourceRecord)
+                                            commDesc, sourceRecord, dateFlag)
                   val creditRow = makePORow(vendorId, poNumber, jid, "2", "COMMITMENT",
                                             agency, "0000", poPeriodKey, acctDate, ordDate,
                                             (-amt).toString(), uomCode, price.toString(), qty.toString(),
-                                            "COMMITMENT_OFFSET", sourceRecord)
+                                            "COMMITMENT_OFFSET", sourceRecord, dateFlag)
 
                   totalRows += 2
                   totalAmt  += amt + (-amt)   // always 0; tracked for control assertion
@@ -666,13 +672,14 @@ object standardizeAndSort {
     println(f"  Physical lines      : ${reader.physicalLines}%,d  (all assigned to a record: ${reader.groupedLines}%,d)")
     println(f"  Logical records     : ${reader.logicalRecords}%,d  (= accepted + quarantined + outside cutoff)")
     println(f"  Outside cutoff      : $outsideCutoff%,d")
+    println(f"  Back-dated, moved   : $backdatedMoved%,d  (source month before the fiscal year; flagged in transExtensionIDDates)")
     println(f"  PO records accepted : $sourceRows%,d")
     println(f"  Records quarantined : $skippedRows%,d  (reader rejects $readerRejects%,d; see $quarantineFile)")
     reasonCounts.foreach { case (r, n) => println(f"    $r%-20s $n%,d") }
     println(f"  SJE rows produced   : $rowsWritten%,d  (= 2 × accepted records)")
     println(f"  Spill files used    : $spillCount%d")
     println(f"  Sum of all amounts  : $totalAmt%.2f  (should be 0.00)")
-    println(s"\nRESULT step=2p year=$yearStr rc=0 records_read=${reader.logicalRecords} records_written=$rowsWritten records_accepted=$sourceRows skipped_quarantine=$skippedRows reader_rejects=$readerRejects physical_lines=${reader.physicalLines} elapsed_s=$elapsedS input_bytes=$inBytes output_bytes=$outBytes")
+    println(s"\nRESULT step=2p year=$yearStr rc=0 records_read=${reader.logicalRecords} records_written=$rowsWritten records_accepted=$sourceRows skipped_quarantine=$skippedRows reader_rejects=$readerRejects backdated_moved=$backdatedMoved physical_lines=${reader.physicalLines} elapsed_s=$elapsedS input_bytes=$inBytes output_bytes=$outBytes")
     println(s"RESOURCE step=2p year=$yearStr jvm_heap_bytes=$peakRss")
     println("STATUS: COMPLETE")
     println("*" * 100)
@@ -711,7 +718,8 @@ object standardizeAndSort {
       price:     String,
       qty:       String,
       descript:  String,
-      source: SourceRecord
+      source: SourceRecord,
+      dateFlag: String = " "
   ): String = {
     def clean(s: String): String = if (s != null) s.replace(",", " ") else ""
     Seq(
@@ -720,7 +728,7 @@ object standardizeAndSort {
       clean(agency), "0000", clean(nigpCode), PRODUCT_ID, if (lineId == "1") "COMMIT" else "0000", ALT_ACCOUNT,
       CCY_SRC, CCY_TYPE_SRC, CCY_TGT, CCY_TYPE_TGT,
       clean(year), clean(acctDate), clean(transDate), amount,
-      clean(uomCode), price, qty, "VA_PO_BUILTIN", "PO_QUANTITY_PRICE", if (lineId == "1") "D" else "O", "N", "N", "RULE1:" + encoded("1"), source.locator, " ", " ", " "
+      clean(uomCode), price, qty, "VA_PO_BUILTIN", "PO_QUANTITY_PRICE", if (lineId == "1") "D" else "O", "N", "N", "RULE1:" + encoded("1"), source.locator, " ", dateFlag, " "
     ).mkString(",")
   }
 
