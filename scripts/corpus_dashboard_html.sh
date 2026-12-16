@@ -474,7 +474,6 @@ render() {
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="refresh" content="30">
 <title>Corpus ${STAMP}</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
@@ -483,6 +482,9 @@ h1{font-size:15px;font-weight:650}
 .overview-header{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;column-gap:16px;margin-bottom:6px}
 .meta{color:#57606a;font-size:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .meta b{color:#1f2328}
+.refresh{font:inherit;font-size:11px;padding:2px 10px;border:1px solid #3b82d4;border-radius:3px;background:#fff;color:#3b82d4;cursor:pointer}
+.age{font-weight:600}
+.age.stale{color:#b42318}
 h2{font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:.05em;color:#57606a;border-bottom:1px solid #e5e7eb;padding-bottom:2px;margin:10px 0 4px}
 .cards{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-bottom:6px}
 @media(min-width:1500px){.cards{grid-template-columns:repeat(12,minmax(0,1fr))}}
@@ -528,7 +530,8 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
 <header class="overview-header">
   <h1>VA Corpus Workflow</h1>
   <div class="meta">
-    <span>Updated <b>$(date '+%H:%M:%S %Z')</b></span>
+    <button type="button" class="refresh" id="refresh-btn" title="Reload this page. It shows the data written by the last render.">Refresh</button>
+    <span>Rendered <b>$(date '+%H:%M:%S %Z')</b> <span class="age" id="age" data-epoch="$(date +%s)"></span></span>
     $(if (( RUN_MODE )); then
       while IFS=$'\t' read -r k v; do
         if [[ "$k" == meta:* && -n "$v" ]]; then printf '<span>%s <code>%s</code></span>\n' "${k#meta:}" "$v"; fi
@@ -634,9 +637,9 @@ $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" 
 fi)
 
 <h2>Refresh / Monitor</h2>
-<div class="cmd"># Re-generate this file (or use --watch for auto-loop)
+<div class="cmd"># Re-generate this file (or use --watch for auto-loop). The page does not reload itself: use its Refresh button.
 bash scripts/corpus_dashboard_html.sh           # write once
-bash scripts/corpus_dashboard_html.sh --watch   # re-write every 20s
+bash scripts/corpus_dashboard_html.sh --watch   # re-write every 20s (VA_DASHBOARD_INTERVAL=600 for every 10 min)
 
 # Open both dashboards (HTML --watch + terminal) — same as auto-launch from run_full_corpus.sh
 bash scripts/open_run_windows.sh 15
@@ -646,6 +649,18 @@ kill -0 \$(pgrep -f run_full_corpus.sh) 2>/dev/null &amp;&amp; echo running || e
 
 <footer>Made with IBM Bob &mdash; <code>scripts/corpus_dashboard_html.sh</code> &rarr; <code>corpus_dashboard.html</code> &mdash; see <code>docs/CORPUS_DASHBOARD.md</code> to extend</footer>
 <script>
+document.getElementById("refresh-btn").addEventListener("click", () => location.reload());
+(function () {
+  const el = document.getElementById("age");
+  const t0 = Number(el.dataset.epoch);
+  function show() {
+    const s = Math.max(0, Math.floor(Date.now() / 1000) - t0);
+    const m = Math.floor(s / 60), h = Math.floor(m / 60);
+    el.textContent = "(" + (h > 0 ? h + "h " + (m % 60) + "m" : m > 0 ? m + "m" : s + "s") + " ago)";
+    el.classList.toggle("stale", s > 600);
+  }
+  show(); setInterval(show, 30000);
+})();
 const sjeDetail = document.getElementById("sje-detail");
 try {
   const key = "ledger-lab-sje-detail-open";
@@ -667,8 +682,10 @@ write_once() {
 }
 
 if (( WATCH )); then
-  printf 'Watching — writing %s every 20s. Ctrl-C to stop.\n' "$OUT" >&2
-  while true; do write_once || printf 'render error — will retry\n' >&2; sleep 20; done
+  interval="${VA_DASHBOARD_INTERVAL:-20}"
+  [[ "$interval" =~ ^[1-9][0-9]{0,5}$ ]] || { printf 'VA_DASHBOARD_INTERVAL must be a positive number of seconds\n' >&2; exit 2; }
+  printf 'Watching — writing %s every %ss. Ctrl-C to stop.\n' "$OUT" "$interval" >&2
+  while true; do write_once || printf 'render error — will retry\n' >&2; sleep "$interval"; done
 else
   write_once
 fi
