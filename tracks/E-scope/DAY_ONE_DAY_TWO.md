@@ -96,8 +96,10 @@ Do these in order. Stop after each and agree before moving on. Do not start a ru
 
 ## 6. State of the run when this was written
 
-`observed` 2026-12-16 10:06 AZT. Enrichment and SJE generation (prep) are complete for FY2003 to FY2016. Posting is paused
-at the owner's request: four ranges (0 to 3) are posted, ranges 4 to 7 are at 110, 115, 98 and 63 of 171 months. The four posting
-JVMs are stopped with SIGSTOP (pids in `logs/paused_posting_pids.txt` in the run directory). Resume with `kill -CONT`. The
-driver (pid 66450) is alive, and `caffeinate` holds the Mac awake for it. Free space was about 61 GiB. The failed first run
-directory `enriched_full_20261216` is kept.
+`observed` 2026-12-16 10:10 AZT. The run was **stopped** at the owner's request, and no run process remains. Enrichment and SJE
+generation (prep) are complete for FY2003 to FY2016 and kept (`enriched/` 32 GiB, `prep/` 136 GiB). Posting ranges 0 to 3 are
+committed (168 months each). Ranges 4 to 7 are uncommitted `.attempt` directories (115, 110, 98 and 63 of 171 months). `RUN_STATUS`
+still reads "post running" because the driver was killed, so use `RUN_STOPPED` and `logs/stop_snapshot_20261216.txt` in
+`va_fresh_root/enriched_full_20261216_r2`. Posting cannot resume in place: `run_monthly_segment_posting.sh` begins with
+`mkdir "$out"`. The owner expects to pick up at redoing posting once the reasoning here is complete. The failed first run
+directory `enriched_full_20261216` is kept. Free internal space was about 61 GiB, with an empty 2 TB drive at `/Volumes/LedgerRun`.
