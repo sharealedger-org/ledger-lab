@@ -1,7 +1,7 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 ## 2026-12-15 23:50 AZT (UTC−07:00) — Bob: START HERE. Identity fixed; audit partly closed; nothing launched (mode 1, Build)
 
-**Author: Bob. Mode 1 (Build).** Owner went to bed after "fix the IDs as best you can" and "work agenticly". Direct observation. Record: [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md). Commits `a2d585b`, `f2dd606`... see `git log`. **Nothing was launched on Virginia.** Launch (F) still needs owner approval.
+**Author: Bob. Mode 1 (Build).** Owner went to bed after "fix the IDs as best you can" and "work agenticly". Direct observation. Record: [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md). Commits this session: `9eb27cf`, `d1c4d0a`, `a2d585b`, the audit notes, and the profile/handoff commit (see `git log`). **Nothing was launched on Virginia.** Launch (F) still needs owner approval.
 
 **Done**
 1. **Identity fix** (`standardizeAndSort.scala`): padded master ids now resolve through the 9-digit (or bare) key of the phase 1 registry; PO literals stay exact-only; exact wins; the validator still rejects a forged id. 38,303 of 38,322 previously missed master ids now resolve; 19 junk master rows keep run-local ids. New `IdentityRegistryLookupSpec` (6). Full `sbt test`: **465 passed, 0 failed, 10 canceled** (all 10 are environment gates: absent `output_full/REPORT/relationships.csv`, Windows-only, one fixture env var).
