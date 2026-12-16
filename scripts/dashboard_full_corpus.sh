@@ -93,54 +93,115 @@ generated|Publish input receipt|generated_input_sha256.txt
 STAGES
 }
 
-# Stage table for scripts/run_unattended.sh: reads workRoot/stages/<id>/{STARTED,COMPLETE,FAILED} and the eight VIEW_<v>_COMPLETE files.
-# Prints label<TAB>state<TAB>detail. Read-only.
-dashboard_run_stages() {
-  local root="${VA_RUN_ROOT:-}" id dir state detail t0 t1 v rep now rc
+# Overview for scripts/run_unattended.sh: ONE row per phase, read from workRoot/stages/<id>/{STARTED,COMPLETE,FAILED}.
+# A phase made of one stage per fiscal year (enrichment, SJE generation) shows n/N and the wall time from the first start to the last end.
+# A new process adds one row here and one collapsible detail section in the HTML page. Prints label<TAB>state<TAB>detail. Read-only.
+
+# Years of an unattended run: from launch_receipt.txt, else from the prep-<yy> stage directories seen so far.
+dashboard_run_years() {
+  local root="${VA_RUN_ROOT:-}" y='' d
   [[ -n "$root" ]] || return 0
-  now=$(date +%s)
-  local ids='preflight compile' d
-  for d in "$root"/stages/enrich-*; do [[ -d "$d" ]] && ids+=" ${d##*/}"; done
-  for d in "$root"/stages/prep-*; do [[ -d "$d" ]] && ids+=" ${d##*/}"; done
-  ids+=' prep post extract controls evidence'
-  for id in $ids; do
-    dir="$root/stages/$id"; state=Queued; detail='—'
-    if [[ -f "$dir/FAILED" ]]; then state=Failed; rc=$(sed -n 's/^rc=//p' "$dir/FAILED"); detail="rc=${rc:-?} · $root/logs/$id.log"
-    elif [[ -f "$dir/COMPLETE" ]]; then state=Done
-    elif [[ -f "$dir/STARTED" ]]; then state=Running
-    elif compgen -G "$root/stages/*/FAILED" >/dev/null; then state=Stopped
-    fi
-    if [[ -f "$dir/STARTED" ]]; then
-      t0=$(head -1 "$dir/STARTED" | cut -d, -f1)
-      case "$state" in
-        Done) t1=$(head -1 "$dir/COMPLETE" | cut -d, -f1) ;;
-        Failed) t1=$(head -1 "$dir/FAILED" | cut -d, -f1) ;;
-        *) t1="$now" ;;
-      esac
-      if [[ "$t0" =~ ^[0-9]+$ && "$t1" =~ ^[0-9]+$ && "$t1" -ge "$t0" ]]; then
-        [[ "$state" == Failed ]] && detail="$(dashboard_hms "$((t1 - t0))") · $detail" || detail=$(dashboard_hms "$((t1 - t0))")
-      fi
-    fi
-    printf 'Stage %s\t%s\t%s\n' "$id" "$state" "$detail"
-  done
-  rep="$root/report/run"
-  if [[ -d "$rep" ]]; then
-    for v in A B C D E F G R; do
-      state=Queued; detail='—'
-      if [[ -f "$rep/VIEW_${v}_COMPLETE" ]]; then state=Done; detail=$(head -c 120 "$rep/VIEW_${v}_COMPLETE" | tr '\n' ' ')
-      elif [[ -f "$rep/view-$v.log" ]]; then state=Running
-      fi
-      printf '  View %s (5w)\t%s\t%s\n' "$v" "$state" "$detail"
+  y=$(sed -n 's/^years=//p' "$root/launch_receipt.txt" 2>/dev/null | head -n 1 || true)
+  if [[ -z "$y" ]]; then
+    for d in "$root"/stages/prep-*; do
+      if [[ -d "$d" ]]; then y+="${y:+,}${d##*/prep-}"; fi
     done
-    state=Queued
-    if [[ -f "$rep/REPORT_COMPLETE" ]]; then state=Done; elif [[ -f "$rep/reduce.log" ]]; then state=Running; fi
-    printf '  Cross-vendor reduce (5r)\t%s\t\n' "$state"
   fi
+  printf '%s' "$y"
+}
+
+# dashboard_phase_row <label> <stage-id>...   (PHASE_EXTRA, when set, is appended to the detail)
+dashboard_phase_row() {
+  local root="${VA_RUN_ROOT:-}" label="$1" id dir n=0 done_n=0 started=0 failed='' fail_id='' t0 t1 first=0 last=0 now state detail='' rc
+  shift
+  now=$(date +%s)
+  for id in "$@"; do
+    dir="$root/stages/$id"; n=$((n + 1))
+    if [[ -f "$dir/FAILED" ]]; then
+      rc=$(sed -n 's/^rc=//p' "$dir/FAILED" | head -n 1 || true)
+      failed+="${failed:+, }$id rc=${rc:-?}"; fail_id="${fail_id:-$id}"
+      t1=$(head -n 1 "$dir/FAILED" | cut -d, -f1)
+    elif [[ -f "$dir/COMPLETE" ]]; then
+      done_n=$((done_n + 1)); t1=$(head -n 1 "$dir/COMPLETE" | cut -d, -f1)
+    else t1=''; fi
+    if [[ -f "$dir/STARTED" ]]; then
+      started=$((started + 1)); t0=$(head -n 1 "$dir/STARTED" | cut -d, -f1)
+      if [[ "$t0" =~ ^[0-9]+$ ]] && { (( first == 0 )) || (( t0 < first )); }; then first=$t0; fi
+    fi
+    if [[ "$t1" =~ ^[0-9]+$ ]] && (( t1 > last )); then last=$t1; fi
+  done
+  state=Queued
+  if [[ -n "$failed" ]]; then state=Failed
+  elif (( done_n == n )); then state=Done
+  elif (( started > 0 || done_n > 0 )); then state=Running
+  elif compgen -G "$root/stages/*/FAILED" >/dev/null; then state=Stopped
+  fi
+  if (( n > 1 )); then detail="$done_n/$n"; fi
+  if (( first > 0 )); then
+    t1=$now; if [[ "$state" == Done || "$state" == Failed ]] && (( last >= first )); then t1=$last; fi
+    detail+="${detail:+ · }$(dashboard_hms "$((t1 - first))")"
+  fi
+  if [[ -n "$failed" ]]; then detail+="${detail:+ · }$failed · $root/logs/$fail_id.log"; fi
+  if [[ -n "${PHASE_EXTRA:-}" ]]; then detail+="${detail:+ · }$PHASE_EXTRA"; fi
+  printf '%s\t%s\t%s\n' "$label" "$state" "${detail:-—}"
+}
+
+dashboard_run_stages() {
+  local root="${VA_RUN_ROOT:-}" years y ids_e='' ids_p='' rep nv=0 v red extra
+  [[ -n "$root" ]] || return 0
+  years=$(dashboard_run_years)
+  for y in ${years//,/ }; do ids_e+=" enrich-$y"; ids_p+=" prep-$y"; done
+  dashboard_phase_row 'Preflight and build' preflight compile
+  if compgen -G "$root/stages/enrich-*" >/dev/null || grep -q '^enrich=true' "$root/launch_receipt.txt" 2>/dev/null; then
+    # shellcheck disable=SC2086
+    [[ -z "$ids_e" ]] || dashboard_phase_row 'Enrichment' $ids_e
+  fi
+  # shellcheck disable=SC2086
+  [[ -z "$ids_p" ]] || dashboard_phase_row 'SJE generation' $ids_p
+  dashboard_phase_row 'Posting' post
+  rep="$root/report/run"; extra=''
+  if [[ -d "$rep" ]]; then
+    for v in A B C D E F G R; do if [[ -f "$rep/VIEW_${v}_COMPLETE" ]]; then nv=$((nv + 1)); fi; done
+    red=Queued
+    if [[ -f "$rep/REPORT_COMPLETE" ]]; then red=Done; elif [[ -f "$rep/reduce.log" ]]; then red=Running; fi
+    extra="views $nv/8 · reduce $red"
+  fi
+  PHASE_EXTRA="$extra" dashboard_phase_row 'Reporting and views' extract
+  dashboard_phase_row 'Controls' controls
+  dashboard_phase_row 'Evidence' evidence
   if [[ -f "$root/RUN_COMPLETE" ]]; then printf 'Run\tDone\tRUN_COMPLETE\n'
   elif compgen -G "$root/stages/*/FAILED" >/dev/null; then printf 'Run\tFailed\t%s\n' "$(cat "$root/RUN_STATUS" 2>/dev/null)"
   else printf 'Run\tRunning\t%s\n' "$(cat "$root/RUN_STATUS" 2>/dev/null)"
   fi
 }
+
+# Header and card values for an unattended run, from launch_receipt.txt and the stage receipts. Prints key<TAB>value. Read-only.
+# Keys: meta:* go in the header line, card:* are summary cards. Used by both dashboards so the header and cards always show.
+dashboard_run_facts() {
+  local root="${VA_RUN_ROOT:-}" rc="${VA_RUN_ROOT:-}/launch_receipt.txt" years y ne=0 np=0 nt=0 nf=0 post=0
+  [[ -n "$root" ]] || return 0
+  years=$(dashboard_run_years)
+  for y in ${years//,/ }; do
+    nt=$((nt + 1))
+    if [[ -f "$root/stages/enrich-$y/COMPLETE" ]]; then ne=$((ne + 1)); fi
+    if [[ -f "$root/stages/prep-$y/COMPLETE" ]]; then np=$((np + 1)); fi
+  done
+  nf=$(find "$root/stages" -name FAILED 2>/dev/null | wc -l | tr -d ' ')
+  if [[ -f "$root/stages/post/COMPLETE" ]]; then post=$nt; fi
+  printf 'meta:Run\t%s\n' "${root##*/}"
+  printf 'meta:Profile\t%s\n' "$(sed -n 's/^profile=//p' "$rc" 2>/dev/null | head -n 1)"
+  printf 'meta:Build\t%s\n' "$(sed -n 's/^commit=//p' "$rc" 2>/dev/null | head -n 1 | cut -c1-7)"
+  printf 'meta:SJE lanes\t%s\n' "$(sed -n 's/^lanes=//p' "$rc" 2>/dev/null | head -n 1)"
+  printf 'meta:Posting ranges\t%s\n' "$(sed -n 's/^ranges=//p' "$rc" 2>/dev/null | head -n 1)"
+  printf 'meta:Vendor master\t%s\n' "$(sed -n 's/^vendor_master_sha256=//p' "$rc" 2>/dev/null | head -n 1 | cut -c1-12)"
+  if grep -q '^enrich=true' "$rc" 2>/dev/null; then printf 'card:Enrichment\t%s/%s\n' "$ne" "$nt"; fi
+  printf 'card:SJE generation\t%s/%s\n' "$np" "$nt"
+  printf 'card:Posting\t%s/%s\n' "$post" "$nt"
+  printf 'card:Failures\t%s\n' "$nf"
+  printf 'card:Disk free\t%s\n' "$(df -h "$root" | awk 'NR==2{print $4}')"
+  printf 'card:System load\t%s\n' "$(uptime | sed 's/.*load averages*: //' | awk '{print $1}')"
+}
+
 
 dashboard_report_root() {
   local corpus="${1%/}"
@@ -525,6 +586,12 @@ while true; do
       printf '  %-27s %s\n' "$label" "$state"
     done < <(dashboard_synthetic)
     printf '\n'
+  fi
+  if [[ -n "${VA_RUN_ROOT:-}" ]]; then
+    dashboard_run_facts | awk -F'\t' '
+      $1 ~ /^meta:/ && $2 != "" { m = m (m ? "  " : "") substr($1, 6) "=" $2 }
+      $1 ~ /^card:/ { c = c (c ? "  " : "") substr($1, 6) "=" $2 }
+      END { print m; print c }'
   fi
   printf 'Run stages\n'
   while IFS=$'\t' read -r label state detail; do

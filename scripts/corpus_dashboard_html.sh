@@ -153,7 +153,7 @@ section_years() {
   printf '%s' "$rows"
 }
 
-# ── section: per-year table for an unattended run (VA_RUN_ROOT) ───────────────
+# ── sections for an unattended run (VA_RUN_ROOT) ─────────────────────────────
 # Read-only. Sources: workRoot/stages/<id>/{STARTED,COMPLETE,FAILED}, logs/enrich-<yy>.log, logs/prep-<yy>.log,
 # enriched/FY<yy>/enrich_controls_<yyyy>.csv and post/monthly/*.log (RESULT step=3 lines).
 run_stage_secs() {
@@ -175,37 +175,51 @@ run_stage_td() {
 run_enrich_field() {  # file key -> value of key on the enrich_generate RESULT line
   sed -nE "s/.*RESULT enrich_generate .*[ ]$2=([0-9]+).*/\1/p" "$1" 2>/dev/null | tail -n 1 || true
 }
-section_run_years() {
-  local y rows="" r="$VA_RUN_ROOT" st cr rr ctl_f cpass cfail ctl_td rep kept cnt_td pn pr pw post_td post_rows
+run_year_state() {  # yy -> state word for the SJE grid of an unattended run
+  local r="$VA_RUN_ROOT" y="$1" st=queued
+  [[ -f "$r/stages/prep-$y/STARTED"  ]] && st="JE gen"
+  [[ -f "$r/stages/prep-$y/COMPLETE" ]] && st="JEs done"
+  if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/STARTED"  ]]; then st="Posting"; fi
+  if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/COMPLETE" ]]; then st="posted"; fi
+  if [[ -f "$r/stages/prep-$y/FAILED" ]]; then st="FAILED"; fi
+  if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/FAILED" ]]; then st="FAILED"; fi
+  printf '%s' "$st"
+}
+
+# Enrichment detail, one row per year: generate and verify time, controls, rows replaced and kept.
+section_enrich_rows() {
+  local y rows="" r="$VA_RUN_ROOT" st ctl_f cpass cfail ctl_td rep kept cnt_td
   for y in ${1//,/ }; do
     st=queued
     [[ -f "$r/stages/enrich-$y/STARTED"  ]] && st="Enriching"
     [[ -f "$r/stages/enrich-$y/COMPLETE" ]] && st="Enriched"
-    [[ -f "$r/stages/prep-$y/STARTED"    ]] && st="JE gen"
-    [[ -f "$r/stages/prep-$y/COMPLETE"   ]] && st="JEs done"
-    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/STARTED" ]]; then st="Posting"; fi
-    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/COMPLETE" ]]; then st="posted"; fi
-    if [[ -f "$r/stages/enrich-$y/FAILED" || -f "$r/stages/prep-$y/FAILED" ]]; then st="FAILED"; fi
-    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/FAILED" ]]; then st="FAILED"; fi
-
+    [[ -f "$r/stages/enrich-$y/FAILED"   ]] && st="FAILED"
     ctl_f="$r/enriched/FY$y/enrich_controls_20$y.csv"
     cpass=$(grep -c ',"PASS",' "$ctl_f" 2>/dev/null || true); cfail=$(grep -c ',"FAIL",' "$ctl_f" 2>/dev/null || true)
     cpass="${cpass:-0}"; cfail="${cfail:-0}"
     if (( cfail > 0 )); then ctl_td="<td class=\"fail\">${cpass} pass · ${cfail} FAIL</td>"
     elif (( cpass > 0 )); then ctl_td="<td class=\"ok\">${cpass} pass</td>"
     else ctl_td='<td class="dash">—</td>'; fi
-
     rep=$(run_enrich_field "$r/logs/enrich-$y.log" replaced); kept=$(run_enrich_field "$r/logs/enrich-$y.log" kept)
     if [[ -n "$rep" && -n "$kept" ]]; then cnt_td="<td class=\"rows\">$(fmt_n "$rep") / $(fmt_n "$kept")</td>"
     else cnt_td='<td class="rows dash">—</td>'; fi
+    rows+="<tr><td class=\"yr\">FY20${y}</td>$(run_stage_td "enrich-$y")${ctl_td}${cnt_td}$(state_td "$st")</tr>
+"
+  done
+  printf '%s' "$rows"
+}
 
+# SJE generation and posting grid for an unattended run: same columns and layout as section_years.
+# GL Balance (20), Permutation (21) and the exp-month bar are not written by the driver, so they show "—".
+section_run_years() {
+  local y rows="" r="$VA_RUN_ROOT" cr rr pn pr pw post_td post_rows
+  for y in ${1//,/ }; do
     cr=""; rr=""
     for step in ttl 2p 2m; do
       stat_step "$r/logs/prep-$y.log" "$step"
       cr+="$(cell_td "$ST" "$SV")"
       rr+="$(rows_td "$ST" "$RI" "$RO")"
     done
-
     read -r pn pr pw < <(cat "$r"/post/monthly/*.log 2>/dev/null | awk -v y="20$y" '
       index($0, "RESULT step=3 year=" y " ") { n++
         for (i = 1; i <= NF; i++) { if ($i ~ /^records_read=/) { split($i, a, "="); rd += a[2] }
@@ -217,9 +231,12 @@ section_run_years() {
       if [[ -f "$r/stages/post/COMPLETE" ]]; then post_td="<td class=\"ok\">${pn} runs</td>"; else post_td="<td class=\"run\">${pn} runs</td>"; fi
       post_rows="$(rows_td ok "$pr" "$pw")"
     fi
-
-    rows+="<tr><td class=\"yr\">FY20${y}</td>$(run_stage_td "enrich-$y")${ctl_td}${cnt_td}${cr}${post_td}$(state_td "$st")</tr>
-<tr class=\"rr\"><td class=\"yrsub\">rows</td><td colspan=\"3\"></td>${rr}${post_rows}<td></td></tr>
+    rows+="<tr>
+  <td class=\"yr\">FY20${y}</td>${cr}${post_td}<td class=\"dash\">—</td><td class=\"dash\">—</td>
+  $(state_td "$(run_year_state "$y")")
+  <td class=\"prog dash\">—</td>
+</tr>
+<tr class=\"rr\"><td class=\"yrsub\">rows</td>${rr}${post_rows}<td class=\"rows dash\">—</td><td class=\"rows dash\">—</td><td colspan=\"2\"></td></tr>
 "
   done
   printf '%s' "$rows"
@@ -268,7 +285,10 @@ render() {
   W=$(ls -t "$L"/corpus_wallclock_*.csv 2>/dev/null | head -n 1 || true)
   M=''
   if [[ -n "$W" ]]; then M="$L/markers_${W##*corpus_wallclock_}"; M="${M%.csv}"; fi
+  # An unattended run reads only its own receipts, never the legacy wall-clock and marker files.
+  if [[ -n "${VA_RUN_ROOT:-}" ]]; then W=''; M=''; fi
   STAMP=$(basename "${W:-x}" .csv | sed 's/corpus_wallclock_//' || echo "unknown")
+  if [[ -n "${VA_RUN_ROOT:-}" ]]; then STAMP="${VA_RUN_ROOT##*/}"; fi
   YEARS=$(sed -nE 's/^# years=([0-9,]+).*/\1/p'           "${W:-/dev/null}" 2>/dev/null || true); YEARS="${YEARS:-03,04,05,06,07,08,09,10,11,12,13,14,15,16}"
   LANES=$(sed -nE 's/^# years=.* lanes=([0-9]+).*/\1/p'   "${W:-/dev/null}" 2>/dev/null || true); LANES="${LANES:-4}"
   CW=$(sed -nE 's/^# chain_width=([0-9]+).*/\1/p'         "${W:-/dev/null}" 2>/dev/null || true); CW="${CW:-2}"
@@ -276,14 +296,19 @@ render() {
   VM=$(sed -nE 's|^# vendor_master=(.+)|\1|p'             "${W:-/dev/null}" 2>/dev/null | xargs basename 2>/dev/null || true); VM="${VM:-?}"
   NOW=$(date +%s)
   CLOCK_CARDS=$(section_clock_cards "$W" "$O" "$NOW")
-  local corpus_hidden=''
-  if [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then corpus_hidden=' hidden'; fi
+  # An unattended run (VA_RUN_ROOT) always shows the header, cards and SJE grid, filled from its own receipts.
+  local corpus_hidden='' RUN_MODE=0 RUN_YEARS='' RUN_FACTS=''
+  if [[ -n "${VA_RUN_ROOT:-}" ]]; then
+    RUN_MODE=1; RUN_YEARS=$(dashboard_run_years); RUN_FACTS=$(dashboard_run_facts)
+  elif [[ "${VA_DASHBOARD_CORPUS:-1}" == 0 || -z "$W" ]]; then corpus_hidden=' hidden'; fi
   local synthetic_open=''
   if [[ -n "$corpus_hidden" ]]; then synthetic_open=open; fi
 
-  local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
-  local RUN_YEARS=''
-  [[ -z "${VA_RUN_ROOT:-}" ]] || RUN_YEARS=$(sed -nE 's/^years=//p' "$VA_RUN_ROOT/launch_receipt.txt" 2>/dev/null | head -n 1 || true)
+  local YEAR_ROWS ENRICH_ROWS=''
+  if (( RUN_MODE )); then
+    YEAR_ROWS=$(section_run_years "$RUN_YEARS")
+    if grep -q '^enrich=true' "$VA_RUN_ROOT/launch_receipt.txt" 2>/dev/null; then ENRICH_ROWS=$(section_enrich_rows "$RUN_YEARS"); fi
+  else YEAR_ROWS=$(section_years "$YEARS" "$M" "$W"); fi
   local NP=0 NC=0 NT=0 y
   for y in ${YEARS//,/ }; do
     NT=$((NT + 1))
@@ -300,7 +325,7 @@ render() {
   [[ "$ST" == none ]] || { vstate=$([[ "$ST" == ok ]] && echo "DONE" || echo "$ST"); vsc=$([[ "$ST" == ok ]] && echo "st-done" || echo "st-active"); }
 
   local OUT_SIZE DISK_FREE LOAD RETRIES FAIL_MARKERS
-  OUT_SIZE=$(du -sh "$O" 2>/dev/null | cut -f1 || echo "?")
+  if [[ -n "${VA_RUN_ROOT:-}" ]]; then OUT_SIZE="—"; else OUT_SIZE=$(du -sh "$O" 2>/dev/null | cut -f1 || echo "?"); fi
   DISK_FREE=$(df -h "$HOME" | awk 'NR==2{print $4}')
   LOAD=$(uptime | sed 's/.*load averages*: //' | awk '{print $1}')
   RETRIES=$(cat "$L"/run2_*.log 2>/dev/null | grep -c 'RETRY ' || true)
@@ -440,7 +465,11 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
   <h1>VA Corpus Workflow</h1>
   <div class="meta">
     <span>Updated <b>$(date '+%H:%M:%S %Z')</b></span>
-    $(if [[ -z "$corpus_hidden" ]]; then
+    $(if (( RUN_MODE )); then
+      while IFS=$'\t' read -r k v; do
+        if [[ "$k" == meta:* && -n "$v" ]]; then printf '<span>%s <code>%s</code></span>\n' "${k#meta:}" "$v"; fi
+      done <<<"$RUN_FACTS"
+    elif [[ -z "$corpus_hidden" ]]; then
       printf '<span>Run <code>%s</code></span><span>Build <code>%s</code></span>\n' "$STAMP" "$GIT"
       printf '<span>SJE lanes <b>%s</b> · Posting lanes <b>%s</b></span>\n' "$LANES" "$CW"
       if [[ -n "$VM" && "$VM" != '?' ]]; then printf '<span>Vendor master <code>%s</code></span>\n' "$VM"; fi
@@ -450,7 +479,11 @@ footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:c
 $(if [[ -n "$CLOCK_CARDS" || -z "$corpus_hidden" ]]; then
   printf '<section class="cards" aria-label="Run statistics">\n'
   if [[ -n "$CLOCK_CARDS" ]]; then printf '%s\n' "$CLOCK_CARDS"; fi
-  if [[ -z "$corpus_hidden" ]]; then
+  if (( RUN_MODE )); then
+    while IFS=$'\t' read -r k v; do
+      if [[ "$k" == card:* ]]; then stat_card "$v" "${k#card:}"; fi
+    done <<<"$RUN_FACTS"
+  elif [[ -z "$corpus_hidden" ]]; then
     stat_card "$NP/$NT" 'SJE generation'
     stat_card "$NC/$NT" 'Posting'
     stat_card "$OUT_SIZE" 'Corpus output'
@@ -462,7 +495,7 @@ $(if [[ -n "$CLOCK_CARDS" || -z "$corpus_hidden" ]]; then
   fi
   printf '</section>\n'
 fi)
-$(if [[ -z "$corpus_hidden" && "$NC" -lt "$NT" ]]; then
+$(if (( ! RUN_MODE )) && [[ -z "$corpus_hidden" && "$NC" -lt "$NT" ]]; then
   printf '<p class="projection"><b>%s:</b> %s</p>\n' "$PROJ_LABEL" "$PROJ_VAL"
 fi)
 <table>
@@ -478,8 +511,15 @@ $(if [[ -n "${VA_SYNTHETIC_RUN:-}" ]]; then
   printf '</tbody></table></details>\n'
 fi)
 
+$(if [[ -n "$ENRICH_ROWS" ]]; then
+  printf '<details id="enrich-detail" open><summary>Enrichment &mdash; <code>%s</code></summary>\n' "${VA_RUN_ROOT##*/}"
+  printf '<table><thead><tr><th>Year</th><th>Generate + verify</th><th>Controls</th><th>Rows replaced / kept</th><th>State</th></tr></thead><tbody>\n'
+  printf '%s' "$ENRICH_ROWS"
+  printf '</tbody></table></details>\n'
+fi)
+
 <details id="sje-detail"${corpus_hidden}>
-<summary>SJE generation and posting &mdash; <code>${STAMP}</code></summary>
+<summary>SJE generation and posting &mdash; <code>$( (( RUN_MODE )) && printf '%s' "${VA_RUN_ROOT##*/}" || printf '%s' "$STAMP" )</code></summary>
 <table>
 <thead>
 <tr>
@@ -499,6 +539,7 @@ fi)
 
 ${YEAR_ROWS}
 
+$(if (( ! RUN_MODE )); then cat <<VIEWS
 <tr class="phase-hdr"><td colspan="10">▶ CROSS-YEAR SJE VIEWS — starts after all years finish preparation</td></tr>
 <tr>
   <td class="yr">Views (5v)</td>
@@ -506,17 +547,11 @@ ${YEAR_ROWS}
   <td class="${vsc}">${vstate}</td>
   <td class="prog">all years → 1 pass</td>
 </tr>
+VIEWS
+fi)
 </tbody>
 </table>
 </details>
-
-$(if [[ -n "${VA_RUN_ROOT:-}" && -n "$RUN_YEARS" ]]; then
-  printf '<details open><summary>Per-year detail &mdash; <code>%s</code></summary>\n' "${VA_RUN_ROOT##*/}"
-  printf '<table><thead><tr><th>Year</th><th colspan="3">&mdash; ENRICHMENT &mdash;</th><th colspan="3">&mdash; SJE GENERATION &mdash;</th><th>&mdash; POSTING &mdash;</th><th>State</th></tr>\n'
-  printf '<tr><th></th><th>Generate + verify</th><th>Controls</th><th>Rows replaced / kept</th><th>Pay JEs (ttl)</th><th>PO JEs (2p)</th><th>Merge (2m)</th><th>Post (3)</th><th></th></tr></thead><tbody>\n'
-  section_run_years "$RUN_YEARS"
-  printf '</tbody></table></details>\n'
-fi)
 
 $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" ]]; then
   printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'

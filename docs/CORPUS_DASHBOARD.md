@@ -1,5 +1,17 @@
 # Corpus Dashboard
 
+## Principles
+
+There is one dashboard, in two permanent files. It is committed to the repository so every user and every session starts from the same page. Do not create another dashboard, script or one-off HTML artifact.
+
+1. **One dashboard, shaped by the process.** All runs are "unattended" runs of the same pipeline. A new process is added to this page. It does not get a new page.
+2. **The header and the cards always show.** They show the run, profile, build, lanes, elapsed clock and the headline counts. A run that does not write the legacy wall-clock files fills them from its own receipts (`dashboard_run_facts`). Never hide them to avoid a missing source.
+3. **The overview has one row per phase**, in process order: preflight and build, enrichment, SJE generation, posting, reporting and views, controls, evidence. A phase that runs once per fiscal year shows `n/N` and the wall time from its first start to its last end. Do not list every stage.
+4. **Detail lives in collapsible sections, in process order.** A new process adds one overview row and one collapsible section placed where the process sits in the flow. Existing sections keep their layout. Enrichment is just before "SJE generation and posting".
+5. **Read-only.** The dashboard reads receipts and logs. It runs no engine step, changes no run file, and is safe to edit while a run is in flight. The driver and the scripts it hashes are not.
+6. **Show "—" for anything the run does not measure.** Do not estimate or back-fill. A missing value is information.
+7. **A change names the process it adds, and is checked on a finished run and a live run.** Record the check in this file. Keep the old `run_full_corpus.sh` view unchanged unless the owner asks.
+
 Use the two permanent dashboard scripts. Both are read-only and share the same workflow status reader.
 
 | File | Purpose |
@@ -37,7 +49,26 @@ VA_RUN_ROOT=/path/to/workRoot bash scripts/open_run_windows.sh 15
 VA_RUN_ROOT=/path/to/workRoot bash scripts/dashboard_full_corpus.sh 0
 ```
 
-The shared reader (`dashboard_run_stages`) lists every stage under `workRoot/stages/<id>/` (`preflight`, `compile`, one `prep-<yy>` per year, `prep`, `post`, `extract`, `controls`, `evidence`) as Queued, Running, Done, Failed or Stopped with its elapsed time, then the eight `VIEW_<v>_COMPLETE` receipts (A to G and R from `5w`), `5r`, and `RUN_COMPLETE`. A failed stage shows its return code and log path. The unattended-run elapsed clock runs from the `preflight` start to `RUN_COMPLETE` or the first failure. When `VA_RUN_ROOT` is set, `VA_REPORT_RUN` defaults to `workRoot/report/run` and `VA_DASHBOARD_CORPUS` defaults to `0`, so the legacy `run2_*` logs are not read. The per-partition reporting rows come from the same report directory. The stage list now also shows one `enrich-<yy>` row per year. The HTML page has a **Per-year detail** section for an unattended run (`section_run_years` in `scripts/corpus_dashboard_html.sh`, no new dashboard): per fiscal year, the enrichment time (from the stage receipts), enrichment controls PASS/FAIL (`enriched/FY<yy>/enrich_controls_<yyyy>.csv`), rows replaced and kept (`logs/enrich-<yy>.log`), the `ttl`, `2p` and `2m` time and row counts (`logs/prep-<yy>.log`, same `RESULT` lines as the old grid), posting runs and rows (the `RESULT step=3` lines in `post/monthly/*.log`), and a state. The old per-year grid for `run_full_corpus.sh` is unchanged and is hidden when `VA_RUN_ROOT` is set. **Not shown for an unattended run:** GL Balance (20) and Permutation (21) timings, the projection, retries and the exp-month progress bar; the driver does not write the wall-clock and marker files they read. Checked 2026-12-16 on a finished bounded fixture and on the live full-corpus enrichment and prep stages (not yet on posting or extract at full scale).
+The shared reader (`dashboard_run_stages` in `scripts/dashboard_full_corpus.sh`) prints one overview row per phase from `workRoot/stages/<id>/{STARTED,COMPLETE,FAILED}`:
+
+| Row | Stages read | Detail shown |
+|---|---|---|
+| Preflight and build | `preflight`, `compile` | `n/2` and wall time |
+| Enrichment | `enrich-<yy>` per year | `n/N` and wall time |
+| SJE generation | `prep-<yy>` per year | `n/N` and wall time |
+| Posting | `post` | state and wall time |
+| Reporting and views | `extract` | wall time, `VIEW_<v>_COMPLETE` count out of 8, reduce state |
+| Controls, Evidence | `controls`, `evidence` | state and wall time |
+| Run | `RUN_COMPLETE`, `RUN_STATUS` | final state or current stage |
+
+A failed phase shows the stage, its return code and its log path. A phase after a failure shows Stopped. The header and cards come from `dashboard_run_facts`, which reads `launch_receipt.txt` and the stage files (profile, build, lanes, posting ranges, vendor master hash, enrichment, SJE generation and posting counts, failures, disk free, load). The unattended-run elapsed clock runs from the `preflight` start to `RUN_COMPLETE` or the first failure. When `VA_RUN_ROOT` is set, `VA_REPORT_RUN` defaults to `workRoot/report/run`, the legacy `run2_*` logs and wall-clock file are not read, and the per-partition reporting rows come from the same report directory.
+
+The HTML page for an unattended run has two collapsible detail sections, both in `scripts/corpus_dashboard_html.sh`:
+
+- **Enrichment**, just before the SJE section: per fiscal year, the generate-and-verify time from the stage receipts, controls PASS/FAIL (`enriched/FY<yy>/enrich_controls_<yyyy>.csv`), rows replaced and kept (`logs/enrich-<yy>.log`), and a state. It appears only when the launch receipt has `enrich=true`.
+- **SJE generation and posting**, the existing grid with its existing layout: `ttl`, `2p` and `2m` time and rows from `logs/prep-<yy>.log` (same `RESULT` lines as the legacy grid), posting runs and rows from the `RESULT step=3` lines in `post/monthly/*.log`, and a state.
+
+**Shown as "—" for an unattended run** because the driver does not write the data: GL Balance (20) and Permutation (21) timings, the exp-month bar, the projection, retries, the corpus output size and the cross-year `5v` row. See TODO.md for the owner's choice on whether to map them or have the driver write the legacy files between runs. Checked 2026-12-16 on the finished bounded fixture (`session-run.tmp/backdate_fixture_20261216/run`, all phases Done) and on the live full-corpus run during enrichment and SJE generation. Posting and extract have not yet been seen at full scale. The legacy path (`VA_RUN_ROOT` unset) was rendered again and is unchanged.
 
 For a CCP-only terminal dashboard, point the permanent terminal script
 at the CCP run directory. Its `STATUS` selects the active reporting
