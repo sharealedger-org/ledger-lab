@@ -6,8 +6,8 @@
 #  No financial logic here.  Every financial step is a compiled Scala process started by the existing scripts:
 #    prep     run_pipeline.sh --steps ttl,2p,2m --monthlyJournalPartitions N     (per fiscal year, `lanes` wide)
 #    post     run_monthly_segment_posting.sh                                     (per IPID range, `lanes` wide)
-#    extract  run_monthly_cutoff_reporting.sh -> run_reporting.sh --partitionPlan --vendorViews true
-#             (per IPID partition extract, then eight 5w view reduces alongside 5r)
+#    extract  run_monthly_cutoff_reporting.sh (VA_REPORTING_PHASE=extract) -> run_reporting.sh --phase extract   (per IPID partition 5v extract)
+#    report   run_monthly_cutoff_reporting.sh (VA_REPORTING_PHASE=reduce)  -> run_reporting.sh --phase reduce    (eight 5w view reduces alongside 5r)
 #
 #  Usage:
 #    bash scripts/run_unattended.sh --profile FILE --dataRoot DIR --workRoot NEW_DIR
@@ -16,6 +16,15 @@
 #  Enrichment (contract §8): enrich=true, optional enrichSeed, vendorMaster.  Then dataRoot is the ORIGINAL Virginia root (VARawFiles,
 #  aRef*.txt), --receipt and --rangeRefs are not used, and each year runs stage enrich-<yy> (generate then verify) before prep-<yy>.
 #  Command-line values for dataRoot and workRoot override the profile.
+#
+#  Relaunch (contract §9): bash scripts/run_unattended.sh <same arguments> --workRoot EXISTING_DIR --relaunch sje|post|extract|report
+#                                                          [--only 03,04 (sje only)] [--fresh true]
+#    The named stage and every later stage run again; earlier stages must be COMPLETE.  Committed units are kept: a fiscal year with
+#    COMPLETE receipts (sje), an IPID range with posted_months.csv (post), a partition with EXTRACT_COMPLETE (extract).  report always
+#    reruns its reduces over the committed extracts.  --fresh true restarts the named stage's own units; --only limits sje to the
+#    listed years and redoes them even when COMPLETE.  When any upstream unit is redone, every later stage restarts from empty.
+#    Old receipts, logs and fail markers are renamed *.prior_<epoch>, never deleted.  A new launch_receipt.txt records the relaunch.
+#    A relaunch adds no pass: it reads only committed outputs, and keeps the run's admission directory so its events stay on record.
 #
 #  Stage receipts: workRoot/stages/<id>/{STARTED,COMPLETE,FAILED}.  workRoot/RUN_STATUS is one line.
 #  workRoot/RUN_COMPLETE is written last, only when every stage has COMPLETE and none has FAILED.
@@ -26,7 +35,7 @@ set -u
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
 
-profile=""; data_root=""; work_root=""; identity=""; receipt=""; range_refs=""
+profile=""; data_root=""; work_root=""; identity=""; receipt=""; range_refs=""; relaunch=""; only=""; fresh=false
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || { echo "Missing value for $1" >&2; exit 2; }
   case "$1" in
@@ -36,6 +45,9 @@ while [[ $# -gt 0 ]]; do
     --identityMap) identity="$2" ;;
     --receipt) receipt="$2" ;;
     --rangeRefs) range_refs="$2" ;;
+    --relaunch) relaunch="$2" ;;
+    --only) only="$2" ;;
+    --fresh) fresh="$2" ;;
     *) echo "Unknown option: $1" >&2; exit 2 ;;
   esac
   shift 2
@@ -69,7 +81,15 @@ export VA_JAVA_XMX_MIB="$heap_mib"
 [[ "$ttl_type" =~ ^[ERB]$ ]] || die "ttlType must be E, R or B"
 [[ "$data_root" == /* && -d "$data_root" ]] || die "dataRoot must be an existing absolute directory"
 [[ "$work_root" == /* ]] || die "workRoot must be an absolute path"
-[[ ! -e "$work_root" ]] || die "workRoot exists; choose a new path: $work_root"
+[[ "$relaunch" == "" || "$relaunch" == sje || "$relaunch" == post || "$relaunch" == extract || "$relaunch" == report ]] || die "--relaunch must be sje, post, extract or report"
+[[ "$fresh" == true || "$fresh" == false ]] || die "--fresh must be true or false"
+[[ -z "$relaunch" && ( -n "$only" || "$fresh" == true ) ]] && die "--only and --fresh are relaunch options"
+[[ -z "$only" || "$relaunch" == sje ]] || die "--only applies to --relaunch sje"
+if [[ -n "$relaunch" ]]; then
+  [[ -d "$work_root/stages" && -s "$work_root/launch_receipt.txt" ]] || die "--relaunch needs an existing run: $work_root"
+else
+  [[ ! -e "$work_root" ]] || die "workRoot exists; choose a new path: $work_root"
+fi
 enrich="$(pget enrich)"; enrich="${enrich:-false}"; enrich_seed="$(pget enrichSeed)"; enrich_seed="${enrich_seed:-enrich-virginia-v1}"
 vendor_master="$(pget vendorMaster)"
 [[ "$enrich" == true || "$enrich" == false ]] || die "enrich must be true or false"
@@ -91,10 +111,20 @@ for y in "${year_list[@]}"; do
   prev="$y"
 done
 first=$((2000 + 10#${year_list[0]})); last=$((2000 + 10#${year_list[${#year_list[@]}-1]}))
+if [[ -n "$only" ]]; then
+  IFS=, read -ra only_list <<< "$only"
+  for y in "${only_list[@]}"; do [[ ",$years," == *",$y,"* ]] || die "--only year $y is not in the profile years"; done
+fi
 
 mkdir -p "$work_root"/{stages,fail,logs,prep,post,report,enriched} || die "cannot create workRoot"
 work_root="$(cd "$work_root" && pwd -P)"
 export VA_RUN_ROOT="$work_root"
+if [[ -n "$relaunch" && -s "$work_root/RUN_PID" ]] && kill -0 "$(cat "$work_root/RUN_PID")" 2>/dev/null; then
+  die "the run is live (RUN_PID $(cat "$work_root/RUN_PID")); stop it before a relaunch"
+fi
+if [[ -n "$relaunch" ]] && pgrep -f "java .*$work_root" >/dev/null 2>&1; then die "Java processes of this run are still alive; stop them first"; fi
+printf '%s\n' "$$" > "$work_root/RUN_PID"
+trap 'rm -f "$work_root/RUN_PID"' EXIT
 status_line() { local t="$work_root/RUN_STATUS.tmp.$$"; printf '%s\n' "$1" > "$t" && mv "$t" "$work_root/RUN_STATUS"; }
 now() { date +%s; }
 stamp() { printf '%s,%s\n' "$(now)" "$(date '+%F %T')"; }
@@ -126,6 +156,83 @@ commit="$(git -C "$repo" rev-parse HEAD 2>/dev/null || echo unknown)"
 dirty="$(git -C "$repo" status --porcelain 2>/dev/null | wc -l | tr -d ' ')"
 if command -v shasum >/dev/null 2>&1; then sha=(shasum -a 256); else sha=(sha256sum); fi
 profile_hash="$("${sha[@]}" "$profile" | awk '{print $1}')"
+# ── relaunch (contract §9): decide what is kept, set old receipts aside, never delete evidence ──────
+# run_from: 1 sje, 2 post, 3 extract, 4 report.  Stage X resumes its committed units (or restarts with --fresh true);
+# every later stage restarts from empty (its inputs changed), except that report reuses the committed extracts.
+epoch="$(now)"; run_from=0; redo_years=("${year_list[@]}"); redo_enrich_years=("${year_list[@]}")
+post_mode=new; extract_mode=new; report_mode=new
+safe_rm() { local p; for p in "$@"; do case "$p" in "$work_root"/?*) rm -rf -- "$p" ;; *) die "refusing to remove outside workRoot: $p" ;; esac; done; }
+aside() { local f; for f in "$@"; do [[ ! -e "$f" ]] || mv "$f" "$f.prior_$epoch"; done; }
+invalidate_stage() { local id="$1" f; for f in STARTED COMPLETE FAILED; do aside "$work_root/stages/$id/$f"; done; aside "$work_root/logs/$id.log"; }
+stage_done() { [[ -f "$work_root/stages/$1/COMPLETE" ]]; }
+has_dir() { [[ -d "$1" ]]; }
+if [[ -n "$relaunch" ]]; then
+  case "$relaunch" in sje) run_from=1 ;; post) run_from=2 ;; extract) run_from=3 ;; report) run_from=4 ;; esac
+  prev_years="$(sed -n 's/^years=//p' "$work_root/launch_receipt.txt" | head -n 1)"; prev_ranges="$(sed -n 's/^ranges=//p' "$work_root/launch_receipt.txt" | head -n 1)"
+  [[ "$prev_years" == "$years" && "$prev_ranges" == "$ranges" ]] || die "years and ranges must equal the original run (was years=$prev_years ranges=$prev_ranges)"
+  [[ "$(sed -n 's/^profile_sha256=//p' "$work_root/launch_receipt.txt" | head -n 1)" == "$profile_hash" ]] ||
+    echo "NOTE: the profile differs from the original run; the new receipt records its hash" >&2
+  if (( run_from >= 2 )); then
+    for y in "${year_list[@]}"; do stage_done "prep-$y" || die "prep-$y is not COMPLETE; relaunch sje first"; done
+  fi
+  if (( run_from >= 3 )); then stage_done post || die "post is not COMPLETE; relaunch post first"; fi
+  if (( run_from >= 4 )); then stage_done extract || die "extract is not COMPLETE; relaunch extract first"; fi
+  # Which units of the named stage run again.
+  case "$relaunch" in
+    sje)
+      redo_years=(); redo_enrich_years=()
+      for y in "${year_list[@]}"; do
+        if [[ -n "$only" ]]; then [[ ",$only," == *",$y,"* ]] || continue
+        elif [[ "$fresh" != true ]] && stage_done "prep-$y"; then continue; fi
+        redo_years+=("$y")
+        if [[ "$enrich" == true ]] && { [[ "$fresh" == true ]] || ! stage_done "enrich-$y"; }; then redo_enrich_years+=("$y"); fi
+      done
+      (( ${#redo_years[@]} > 0 )) || die "every fiscal year is COMPLETE; use --only YY[,YY] or --fresh true to redo years"
+      ;;
+    post)
+      if stage_done post; then [[ "$fresh" == true ]] || die "post is COMPLETE; use --fresh true to post again"; fi
+      if [[ "$fresh" != true ]] && has_dir "$work_root/post/monthly"; then post_mode=resume; fi
+      ;;
+    extract)
+      if stage_done extract; then [[ "$fresh" == true ]] || die "extract is COMPLETE; use --fresh true to extract again"; fi
+      if [[ "$fresh" != true ]] && has_dir "$work_root/report/run.attempt"; then extract_mode=resume; fi
+      ;;
+    report)
+      if stage_done report; then [[ "$fresh" == true ]] || die "report is COMPLETE; use --fresh true to reduce again"; fi
+      has_dir "$work_root/report/run.attempt" || has_dir "$work_root/report/run" || die "no committed extracts to reduce"
+      ;;
+  esac
+  # Receipts: the named stage and every later stage get new receipts; old ones stay as *.prior_<epoch>.
+  mkdir -p "$work_root/fail"
+  for f in "$work_root"/fail/*.fail; do [[ ! -e "$f" ]] || mv "$f" "$f.prior_$epoch"; done
+  aside "$work_root/RUN_COMPLETE" "$work_root/RUN_STOPPED"
+  cp "$work_root/launch_receipt.txt" "$work_root/launch_receipt.txt.prior_$epoch"
+  [[ ! -e "$work_root/script_sha256.txt" ]] || cp "$work_root/script_sha256.txt" "$work_root/script_sha256.txt.prior_$epoch"
+  for id in preflight compile controls evidence report; do invalidate_stage "$id"; done
+  (( run_from > 3 )) || invalidate_stage extract
+  (( run_from > 2 )) || invalidate_stage post
+  if (( run_from == 1 )); then
+    invalidate_stage prep
+    for y in ${redo_years[@]+"${redo_years[@]}"}; do invalidate_stage "prep-$y"; done
+    for y in ${redo_enrich_years[@]+"${redo_enrich_years[@]}"}; do invalidate_stage "enrich-$y"; safe_rm "$work_root/enriched/FY$y"; done
+  fi
+  # Derived outputs of later stages are rebuilt from the changed input; remove them (their receipts stay set aside).
+  (( run_from > 1 )) || safe_rm "$work_root/post/monthly"
+  if (( run_from < 3 )) || [[ "$relaunch" == extract && "$extract_mode" == new ]]; then
+    safe_rm "$work_root/report/run" "$work_root/report/run.attempt" "$work_root/report/run.monthly_plan.tsv"
+  fi
+  if [[ "$relaunch" == post && "$post_mode" == new ]]; then safe_rm "$work_root/post/monthly"; fi
+  # Report on a committed report/run: reopen it as an attempt so the reduce can run again over the same extracts.
+  if [[ "$relaunch" == report ]] && has_dir "$work_root/report/run" && ! has_dir "$work_root/report/run.attempt"; then
+    mv "$work_root/report/run" "$work_root/report/run.attempt"
+  fi
+  # Admission: join the run's recorded budget; a killed run can leave lease directories, so clear them (liveness checked above).
+  [[ -s "$work_root/admission/slots" && -d "$work_root/admission/events" ]] || die "the run's admission directory is missing"
+  rm -rf "$work_root"/admission/slot_*
+  export VA_ADMISSION_DIR="$work_root/admission" VA_ADMISSION_SLOTS="$(cat "$work_root/admission/slots")"
+fi
+redo_years_csv="$(IFS=,; echo ${redo_years[@]+"${redo_years[*]}"})"; redo_enrich_csv="$(IFS=,; echo ${redo_enrich_years[@]+"${redo_enrich_years[*]}"})"
+
 preflight() {
   command -v java >/dev/null && command -v sbt >/dev/null || { echo "java and sbt are required"; return 1; }
   [[ -d "$data_root/VARawFiles" ]] || { echo "dataRoot lacks VARawFiles: $data_root"; return 1; }
@@ -142,13 +249,19 @@ preflight() {
     [[ "$(awk 'END {print NR}' "$range_refs")" == "$ranges" ]] || { echo "rangeRefs has the wrong number of ranges"; return 1; }
   fi
   local free_now; free_now="$(free_gib "$work_root")"
-  (( free_now >= min_start )) || { echo "free disk ${free_now} GiB is below minStartGiB=$min_start (preflight)" >&2; return 1; }
+  local gate="$min_start" gate_name=minStartGiB
+  if [[ -n "$relaunch" ]]; then gate="$min_free"; gate_name=minFreeGiB; fi   # a relaunch keeps its earlier outputs: the floor, not the start gate
+  (( free_now >= gate )) || { echo "free disk ${free_now} GiB is below $gate_name=$gate (preflight)" >&2; return 1; }
   {
     echo "profile=$profile_name"; echo "profile_sha256=$profile_hash"; echo "commit=$commit"; echo "dirty_files=$dirty"
     echo "years=$years"; echo "ranges=$ranges"; echo "lanes=$lanes"; echo "viewPartialKeys=$partial_keys"; echo "heapMiB=$heap_mib"; echo "minFreeGiB=$min_free"; echo "minStartGiB=$min_start"
     echo "free_gib=$(free_gib "$work_root")"; echo "data_root=$data_root"; echo "enrich=$enrich"; echo "enrichSeed=$enrich_seed"; echo "vendor_master_sha256=$("${sha[@]}" "$vendor_master" | awk '{print $1}')"
     [[ ! -s "$receipt" ]] || echo "receipt_sha256=$("${sha[@]}" "$receipt" | awk '{print $1}')"
     echo "identity_sha256=$("${sha[@]}" "$identity" | awk '{print $1}')"; echo "host=$(uname -n)"
+    if [[ -n "$relaunch" ]]; then
+      echo "relaunch=$relaunch"; echo "relaunch_epoch=$epoch"; echo "relaunch_only=$only"; echo "relaunch_fresh=$fresh"
+      echo "relaunch_prior_receipt=launch_receipt.txt.prior_$epoch"
+    fi
   } > "$work_root/launch_receipt.txt"
 }
 run_stage preflight preflight || { echo "preflight failed; see $work_root/logs/preflight.log" >&2; exit 1; }
@@ -168,7 +281,7 @@ export VA_PIPELINE_CLASSPATH="$(cat "$work_root/classpath.txt")"
 
 # ── shared admission (the same budget the other drivers use) ──────────────────
 source "$script_dir/job_admission.sh"
-initialize_job_admission "$work_root/admission" || { echo "admission init failed" >&2; exit 1; }
+initialize_job_admission "$work_root/admission" || { echo "admission init failed" >&2; exit 1; }   # a relaunch joins the recorded budget (inherited mode)
 export VA_ADMISSION_DIR VA_ADMISSION_SLOTS
 export VA_ADMISSION_FAILURE_DIR="$work_root/fail"
 
@@ -195,7 +308,7 @@ prep_year() {
   local yy="$1" id="prep-$1" log rc=0 in_path="$data_root/VARawFiles" extra=()
   any_failure && return 255
   if [[ "$enrich" == true ]]; then
-    enrich_year "$yy" || return $?
+    if [[ ",$redo_enrich_csv," == *",$yy,"* ]]; then enrich_year "$yy" || return $?; fi
     in_path="$work_root/enriched/FY$yy/VARawFiles"; extra=(--partyInputs "$work_root/enriched/FY$yy/party_inputs")
   fi
   log="$work_root/logs/$id.log"; stage_begin "$id"
@@ -208,20 +321,25 @@ prep_year() {
   stage_end "$id" "$rc" "$log"; return "$rc"
 }
 export -f prep_year enrich_year stage_begin stage_end stamp now status_line any_failure
-export work_root script_dir data_root identity ranges ttl_type commit profile_hash enrich enrich_seed vendor_master
-prep_all() { printf '%s\0' "${year_list[@]}" | xargs -0 -n 1 -P "$lanes" bash -c 'prep_year "$1"' _; }
-stage_begin prep; prep_rc=0; prep_all || prep_rc=$?
-stage_end prep "$prep_rc" "$work_root/logs"
-(( prep_rc == 0 )) || { echo "prep failed" >&2; exit 1; }
-check_disk "after prep" || { : > "$work_root/fail/disk.fail"; status_line "failed disk after prep"; exit 1; }
+export work_root script_dir data_root identity ranges ttl_type commit profile_hash enrich enrich_seed vendor_master redo_enrich_csv
+prep_all() { printf '%s\0' ${redo_years[@]+"${redo_years[@]}"} | xargs -0 -n 1 -P "$lanes" bash -c 'prep_year "$1"' _; }
+if (( run_from <= 1 )); then
+  stage_begin prep; prep_rc=0; prep_all || prep_rc=$?
+  stage_end prep "$prep_rc" "$work_root/logs"
+  (( prep_rc == 0 )) || { echo "prep failed" >&2; exit 1; }
+  check_disk "after prep" || { : > "$work_root/fail/disk.fail"; status_line "failed disk after prep"; exit 1; }
+fi
 
 # ── stage: post, per IPID range, `lanes` wide ─────────────────────────────────
 first_month="$((first-1))-07"; cutoff="$last-07"
 catalogs=""
 for y in "${year_list[@]}"; do catalogs+="${catalogs:+,}$work_root/prep/FY$y/monthly_journal"; done
-run_stage post bash "$script_dir/run_monthly_segment_posting.sh" "$work_root/post/monthly" "$catalogs" "$first_month" "$cutoff" "$ranges" "$lanes" monthly false || exit 1
-[[ "$(cat "$work_root/post/monthly/STATUS")" == complete ]] || { echo "posting batch not complete" >&2; exit 1; }
-check_disk "after post" || { : > "$work_root/fail/disk.fail"; status_line "failed disk after post"; exit 1; }
+if (( run_from <= 2 )); then
+  resume_post=0; [[ "$post_mode" != resume ]] || resume_post=1
+  VA_POSTING_RESUME="$resume_post" run_stage post bash "$script_dir/run_monthly_segment_posting.sh" "$work_root/post/monthly" "$catalogs" "$first_month" "$cutoff" "$ranges" "$lanes" monthly false || exit 1
+  [[ "$(cat "$work_root/post/monthly/STATUS")" == complete ]] || { echo "posting batch not complete" >&2; exit 1; }
+  check_disk "after post" || { : > "$work_root/fail/disk.fail"; status_line "failed disk after post"; exit 1; }
+fi
 
 # ── stage: extract + views + reduce ───────────────────────────────────────────
 # Range-local reference plan: relative paths resolve under dataRoot, as run_ccp_pilot.sh does.
@@ -233,7 +351,14 @@ awk -F '\t' -v root="$data_root" 'BEGIN {OFS=FS} NF!=6 || $1!=NR-1 {exit 1}
   {for (i=3;i<=NF;i++) {if ($i=="-") continue; if ($i !~ /^\//) {if ($i !~ /^range_references\/[0-9]+\/[A-Za-z_]+[.]csv$/) exit 1; $i=root "/" $i}} print}' \
   "$range_refs" > "$work_root/range_references.tsv" || { echo "bad rangeRefs" >&2; exit 1; }
 fi
-VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage extract bash "$script_dir/run_monthly_cutoff_reporting.sh" \
+# extract and report are two stages over one report directory: extract leaves report/run.attempt with every partition committed
+# (EXTRACTS_COMPLETE); report reads those extracts, writes the eight views and the cross-vendor reduce, and commits report/run.
+# They are the same physical passes as the earlier single stage; only the receipt boundary moved (contract §9).
+if (( run_from <= 3 )); then
+  VA_REPORTING_PHASE=extract VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage extract bash "$script_dir/run_monthly_cutoff_reporting.sh" \
+    "$work_root/report/run" "$data_root" "$first_month" "$cutoff" "$lanes" "$work_root/range_references.tsv" "$work_root/post/monthly" || exit 1
+fi
+VA_REPORTING_PHASE=reduce VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage report bash "$script_dir/run_monthly_cutoff_reporting.sh" \
   "$work_root/report/run" "$data_root" "$first_month" "$cutoff" "$lanes" "$work_root/range_references.tsv" "$work_root/post/monthly" || exit 1
 
 # ── stage: controls (receipts only; financial controls ran inside the Scala steps) ─

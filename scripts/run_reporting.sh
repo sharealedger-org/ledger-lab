@@ -8,6 +8,12 @@
 # --balanceBasis period_movements|opening_plus_movements --openingFiles FILE[,FILE]
 # --inputOrder indexed|presorted|expanded-il
 # --partitionPlan FILE --lanes N (instead of --inPaths)
+# --phase all|extract|reduce (default all; extract and reduce need --partitionPlan). `extract` stops once every partition
+#   extract has committed and leaves OUT.attempt in place (EXTRACTS_COMPLETE). If OUT.attempt already exists without
+#   EXTRACTS_COMPLETE (an earlier extract phase failed), `extract` resumes: partitions with EXTRACT_COMPLETE are kept,
+#   the others are cleared and rerun. `reduce` reuses the committed extracts: it moves the earlier reduce outputs aside
+#   (reduce_prior_<epoch>/), reruns the 5w views and 5r and commits OUT. The extracts' partials and spill_all.csv are
+#   read, not consumed, so a reduce rerun adds no pass over transaction or ledger detail.
 # TSV without a header: range ID, yearly input directories (comma separated),
 # vendor master, contracts, remitters, assignments. Use - for an absent reference.
 set -euo pipefail
@@ -15,6 +21,7 @@ script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
 out=""; inputs=""; options=""; fan_in=16; direct_options=(); vendor_views=0
 partition_plan=""; lanes=4; allow_serial=0; input_order=""; partition_inputs=(); vendors=(); contracts=(); remitters=(); assignments=()
+phase=all
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
 absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
 to_jvm_path() {
@@ -34,6 +41,7 @@ while [[ $# -gt 0 ]]; do
     --inPaths) inputs="$value" ;;
     --allowSerial) [[ "$value" == true ]] || exit 1; allow_serial=1 ;;
     --partitionPlan) partition_plan="$value" ;;
+    --phase) [[ "$value" == all || "$value" == extract || "$value" == reduce ]] || { echo "--phase must be all, extract or reduce" >&2; exit 1; }; phase="$value" ;;
     --lanes) lanes="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
     --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView|--vendorViews|--viewPartialKeys)
@@ -82,7 +90,22 @@ if [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" == 1 ]]; then
   case "$(uname -s)" in MINGW*|MSYS*|CYGWIN*) ;; *) echo "Windows metrics require Windows" >&2; exit 1 ;; esac
   [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]] || { echo "Windows metrics require VA_PIPELINE_CLASSPATH" >&2; exit 1; }
 fi
-[[ ! -e "$out" && ! -e "$out.attempt" ]] || { echo "Output/attempt exists; choose a new path" >&2; exit 1; }
+[[ "$phase" == all || -n "$partition_plan" ]] || { echo "--phase $phase requires --partitionPlan" >&2; exit 1; }
+resume=0
+if [[ "$phase" == reduce ]]; then
+  [[ ! -e "$out" && -s "$out.attempt/EXTRACTS_COMPLETE" ]] ||
+    { echo "--phase reduce needs $out.attempt with EXTRACTS_COMPLETE and no committed $out" >&2; exit 1; }
+  cmp -s "$partition_plan" "$out.attempt/ipid_input_plan.tsv" ||
+    { echo "Partition plan differs from the plan the committed extracts used" >&2; exit 1; }
+elif [[ "$phase" == extract && -d "$out.attempt" ]]; then
+  [[ ! -e "$out" && ! -e "$out.attempt/EXTRACTS_COMPLETE" && -s "$out.attempt/ipid_input_plan.tsv" ]] ||
+    { echo "--phase extract resume needs an uncommitted $out.attempt without EXTRACTS_COMPLETE" >&2; exit 1; }
+  cmp -s "$partition_plan" "$out.attempt/ipid_input_plan.tsv" ||
+    { echo "Partition plan differs from the plan the earlier extract phase used" >&2; exit 1; }
+  resume=1
+else
+  [[ ! -e "$out" && ! -e "$out.attempt" ]] || { echo "Output/attempt exists; choose a new path" >&2; exit 1; }
+fi
 IFS=, read -ra input_dirs <<< "$inputs"
 if [[ -z "$partition_plan" && "$input_order" == expanded-il ]] && (( ${#input_dirs[@]} > 1 && ! allow_serial )); then
   echo "Multi-year expanded reporting requires a committed --partitionPlan. Use --allowSerial true only with explicit owner approval." >&2
@@ -98,13 +121,17 @@ for path in "${input_dirs[@]}"; do
   ' "$path/metrics/run_manifest.csv" || { echo "Upstream run is not complete: $path" >&2; exit 1; }
 done
 mkdir -p "$(dirname "$out")"
-mkdir "$out.attempt"
+(( resume )) || [[ "$phase" == reduce ]] || mkdir "$out.attempt"
 attempt="$out.attempt"
+# A rerun keeps the earlier phase's own receipts and writes its own, so every configuration stays on record.
+cfg=""; [[ "$phase" != reduce ]] || cfg="reduce_"
+(( ! resume )) || cfg="resume_$(date +%s)_"
+if (( resume )) && [[ -e "$attempt/FAILED" ]]; then mv "$attempt/FAILED" "$attempt/FAILED.prior_$(date +%s)"; fi
 active=()
 trap 'rc=$?; if [[ $rc -ne 0 ]]; then for pid in ${active[@]+"${active[@]}"}; do kill "$pid" 2>/dev/null || :; done; for pid in ${active[@]+"${active[@]}"}; do wait "$pid" 2>/dev/null || :; done; printf "FAILED rc=%s\n" "$rc" > "$attempt/FAILED"; echo "Failed reporting attempt retained: $attempt" >&2; fi' EXIT
 launch=sbt; [[ -z "${VA_PIPELINE_CLASSPATH:-}" ]] || launch=compiled-java
-printf 'git=%s\ninputs=%s\noptions=%s\nengine_launch=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" "$launch" > "$attempt/run_config.txt"
-git -C "$repo" diff -- scripts/run_reporting.sh 02-foundation/va_pipeline > "$attempt/source_changes.patch"
+printf 'git=%s\ninputs=%s\noptions=%s\nengine_launch=%s\nphase=%s\n' "$(git -C "$repo" rev-parse HEAD)" "$inputs" "$options" "$launch" "$phase" > "$attempt/${cfg}run_config.txt"
+git -C "$repo" diff -- scripts/run_reporting.sh 02-foundation/va_pipeline > "$attempt/${cfg}source_changes.patch"
 if command -v shasum >/dev/null 2>&1; then hash_command=(shasum -a 256)
 elif command -v sha256sum >/dev/null 2>&1; then hash_command=(sha256sum)
 else echo "No SHA-256 command available" >&2; exit 1; fi
@@ -117,7 +144,7 @@ else echo "No SHA-256 command available" >&2; exit 1; fi
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/SyntheticReporting.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/PartitionViews.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/PartitionViewReduce.scala" \
-  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/CKBViews.scala" > "$attempt/reporting_source_sha256.txt"
+  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/CKBViews.scala" > "$attempt/${cfg}reporting_source_sha256.txt"
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & fi
 record_stage() {
   local stage="$1" elapsed="$2" log="$attempt/$1.log" line pid="" user="" system="" peak=""
@@ -171,14 +198,24 @@ run_stage() {
 jvm_inputs="$(to_jvm_paths "$inputs")"; jvm_attempt="$(to_jvm_path "$attempt")"
 if [[ -n "$partition_plan" ]]; then
   count="${#partition_inputs[@]}"
-  mkdir "$attempt/partitions"
-  for ((i=0; i<count; i++)); do
-    mkdir "$attempt/partitions/$i"
-    printf '%s\tpartitions/%s\n' "$i" "$i"
-  done > "$attempt/reporting_partitions.tsv.tmp"
-  mv "$attempt/reporting_partitions.tsv.tmp" "$attempt/reporting_partitions.tsv"
-  cp "$partition_plan" "$attempt/ipid_input_plan.tsv"
-  printf 'lanes=%s\npartitions=%s\n' "$lanes" "$count" >> "$attempt/run_config.txt"
+  if [[ "$phase" != reduce ]]; then
+    if (( resume )); then
+      # Keep committed partitions; clear every other one so the extract starts from an empty directory.
+      for ((i=0; i<count; i++)); do
+        [[ -s "$attempt/partitions/$i/EXTRACT_COMPLETE" ]] && continue
+        rm -rf "$attempt/partitions/$i"; mkdir "$attempt/partitions/$i"
+      done
+    else
+      mkdir "$attempt/partitions"
+      for ((i=0; i<count; i++)); do
+        mkdir "$attempt/partitions/$i"
+        printf '%s\tpartitions/%s\n' "$i" "$i"
+      done > "$attempt/reporting_partitions.tsv.tmp"
+      mv "$attempt/reporting_partitions.tsv.tmp" "$attempt/reporting_partitions.tsv"
+      cp "$partition_plan" "$attempt/ipid_input_plan.tsv"
+    fi
+  fi
+  printf 'lanes=%s\npartitions=%s\n' "$lanes" "$count" >> "$attempt/${cfg}run_config.txt"
   extract_partition() {
     local id="$1" dir="$attempt/partitions/$1" paths dest arg value
     local -a refs=()
@@ -207,6 +244,26 @@ if [[ -n "$partition_plan" ]]; then
     return 1
   }
   next=0; rc=0; extracts=""
+  if [[ "$phase" == reduce ]]; then
+    # The extracts are committed and verified; they are inputs here, not work.
+    for ((i=0; i<count; i++)); do
+      [[ -s "$attempt/partitions/$i/EXTRACT_COMPLETE" ]] || { echo "Partition $i has no EXTRACT_COMPLETE" >&2; exit 1; }
+      extracts+="${extracts:+,}$attempt/partitions/$i"
+    done
+    next=$count
+    rm -rf "$attempt/reduce_work"   # sort intermediates of a failed reduce, not evidence
+    prior="$attempt/reduce_prior_$(date +%s)"; mkdir "$prior"
+    for f in "$attempt"/VIEW_*_COMPLETE "$attempt"/view_*.csv "$attempt"/view_*.attempt "$attempt"/REPORT_COMPLETE \
+             "$attempt"/cross_vendor_totals.csv "$attempt"/reduce_metrics.csv "$attempt"/PARTITION_SORTS_READY \
+             "$attempt"/REDUCE_MERGE_STARTED "$attempt"/sort-*.started "$attempt"/sort-*.complete "$attempt"/sort-*.failed \
+             "$attempt"/view-*.log "$attempt"/reduce.log "$attempt"/metric-view-*.csv "$attempt"/metric-reduce.csv \
+             "$attempt"/process_metrics.csv "$attempt"/FAILED; do
+      [[ -e "$f" ]] && mv "$f" "$prior/"
+    done
+    # After a committed reduce the extract metric files were merged and removed; carry the extract rows into the new merge.
+    # (When the earlier reduce failed, process_metrics.csv does not exist and the metric-extract-*.csv files are still here.)
+    if [[ -f "$prior/process_metrics.csv" ]]; then grep '^extract-' "$prior/process_metrics.csv" > "$attempt/metric-extract-kept.csv" || true; fi
+  fi
   while (( next<count || ${#active[@]}>0 )); do
     still_running=()
     for pid in "${active[@]+"${active[@]}"}"; do
@@ -218,8 +275,12 @@ if [[ -n "$partition_plan" ]]; then
     done
     active=("${still_running[@]+"${still_running[@]}"}")
     while (( rc==0 && next<count && ${#active[@]}<lanes )); do
-      extract_partition "$next" &
-      active+=("$!")
+      if (( resume )) && [[ -s "$attempt/partitions/$next/EXTRACT_COMPLETE" ]]; then
+        echo "kept committed extract $next" >&2
+      else
+        extract_partition "$next" &
+        active+=("$!")
+      fi
       extracts+="${extracts:+,}$attempt/partitions/$next"
       next=$((next+1))
     done
@@ -227,6 +288,15 @@ if [[ -n "$partition_plan" ]]; then
     sleep 0.2
   done
   (( rc==0 )) || exit "$rc"
+  if [[ "$phase" == extract ]]; then
+    for ((i=0; i<count; i++)); do
+      [[ -s "$attempt/partitions/$i/EXTRACT_COMPLETE" ]] || { echo "Partition $i did not commit" >&2; exit 1; }
+    done
+    printf '%s\n' "$count" > "$attempt/EXTRACTS_COMPLETE"
+    trap - EXIT
+    echo "Extract phase complete; reduce pending: $attempt"
+    exit 0
+  fi
   extracts="$(to_jvm_paths "$extracts")"
   # Stage 7c: one 5w process per view (A, C, D, F, G reduce partials; B, E, R concatenate range files). They are
   # independent of each other and of 5r, so all start when the extracts commit, under the shared job-slot admission.

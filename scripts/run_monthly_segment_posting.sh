@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # Post a committed month window independently in each IPID range.
-# Usage: run_monthly_segment_posting.sh OUT CATALOGS FROM_MONTH UNTIL_MONTH RANGES LANES
+# Usage: [VA_POSTING_RESUME=1] run_monthly_segment_posting.sh OUT CATALOGS FROM_MONTH UNTIL_MONTH RANGES LANES
+# VA_POSTING_RESUME=1 continues an existing OUT whose window.csv matches and whose STATUS is not complete: a range with
+# posted_months.csv is committed and is kept as is; any other range's directory and .attempt are removed and the range is
+# posted again. The caller guarantees the catalogs are the ones the committed ranges were posted from (the driver deletes
+# OUT whenever it reruns an upstream stage). Not used with a prior batch.
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 out=${1:?absolute output directory}
@@ -17,7 +21,19 @@ prior_batch=${9:-}
    "$lanes" =~ ^[1-9][0-9]?$ && "$lanes" -le 16 &&
    ( "$granularity" == monthly || "$granularity" == annual ) &&
    ( "$right_wall" == false || ( "$right_wall" == true && "$granularity" == annual ) ) ]]
-mkdir "$out"
+resume=${VA_POSTING_RESUME:-0}
+[[ "$resume" == 0 || ( "$resume" == 1 && -z "$prior_batch" ) ]]
+if [[ "$resume" == 1 ]]; then
+  [[ -d "$out" && "$(cat "$out/STATUS")" != complete && "$(cat "$out/window.csv")" == "$granularity,$from,$until,$ranges" ]] ||
+    { echo "Cannot resume $out: missing, complete, or a different window" >&2; exit 1; }
+  for ((id=0;id<ranges;id++)); do
+    [[ -s "$out/$id/posted_months.csv" ]] && continue
+    rm -rf "$out/$id" "$out/$id.attempt"
+    [[ ! -e "$out/$id.log" ]] || mv "$out/$id.log" "$out/$id.log.prior_$(date +%s)"
+  done
+else
+  mkdir "$out"
+fi
 if [[ -n "$prior_batch" ]]; then
   [[ "$granularity" == monthly && "$(cat "$prior_batch/STATUS")" == complete ]]
   IFS=, read -r prior_grain prior_from prior_until prior_ranges < "$prior_batch/window.csv"
@@ -29,6 +45,7 @@ trap 'rc=$?; if ((rc)); then printf "failed rc=%s\n" "$rc" > "$out/STATUS"; fi' 
 post_range() {
   local id="$1"
   local prior_args=()
+  [[ ! -s "$out/$id/posted_months.csv" ]] || { echo "range $id already committed; kept" >&2; return 0; }
   if [[ -n "$prior_batch" ]]; then
     prior_args=(--priorClose "$prior_batch/$id/latest_close.csv")
   fi

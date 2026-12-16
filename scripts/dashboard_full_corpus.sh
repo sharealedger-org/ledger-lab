@@ -166,7 +166,7 @@ dashboard_run_stages() {
     if [[ -f "$rep/REPORT_COMPLETE" ]]; then red=Done; elif [[ -f "$rep/reduce.log" ]]; then red=Running; fi
     extra="views $nv/8 · reduce $red"
   fi
-  PHASE_EXTRA="$extra" dashboard_phase_row 'Reporting and views' extract
+  PHASE_EXTRA="$extra" dashboard_phase_row 'Reporting and views' extract report
   dashboard_phase_row 'Controls' controls
   dashboard_phase_row 'Evidence' evidence
   if [[ -f "$root/RUN_COMPLETE" ]]; then printf 'Run\tDone\tRUN_COMPLETE\n'

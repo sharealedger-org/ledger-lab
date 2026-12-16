@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Assemble a range-local reporting plan from already committed monthly posting batches.
-# Usage: run_monthly_cutoff_reporting.sh OUT REFS FROM UNTIL LANES RANGE_REFS BATCH [...]
+# Usage: [VA_REPORTING_PHASE=all|extract|reduce] run_monthly_cutoff_reporting.sh OUT REFS FROM UNTIL LANES RANGE_REFS BATCH [...]
+# VA_REPORTING_PHASE is passed to run_reporting.sh --phase. extract (resume) and reduce reuse OUT.monthly_plan.tsv from the
+# first extract phase: reduce does not read the posting batches again; an extract resume rebuilds the plan from them and
+# requires it to equal the earlier plan.
 # RANGE_REFS is an existing reporting plan used only for its four range-local reference columns.
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -45,11 +48,23 @@ for batch in "$@"; do
     [[ "$batch_from" == "$from" && "$batch_until" == "$until" ]]
   fi
 done
+phase=${VA_REPORTING_PHASE:-all}
+[[ "$phase" == all || "$phase" == extract || "$phase" == reduce ]]
 plan="$out.monthly_plan.tsv"
-( set -o noclobber; : > "$plan" )
+build_plan="$plan"
+if [[ "$phase" == reduce ]]; then
+  [[ -s "$plan" ]] || { echo "reduce needs the earlier plan $plan" >&2; exit 1; }
+  build_plan=/dev/null
+elif [[ -e "$plan" ]]; then
+  [[ "$phase" == extract ]] || { echo "plan exists; choose a new path: $plan" >&2; exit 1; }
+  build_plan="$plan.resume.$$"
+  ( set -o noclobber; : > "$build_plan" )
+else
+  ( set -o noclobber; : > "$plan" )
+fi
 id=0
 synthetic=0
-while IFS=$'\t' read -r range ignored vendor contract remitter assignment trailing; do
+while [[ "$phase" != reduce ]] && IFS=$'\t' read -r range ignored vendor contract remitter assignment trailing; do
   [[ "$range" == "$id" && -z "$trailing" && -n "$assignment" ]]
   selected=""
   months=""
@@ -74,11 +89,17 @@ while IFS=$'\t' read -r range ignored vendor contract remitter assignment traili
     [[ -s "$1/$id/annual/metrics/run_manifest.csv" ]]
     selected+=",$1/$id/annual"
   fi
-  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$selected" "$vendor" "$contract" "$remitter" "$assignment" >> "$plan"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$id" "$selected" "$vendor" "$contract" "$remitter" "$assignment" >> "$build_plan"
   if [[ "$assignment" != - && -d "$refs/synthetic_histories" ]]; then synthetic=$((synthetic+1)); fi
   id=$((id+1))
 done < "$range_refs"
-(( id == range_count ))
+if [[ "$phase" != reduce ]]; then
+  (( id == range_count ))
+  if [[ "$build_plan" != "$plan" ]]; then
+    cmp -s "$build_plan" "$plan" || { echo "Rebuilt plan differs from the earlier plan; refusing to resume" >&2; rm -f "$build_plan"; exit 1; }
+    rm -f "$build_plan"
+  fi
+fi
 # Stage 7c views (plan 6b): VA_VENDOR_VIEWS_PARTIAL_KEYS=N turns on --vendorViews true --viewPartialKeys N.
 view_args=()
 if [[ -n "${VA_VENDOR_VIEWS_PARTIAL_KEYS:-}" ]]; then
@@ -91,6 +112,6 @@ if (( synthetic != 0 )); then
   synthetic_args=(--syntheticHistories "$refs/synthetic_histories" --syntheticCutoffExclusive "$until-01"
     --syntheticRunDate "$until-01")
 fi
-exec bash "$script_dir/run_reporting.sh" --partitionPlan "$plan" --lanes "$lanes" \
+exec bash "$script_dir/run_reporting.sh" --partitionPlan "$plan" --lanes "$lanes" --phase "$phase" \
   --outPath "$out" --refPath "$refs" --maxFeatureKeys 600000 --movementSourceView true \
   --periodGranularity "$granularity" "${synthetic_args[@]+"${synthetic_args[@]}"}" "${view_args[@]+"${view_args[@]}"}"
