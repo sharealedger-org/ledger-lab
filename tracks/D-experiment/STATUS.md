@@ -1,5 +1,11 @@
 # Track D: Primary research experiment
 
+**2026-12-16 12:05 AZT — Mode 3 (Scope): day-one flow specification written for the second full-corpus run.** Bob, with the owner. Views A, B, C, D, F and G and the AIM tables can be produced from the IL alone. Posting writes no monthly closes and carries the SJE-to-IL tie. Extract reads `LDGR` only. See [DAY_ONE_FLOW_SPEC_20261216.md](DAY_ONE_FLOW_SPEC_20261216.md). Nothing built or run.
+
+
+**2026-12-16 11:36 AZT — Mode 3 (Scope): Phase 2 concluding plan recorded.** Bob, with the owner. The IL is the substrate as an analytical choice, not a measured MILM winner. Work in order, none started: a simple pivot-theorem test with no MILM; a redesigned full-corpus flow (SJE into posting once, all reporting from the IL in extract); then Encoding on the IL. View E and "IL plus event sequence" are to be retired, pending the owner's yes on each affected document. The stopped full-corpus run is recorded as evidence. See [PHASE2_CONCLUDING_PLAN_20261216.md](PHASE2_CONCLUDING_PLAN_20261216.md). No run, build or engine edit; nothing deleted or moved.
+
+
 **2026-12-16 10:30 AZT — Mode 3 (Scope) work started inside Track D: is the full-corpus run a day-one stream built in day-two shape?** Bob, mode 1 session writing for mode 3. The enriched full run is stopped mid-posting at the owner's request. The owner's position is that transactions are the highest-information substrate, balances derive from them, and the IL is an efficiency choice that pays off from day two. See [MODE3_SCOPE.md](MODE3_SCOPE.md) and [DAY_ONE_DAY_TWO.md](DAY_ONE_DAY_TWO.md), which carries a reasoning plan for the next session. No new experiment, test or run.
 
 **2026-12-15 17:12 AZT — Item D (enrichment) built and run on a bounded fixture; full-corpus profile written; nothing launched.** Bob, mode 1. Enrichment stages `enrich-<yy>` run inside `scripts/run_unattended.sh` (generate, then verify) before prep; three Scala controls pass and their must-fail cases fail; 18 checks in `scripts/test_unattended_parallel.sh` pass; full `sbt test` 459 passed, 0 failed. Profile `profiles/enriched_full.profile`. **Open:** owner decision on the payroll-rule scope (the rule matches the exact word PAYROLL only), invented (unfitted) replacement parameters, the audit, and launch (F). See [`SESSION_HANDOFF.md`](../../SESSION_HANDOFF.md).

@@ -1,4 +1,29 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-16 11:36 AZT (UTC−07:00) — Bob: START HERE. Mode 3 (Scope) session: Phase 2 concluding plan recorded; nothing run, built, deleted or moved
+
+**Mode of this session: mode 3 (Scope).** Opened no generator, enrichment or truth file. The only code read was `ReportingPass.scala`, `PartitionViews.scala` and the head of `ExpandedInstrumentLedger.scala`, to see what extract reads. The position is in [`tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md`](tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md). Read it before the entry below. Short form (`owner` positions):
+
+- The IL is the Encoding substrate as an analytical choice, not a measured MILM winner. SJE, then IL, then GL by information.
+- Event sequences come out. **View E, the event-record output and "IL plus event sequence" are to be retired.** The affected documents have not been edited and each needs the owner's yes.
+- A simple pivot-theorem test with no MILM comes first. Then a redesigned full-corpus flow (SJE into posting once, reporting from the IL only in extract). Then Encoding on the IL.
+- The stopped full-corpus run is evidence for the IL. The positive half (the new flow, measured) does not exist yet.
+- Posting may write several IL structures, one per family of reports.
+- Today's run is scrapped. `post/` (242 GiB) cannot be kept. **Capture the run evidence first** (list in section 4 of the plan), then remove. Nothing was removed or moved.
+- The stale CCP scripts are to be fixed for new users, not deleted.
+
+**Checked this session (`observed`).** SJE copy to `/Volumes/LedgerRun/sje_copy_20261216/`: copy finished 11:16:14 AZT (`copy_exit=0`, 2,702 files, 114.75 GB). The checksum verify was still running at 11:28 AZT and `DONE` did not exist. The source is not to be deleted until `verify.log` shows `verify_exit=0` and `differing_entries=0`. The handoff said four stale scripts, but its earlier entries name six (`run_four_configurations.sh`, `run_phase2_measured.sh`, `run_phase2_measured_v2.sh`, `run_phase2_validation.sh`, `run_aim_measured_v1.sh`, `finalize_three_way_reporting_evidence.sh`). I did not find which four were meant.
+
+**Evidence captured (11:40 AZT, read-only):** [`tracks/D-experiment/FAILED_RUN_EVIDENCE_20261216.md`](tracks/D-experiment/FAILED_RUN_EVIDENCE_20261216.md). Run identity, per-range sizes, stale status files and the pass-plan search are in it. For ranges 0 to 3, `monthly_close.csv` is 129.0 of 184 GiB and `LDGR` 5.2 GiB. `RUN_STOPPED` cites `tracks/E-scope/`, which no longer exists; the work is in `tracks/D-experiment/`. At 11:39 AZT the SJE copy verify was still running (`DONE` absent). **Nothing was removed.** Before removing `post/`, wait for the verify, or decide `prep/` SJEs are regenerable.
+
+**`post/` removed at the owner's instruction (11:51 AZT).** Internal free went from 59 to 221 GiB (+162 GiB; the SJE hard links stay in `prep/`). Small evidence files are in `enriched_full_20261216_r2/evidence_kept/`. `prep/` and `enriched/` are kept. Details are in section 6 of the evidence record. The SJE copy verify was not finished when this was removed.
+
+**Owner's order of work (11:50 AZT):** the second, positive full-corpus run first, to get the evidence for claim 5; then the MILM Encoding test. **The pivot test is deferred.** This reorders section 5 of [`PHASE2_CONCLUDING_PLAN_20261216.md`](tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md).
+
+**Flow specification written (12:05 AZT):** [`tracks/D-experiment/DAY_ONE_FLOW_SPEC_20261216.md`](tracks/D-experiment/DAY_ONE_FLOW_SPEC_20261216.md). Owner decisions: the IL is proved as written; months for A, B, C, D, F and G come from the ledger period; the SJE-to-IL tie moves into posting. Two findings: `monthly_close.csv` (70% of what posting wrote) is day-two machinery the day-one ledger does not need, and the old extract had `--movementSourceView true`, a row-level copy of every movement row. **Unverified, for mode 1:** whether monthly posting runs without the closing-state observer, how many cells have negative lines (they affect C's min and max and F's standard deviation), and whether a new launch can reuse the kept `prep/` and `enriched/`.
+
+**Next:** the owner's yes on retiring View E in the affected documents; mode 1 builds the spec on a bounded fixture; the owner sets the start gate.
+
+
 ## 2026-12-16 10:25 AZT (UTC−07:00) — Bob: START HERE. Run STOPPED mid-posting at the owner's request; the flow itself is in question (mode 1 session; findings go to mode 3 scope work in Track D)
 
 **Mode of this session: mode 1 (Build).** Opened nothing on the learner side. The only AIM-adjacent lines read were one grep line each in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` (224) and `docs/VERIFICATION_AUDIT_REGISTER.md` (1054); neither has mechanism detail.

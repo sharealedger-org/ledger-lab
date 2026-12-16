@@ -26,8 +26,9 @@ position, which then goes to mode 1 and mode 2 as a specification or a frozen pr
 
 | # | Question | Entry point |
 |---|---|---|
-| 1 | Is the full-corpus run a day-one workload built in day-two shape? What should a day-one run produce, and what is the instrument ledger (IL) for? | [Day one and day two](DAY_ONE_DAY_TWO.md) |
+| 1 | Is the full-corpus run a day-one workload built in day-two shape? What should a day-one run produce, and what is the instrument ledger (IL) for? | [Day one and day two](DAY_ONE_DAY_TWO.md). Answered in outline by the [Phase 2 concluding plan](PHASE2_CONCLUDING_PLAN_20261216.md); detailed work deferred. |
 
 ## Entries
 
 - 2026-12-16 10:06 AZT: started by Bob, from an owner discussion during a mode 1 session. Filed first as a separate track, moved into Track D at the owner's direction at 10:25 AZT. See [Day one and day two](DAY_ONE_DAY_TWO.md).
+- 2026-12-16 11:36 AZT: first mode 3 session, Bob, with the owner. Reasoning plan steps 1 to 5 done in discussion; the position is recorded in the [Phase 2 concluding plan](PHASE2_CONCLUDING_PLAN_20261216.md). No run, build or edit of engine code. Nothing deleted or moved.
