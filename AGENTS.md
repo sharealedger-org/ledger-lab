@@ -59,10 +59,12 @@ tables), not the first choice for any analytical task.
 **Owner approval required before writing Python, except for document editing:** The agent must
 describe the proposed Python work and explicitly receive owner approval before writing any new
 Python script or adding Python logic to an existing script. Do not write Python code
-speculatively and ask for review afterward. **Exception (owner decision 2026-12-15):** Python
-(including one-off commands) is acceptable without approval for editing documents and text files
-(markdown, handoffs, plans, receipts, configuration text). This exception does not cover reading
-or transforming transactions, ledgers, views or any financial data.
+speculatively and ask for review afterward. **Exception (owner decision 2026-12-15, broadened the
+same day):** Python (including one-off commands) is acceptable without approval for editing
+documents, text files and source code (markdown, handoffs, plans, receipts, configuration text,
+and Scala, Bash and other code). This exception covers editing files only. It does not cover
+reading or transforming transactions, ledgers, views or any financial data; any use of Python on
+data still needs owner approval first.
 
 ## Test Corpus: Virginia Supplemented by Synthetic Data
 

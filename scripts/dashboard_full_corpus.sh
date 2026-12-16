@@ -21,6 +21,16 @@ dashboard_clocks() {
   local synthetic="${VA_SYNTHETIC_RUN:-}" stamp start='' ready='' corpus_start='' corpus_end='' workflow_end="$3"
   local status="${corpus%/*}/RUN_STATUS"
   local stage='' duration
+  if [[ -n "${VA_RUN_ROOT:-}" && -f "$VA_RUN_ROOT/stages/preflight/STARTED" ]]; then
+    local run_start run_end
+    run_start=$(head -1 "$VA_RUN_ROOT/stages/preflight/STARTED" | cut -d, -f1)
+    run_end="$now"
+    if [[ -f "$VA_RUN_ROOT/RUN_COMPLETE" ]]; then run_end=$(head -1 "$VA_RUN_ROOT/RUN_COMPLETE" | cut -d, -f1)
+    elif compgen -G "$VA_RUN_ROOT/stages/*/FAILED" >/dev/null; then
+      run_end=$(cat "$VA_RUN_ROOT"/stages/*/FAILED | grep -E '^[0-9]+,' | cut -d, -f1 | sort -n | tail -1)
+    fi
+    [[ "$run_start" =~ ^[0-9]+$ && "$run_end" =~ ^[0-9]+$ ]] && printf 'Unattended run elapsed\t%s\n' "$((run_end - run_start))"
+  fi
   if [[ -n "$synthetic" && -f "$synthetic/storage_gates.csv" ]]; then
     stamp=$(awk -F, '$1=="generate" {print $2; exit}' "$synthetic/storage_gates.csv")
     if [[ -n "$stamp" ]]; then
@@ -81,6 +91,54 @@ later_inspection|Later source inspection|later/SOURCE_INSPECTION_COMPLETE
 source_assessment|Source assessment|source_assessment/SOURCE_ASSESSMENT_COMPLETE
 generated|Publish input receipt|generated_input_sha256.txt
 STAGES
+}
+
+# Stage table for scripts/run_unattended.sh: reads workRoot/stages/<id>/{STARTED,COMPLETE,FAILED} and the eight VIEW_<v>_COMPLETE files.
+# Prints label<TAB>state<TAB>detail. Read-only.
+dashboard_run_stages() {
+  local root="${VA_RUN_ROOT:-}" id dir state detail t0 t1 v rep now rc
+  [[ -n "$root" ]] || return 0
+  now=$(date +%s)
+  local ids='preflight compile' d
+  for d in "$root"/stages/prep-*; do [[ -d "$d" ]] && ids+=" ${d##*/}"; done
+  ids+=' prep post extract controls evidence'
+  for id in $ids; do
+    dir="$root/stages/$id"; state=Queued; detail='—'
+    if [[ -f "$dir/FAILED" ]]; then state=Failed; rc=$(sed -n 's/^rc=//p' "$dir/FAILED"); detail="rc=${rc:-?} · $root/logs/$id.log"
+    elif [[ -f "$dir/COMPLETE" ]]; then state=Done
+    elif [[ -f "$dir/STARTED" ]]; then state=Running
+    elif compgen -G "$root/stages/*/FAILED" >/dev/null; then state=Stopped
+    fi
+    if [[ -f "$dir/STARTED" ]]; then
+      t0=$(head -1 "$dir/STARTED" | cut -d, -f1)
+      case "$state" in
+        Done) t1=$(head -1 "$dir/COMPLETE" | cut -d, -f1) ;;
+        Failed) t1=$(head -1 "$dir/FAILED" | cut -d, -f1) ;;
+        *) t1="$now" ;;
+      esac
+      if [[ "$t0" =~ ^[0-9]+$ && "$t1" =~ ^[0-9]+$ && "$t1" -ge "$t0" ]]; then
+        [[ "$state" == Failed ]] && detail="$(dashboard_hms "$((t1 - t0))") · $detail" || detail=$(dashboard_hms "$((t1 - t0))")
+      fi
+    fi
+    printf 'Stage %s\t%s\t%s\n' "$id" "$state" "$detail"
+  done
+  rep="$root/report/run"
+  if [[ -d "$rep" ]]; then
+    for v in A B C D E F G R; do
+      state=Queued; detail='—'
+      if [[ -f "$rep/VIEW_${v}_COMPLETE" ]]; then state=Done; detail=$(head -c 120 "$rep/VIEW_${v}_COMPLETE" | tr '\n' ' ')
+      elif [[ -f "$rep/view-$v.log" ]]; then state=Running
+      fi
+      printf '  View %s (5w)\t%s\t%s\n' "$v" "$state" "$detail"
+    done
+    state=Queued
+    if [[ -f "$rep/REPORT_COMPLETE" ]]; then state=Done; elif [[ -f "$rep/reduce.log" ]]; then state=Running; fi
+    printf '  Cross-vendor reduce (5r)\t%s\t\n' "$state"
+  fi
+  if [[ -f "$root/RUN_COMPLETE" ]]; then printf 'Run\tDone\tRUN_COMPLETE\n'
+  elif compgen -G "$root/stages/*/FAILED" >/dev/null; then printf 'Run\tFailed\t%s\n' "$(cat "$root/RUN_STATUS" 2>/dev/null)"
+  else printf 'Run\tRunning\t%s\n' "$(cat "$root/RUN_STATUS" 2>/dev/null)"
+  fi
 }
 
 dashboard_report_root() {
@@ -252,6 +310,7 @@ dashboard_lifecycle() {
   local wall="${1:-/dev/null}" markers="$2" years="$3" output="$4"
   local synthetic="${VA_SYNTHETIC_RUN:-}" aim="${VA_AIM_RUN:-}" cleanup="${VA_CLEANUP_RUN:-}"
   local state detail step events='' year report count=0 total=0
+  dashboard_run_stages
   dashboard_ccp_status
   if [[ -n "$synthetic" ]]; then
     state=Queued; detail=''
@@ -341,6 +400,12 @@ dashboard_lifecycle() {
     printf 'Post-AIM cleanup\t%s\t%s\n' "$state" 'Superseded generations'
   fi
 }
+
+# VA_RUN_ROOT (exported by run_unattended.sh) selects an unattended run: monitor its stages and report, not the legacy corpus logs.
+if [[ -n "${VA_RUN_ROOT:-}" ]]; then
+  : "${VA_REPORT_RUN:=$VA_RUN_ROOT/report/run}"; export VA_REPORT_RUN
+  : "${VA_DASHBOARD_CORPUS:=0}"; export VA_DASHBOARD_CORPUS
+fi
 
 [[ "${BASH_SOURCE[0]}" == "$0" ]] || return 0
 

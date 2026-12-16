@@ -1,0 +1,9 @@
+year,family,source_year,source_net_usd,source_nominal_rows,scale_fraction,synthetic_envelope_cents,rounding_residual_usd,scope,basis,currency,source_sha256
+2031,EXP,2003,27920860367.07,5817037,0.01,27920860367,0.0007,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2031,REV,2003,26324146598.44,884823,0.01,26324146598,0.0044,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2032,EXP,2004,28925583288.61,5602162,0.01,28925583289,-0.0039,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2032,REV,2004,28826467434.88,866562,0.01,28826467435,-0.0012,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2033,EXP,2005,30187051915.61,4711525,0.01,30187051916,-0.0039,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2033,REV,2005,31793739757.53,926216,0.01,31793739758,-0.0047,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2034,EXP,2006,33583539525.49,5806522,0.01,33583539525,0.0049,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e
+2034,REV,2006,34812466569.90,938323,0.01,34812466570,-0.0010,accepted-report-movements-all-agencies-funds,nominal-net-movement-not-official-statement,USD,cbeae50bc0715da7bab82dbc707136e12027c5d43dbbce7b1783b70423f5015e

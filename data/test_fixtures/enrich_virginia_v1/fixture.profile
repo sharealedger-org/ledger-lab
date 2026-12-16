@@ -1,0 +1,11 @@
+name=enrich-virginia-fixture-03-04
+years=03,04
+ranges=4
+lanes=4
+viewPartialKeys=1000000
+heapMiB=2048
+minFreeGiB=20
+minStartGiB=20
+ttlType=B
+enrich=true
+enrichSeed=fixture-seed-1

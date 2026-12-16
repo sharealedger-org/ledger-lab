@@ -948,6 +948,32 @@ object standardizeAndSort {
     try raw.toLong.formatted("%010d")
     catch { case _: NumberFormatException => raw }
 
+  /** Enrichment party ids (docs/UNATTENDED_RUN_STAGE_CONTRACT_20261215.md section 8): one line per data line of the source
+    * file, `-` for an original row or the generated party id. Indexed by data line, so blank and rejected lines are skipped. */
+  private final class EnrichedPartyIds(file: File) extends AutoCloseable {
+    private val reader = Files.newBufferedReader(file.toPath, StandardCharsets.ISO_8859_1)
+    private var consumed = 0L
+
+    def at(dataLine: Long): String = {
+      require(dataLine > consumed, s"Party id lookup out of order: $file")
+      var line: String = null
+      while (consumed < dataLine) {
+        line = reader.readLine()
+        require(line != null, s"Missing party id for data line $dataLine: $file")
+        consumed += 1
+      }
+      require(line == "-" || StablePartyIdentity.hasCommonShape(line), s"Invalid party id at data line $dataLine: $file")
+      line
+    }
+
+    /** Lines after the last accepted row belong to blank or rejected source lines and must be `-`. */
+    def requireComplete(): Unit = {
+      var line = reader.readLine()
+      while (line != null) { require(line == "-", s"Generated party id on an unconsumed line: $file"); line = reader.readLine() }
+    }
+    override def close(): Unit = reader.close()
+  }
+
   private final class SourceAssignmentIds(file: File) extends AutoCloseable {
     private val reader = Files.newBufferedReader(file.toPath, StandardCharsets.UTF_8)
     private var consumed = 0L
@@ -1481,6 +1507,9 @@ object standardizeAndSort {
           else if (namespace == "prepared-opaque-remitter")
             source == "APA" && fields(2) == "remitter" && fields(6) == "prepared_remitter" &&
               id == origin && StablePartyIdentity.hasCommonShape(id)
+          else if (namespace == "enrich-virginia")
+            source == "APA" && fields(2) == "generated_party" && fields(6) == "enrich_virginia_v1" &&
+              id == origin && StablePartyIdentity.hasCommonShape(id)
           else (agencyIdentity || !StablePartyIdentity.unresolved(origin)) &&
             id == StablePartyIdentity.opaque(namespace, origin)
           require(validId, s"Invalid crosswalk assignment: $path")
@@ -1539,6 +1568,15 @@ object standardizeAndSort {
       val id = if (assignAgency && (revenue || StablePartyIdentity.unresolved(origin))) unattributed(agency)
       else encode(origin, sourceName)
       if (id == origin) row else id + row.substring(separator)
+    }
+
+    def generatedParty(id: String): String = {
+      val entry = byOrigin.getOrElseUpdate(("generated-party", id), {
+        require(byOpaque.add(id), s"$source opaque identity collision for $id")
+        Entry(id, "generated_party", "enrich-virginia", "enrich_virginia_v1")
+      })
+      require(entry.kind == "generated_party" && entry.id == id, s"Conflicting generated party ID: $id")
+      id
     }
 
     def encode(origin: String): String = encode(origin, "")
@@ -1745,6 +1783,8 @@ object standardizeAndSort {
           val relativePath = "VARawFiles/" + relative
           val contracts = if (parseOnly) None else contractIds(params, relativePath)
           var remitters = Option.empty[SourceAssignmentIds]
+          val parties = if (parseOnly || !identityMode) None
+            else params.get("partyInputs").map(root => new EnrichedPartyIds(new File(root, relativePath + ".ids")))
           // Period key: for monthly granularity use "YYYY/MM" per source file;
           // for annual use yearStr; quarterly not yet implemented (falls back to yearStr).
           val filePeriodKey = if (granularity == "monthly")
@@ -1806,6 +1846,8 @@ object standardizeAndSort {
                           locator(relativePath, rowNum - 1L))
                         val contract = contracts.map(_.next(rowNum - 1L))
                         val remitter = remitters.map(ids => identity.get.preparedRemitter(ids.next(rowNum - 1L)))
+                        val generatedId = parties.map(_.at(rowNum - 1L)).filter(_ != "-").map(id => identity.getOrElse(
+                          throw new IllegalArgumentException("partyInputs requires --identityMode opaque")).generatedParty(id))
                         def withContract(row: String): String = contract.fold(row)(assignContract(row, _))
                         val family = if (recType == "R") "REV" else "EXP"
                         val rawLabel = cols(if (recType == "R") 5 else 4)
@@ -1817,7 +1859,7 @@ object standardizeAndSort {
                                                     rowRule, filePeriodKey, acctDate, jrnlID, provenance)
                         val legs = pairs.map { case (rowStr, _, _) =>
                           val sourceName = if (recType == "E") normalized(4) else ""
-                          val assigned = if (pairOutput.nonEmpty) rowStr else remitter match {
+                          val assigned = if (pairOutput.nonEmpty) rowStr else generatedId.orElse(remitter) match {
                             case Some(id) => id + rowStr.substring(rowStr.indexOf(','))
                             case None => identity.fold(rowStr)(_.rekey(rowStr, normalized(0), assignAgency, recType == "R", sourceName))
                           }
@@ -1839,10 +1881,12 @@ object standardizeAndSort {
             }
             contracts.foreach(_.requireComplete())
             remitters.foreach(_.requireComplete())
+            parties.foreach(_.requireComplete())
           } finally {
             src.close()
             contracts.foreach(_.close())
             remitters.foreach(_.close())
+            parties.foreach(_.close())
             rejects.foreach { p => p.flush(); val error = p.checkError(); p.close(); require(!error, "APA reject evidence write failed") }
           }
           // Reconciliation: data_lines (file lines minus header) = source + unresolved_ref + blank.

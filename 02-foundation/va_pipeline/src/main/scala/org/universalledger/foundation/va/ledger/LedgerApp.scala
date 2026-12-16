@@ -60,6 +60,7 @@ object LedgerApp {
     case "2m"  => "Merge payment + PO JEs"
     case "3"   => "Post"
     case "5v"  => "Views (CKB)"
+    case "5w"  => "Partitioned view reduce"
     case "20"  => "GL Bal"
     case "21"  => "Permute"
     case other => other
@@ -289,6 +290,7 @@ object LedgerApp {
         ExpandedLedgerControlView(params + ("outPath" -> outPath))
       case "5v" => CKBViews(params + ("inPath" -> outPath, "outPath" -> outPath, "year" -> year))
       case "5r" => ReportingReduce(params + ("outPath" -> outPath))
+      case "5w" => PartitionViewReduce(params + ("outPath" -> outPath))
 
       // CCP1 baseline steps — read SortedJE output, produce GL balances and permutation table
       case "20" => GLPost(params + ("inPath" -> inPath, "outPath" -> outPath, "year" -> year))

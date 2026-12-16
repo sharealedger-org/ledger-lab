@@ -28,6 +28,17 @@ bash scripts/dashboard_full_corpus.sh 15    # or 0 for one snapshot
 
 For a generation-only, AIM-only or cleanup-only dashboard, also set `VA_DASHBOARD_CORPUS=0`. For a corpus-only dashboard, set `VA_LOGS` and `VA_OUT`. Their default values match the full-corpus launcher.
 
+## Unattended run (`run_unattended.sh`)
+
+`scripts/run_unattended.sh` exports `VA_RUN_ROOT=<workRoot>`. Set the same variable before opening either dashboard:
+
+```bash
+VA_RUN_ROOT=/path/to/workRoot bash scripts/open_run_windows.sh 15
+VA_RUN_ROOT=/path/to/workRoot bash scripts/dashboard_full_corpus.sh 0
+```
+
+The shared reader (`dashboard_run_stages`) lists every stage under `workRoot/stages/<id>/` (`preflight`, `compile`, one `prep-<yy>` per year, `prep`, `post`, `extract`, `controls`, `evidence`) as Queued, Running, Done, Failed or Stopped with its elapsed time, then the eight `VIEW_<v>_COMPLETE` receipts (A to G and R from `5w`), `5r`, and `RUN_COMPLETE`. A failed stage shows its return code and log path. The unattended-run elapsed clock runs from the `preflight` start to `RUN_COMPLETE` or the first failure. When `VA_RUN_ROOT` is set, `VA_REPORT_RUN` defaults to `workRoot/report/run` and `VA_DASHBOARD_CORPUS` defaults to `0`, so the legacy `run2_*` logs are not read. The per-partition reporting rows come from the same report directory. Checked on a bounded fixture only (2026-12-15); no full-corpus run has used it.
+
 For a CCP-only terminal dashboard, point the permanent terminal script
 at the CCP run directory. Its `STATUS` selects the active reporting
 attempt and `times.csv` supplies the completed close-package count.

@@ -13,7 +13,7 @@
 #       bash scripts/corpus_dashboard_html.sh
 #
 # Usage: bash scripts/open_run_windows.sh [refresh-seconds]
-# VA_LOGS and VA_OUT select run directories (defaults match the launcher).
+# VA_LOGS and VA_OUT select run directories (defaults match the launcher). VA_RUN_ROOT selects an unattended run (run_unattended.sh).
 set -u
 [[ "$(uname -s)" == "Darwin" ]] || { echo "macOS only." >&2; exit 1; }
 
@@ -21,6 +21,8 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/.." && pwd)"
 LOGS="${VA_LOGS:-$HOME/workspace/va_fresh_logs}"
 OUT="${VA_OUT:-$HOME/workspace/va_fresh_root/output_full}"
+# VA_RUN_ROOT (set by scripts/run_unattended.sh) selects an unattended run; its watch log lives in the run's logs/.
+[[ -z "${VA_RUN_ROOT:-}" ]] || LOGS="$VA_RUN_ROOT/logs"
 N="${1:-30}"
 [[ "$N" =~ ^[1-9][0-9]*$ ]] || { echo "Refresh interval must be a positive integer" >&2; exit 1; }
 
