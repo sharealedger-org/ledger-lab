@@ -1,5 +1,15 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 The dated handoffs below preserve prior decisions and observations.
+## 2026-12-15 17:30 AZT (UTC−07:00) — Bob: audit started; identity map mismatch found (mode 1, Build)
+
+**Author: Bob. Mode 1 (Build).** Committed the tree first (`9eb27cf`, clean). Then began the audit; it is **partial**. Record: [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md). Nothing launched.
+
+- **Identity map vs master ids (blocks a trustworthy full run).** The map's keys are mostly 9-digit with leading zeros; since `65922fb` the code looks up 10-digit padded master ids. 38,322 of 59,934 distinct master ids miss the map, and 38,303 of those match a 9-digit key. A miss silently falls back to a run-local opaque id, so ids will not match the 11-16 registry. Owner decision needed: rebuild the map on 10-digit keys, or accept run-local ids. Effect of `encode` not yet probed in Scala.
+- **Older scripts pass options removed in `c41779d`** (`run_four_configurations.sh`, `run_phase2_validation.sh`, `run_phase2_measured.sh`, `run_phase2_measured_v2.sh`); `run_reporting.sh` exits 1 `Unknown option`. Not on the unattended path.
+- The window holds 30 commits by author date, not 55. Most are not yet reviewed (list in the audit file, section 4). Manifests and the scale/memory items are still open.
+- **Disclosure:** read-only `git`, `grep`, `awk`, `comm` on the vendor master and map. No Python.
+
+
 ## 2026-12-15 17:16 AZT (UTC−07:00) — Bob: START HERE. Session close, mode 1 (Build) session
 
 **Author: Bob. Mode 1 (Build).** Closes the session. This entry supersedes the 10:55 START HERE entry as the place to begin. Nothing is committed (27 changed or untracked files on branch `milm-reporting-views`, last commit `9e5afe2`). Nothing was launched on Virginia. The three-model comparison on the full corpus has still not been run.
