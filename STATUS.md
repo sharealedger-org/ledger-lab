@@ -1,4 +1,7 @@
 # Ledger Lab: Status (read this first)
+**2026-12-15 23:50 AZT — Identity fixed; profile corrected; source manifest verified; nothing launched.** Bob, mode 1. Padded master ids now resolve to phase 1 registry ids (38,303 of 38,322 recovered); `sbt test` 465 passed, 0 failed; two bounded end-to-end runs `RUN_COMPLETE`; 385 of 385 Virginia source files match the catalog SHA-256; `profiles/enriched_full.profile` now has `enrich=true`. **Open:** launch approval (F), payroll scope, invented parameters, four stale scripts, rest of the audit. See [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md).
+
+
 **2026-12-15 17:30 AZT — Work committed (`9eb27cf`); audit started, partial; identity map mismatch found; nothing launched.** Bob, mode 1. The identity map keys (9-digit) do not match the 10-digit master ids the code looks up (38,322 of 59,934 miss). Owner decision needed before F. See [`docs/AUDIT_COMMITS_20261202_20261206_20261215.md`](docs/AUDIT_COMMITS_20261202_20261206_20261215.md) and [`SESSION_HANDOFF.md`](SESSION_HANDOFF.md).
 
 
