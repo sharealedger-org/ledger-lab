@@ -1,4 +1,21 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-16 10:20 AZT (UTC−07:00) — Bob: START HERE. Run PAUSED mid-posting; the flow itself is in question (mode 1 session; findings go to mode 3, Track E)
+
+**Mode of this session: mode 1 (Build).** Opened nothing on the learner side. The only AIM-adjacent lines read were one grep line each in `docs/MILM_STRUCTURAL_LOSS_DESIGN.md` (224) and `docs/VERIFICATION_AUDIT_REGISTER.md` (1054); neither has mechanism detail.
+
+**Read first: [Track E, Scope (mode 3)](tracks/E-scope/README.md) and [Day one and day two](tracks/E-scope/DAY_ONE_DAY_TWO.md).** The crux is there with a reasoning plan for the next session. Short form: the full-corpus run is a day-one stream but was built in day-two shape (month-by-month posting, closing state, and an extract that re-reads the SJEs). The owner's position is that the IL is an efficiency choice that pays off from day two, and that balances derive from transactions. Do not resume or relaunch the run before that is settled.
+
+**Run state (observed 10:06 AZT).** `va_fresh_root/enriched_full_20261216_r2`, commit `35a3006`, driver pid 66450. Enrichment and prep done for FY2003 to FY2016. Posting ranges 0 to 3 are posted; ranges 4 to 7 are at 115, 110, 98 and 63 of 171 months. The four posting JVMs (pids in `logs/paused_posting_pids.txt`) are stopped with SIGSTOP; resume with `kill -CONT`. `caffeinate` (pid 35168) holds the Mac awake for the driver. Posting needs about 100 GiB more than the disk had, so the owner erased a 2 TB Seagate drive, now `/Volumes/LedgerRun` (HFS+, about 45 MB/s). Free internal space was about 61 GiB after I deleted `session-run.tmp` (kept only `independent-workflow-review-20261206`) and moved `~/Movies` to `/Volumes/LedgerRun/moved_from_home/Movies` (checksum compared, original removed). Nothing in the run directory was moved or deleted.
+
+**Dashboard (committed, `445215e` and earlier).** One row per phase, header and cards always shown, Enrichment collapsible before the SJE section, Extract and Reporting as two collapsibles on a shared time axis with the structure drawn before extract starts, a Refresh button instead of auto-reload. Principles are at the top of `docs/CORPUS_DASHBOARD.md`. The bounded back-dating fixture was deleted, so the finished-run check cannot be repeated until a fixture is rebuilt. Two dashboard processes may still be running: the watcher (pid 16333, every 10 min, niced).
+
+**Findings not yet recorded elsewhere**
+- Extract reads both SJE and `LDGR` files from every posted month (`ReportingPass.scala:119`). `monthly_close.csv` is 27.7 of 40.1 GiB per range and extract does not read it. Posted-month SJE files are hard links to the prep files, so removing one copy frees nothing.
+- The declared pass plan was not checked against extract's SJE re-read. Open.
+- `docs/PHASE_3_BACKDATING_DESIGN.md` assumes a prior close exists, which is a day-two behaviour. Open.
+
+**Still open from before:** TODO item 1 (dashboard wall-clock option); where Phase 3 carry transactions land; four stale scripts passing removed options; the rest of the commit audit; the unmeasured scale and memory of enrichment.
+
 ## 2026-12-16 02:35 AZT (UTC−07:00) — Bob: START HERE. First enriched Virginia run FAILED in prep (back-dated PO rows); Phase 3 design note drafted (mode 1, Build)
 
 **Author: Bob. Mode 1 (Build).** Direct observation. Launched at the owner's "start the run" (00:00 AZT, commit `8131fd0`, clean tree): `scripts/run_unattended.sh --profile profiles/enriched_full.profile`, work root `va_fresh_root/enriched_full_20261216`, log `va_fresh_root/launch_logs/enriched_full_20261216.log`. **No `RUN_COMPLETE`. Nothing is running.**
