@@ -1353,6 +1353,21 @@ object standardizeAndSort {
     mode == "opaque"
   }
 
+  /** Registry lookup forms for a source vendor id. The phase 1 registry is keyed on the literal source id (the master's raw
+    * id or the PO VENDORID), while APA master ids are zero-padded to 10 digits by `masterInstrumentId`. An all-digit origin
+    * is therefore looked up as given, then as 9 digits, then without leading zeros. Exact match always wins. The crosswalk
+    * applies this only to ids resolved through the vendor master; a PO literal is already the registry key. */
+  private[va] def registryKeys(origin: String): Seq[String] =
+    if (origin.nonEmpty && origin.forall(c => c >= '0' && c <= '9')) {
+      val bare = origin.dropWhile(_ == '0')
+      if (bare.isEmpty) Seq(origin)
+      else (Seq(origin) ++ (if (bare.length <= 9) Seq("0" * (9 - bare.length) + bare) else Nil) :+ bare).distinct
+    } else Seq(origin)
+
+  /** Origin spelling used only to compare one vendor seen as padded APA id and literal PO id. */
+  private def comparableOrigin(origin: String): String =
+    if (origin.nonEmpty && origin.forall(c => c >= '0' && c <= '9')) origin.dropWhile(_ == '0') else origin
+
   private val identityCrosswalkHeader = "opaque_id,origin_id,origin_kind,origin_source,namespace,identity_contract,rule"
 
   private def preferOriginName(first: String, second: String): String =
@@ -1511,10 +1526,11 @@ object standardizeAndSort {
             source == "APA" && fields(2) == "generated_party" && fields(6) == "enrich_virginia_v1" &&
               id == origin && StablePartyIdentity.hasCommonShape(id)
           else (agencyIdentity || !StablePartyIdentity.unresolved(origin)) &&
-            id == StablePartyIdentity.opaque(namespace, origin)
+            id == StablePartyIdentity.opaque(namespace, origin) ||
+              (namespace == "observed-canonical-vendor" && fields(2) == "master_vendor" && registryKeys(origin).exists(k => id == StablePartyIdentity.opaque(namespace, k)))
           require(validId, s"Invalid crosswalk assignment: $path")
           require(previous < id, s"Duplicate or out-of-order opaque key in $path")
-          require(byOpaque.getOrElseUpdate(id, origin) == origin, s"Conflicting origins for opaque key $id")
+          require(comparableOrigin(byOpaque.getOrElseUpdate(id, origin)) == comparableOrigin(origin), s"Conflicting origins for opaque key $id")
           val originKey = (if (agencyIdentity) namespace else "", origin)
           require(byOrigin.getOrElseUpdate(originKey, id) == id, s"Conflicting opaque keys for one origin in $path")
           if (fields(2) == "master_vendor") masterIds(origin) = id
@@ -1594,15 +1610,16 @@ object standardizeAndSort {
     def encode(origin: String, sourceName: String): String = {
       if (StablePartyIdentity.unresolved(origin)) return origin
       val entry = byOrigin.getOrElseUpdate(("", origin), {
+        val registered = (if (masterIds(origin)) registryKeys(origin) else Seq(origin)).iterator.flatMap(registeredIds.get).take(1).toList.headOption
         val (kind, namespace, rule) =
           if (masterIds(origin) && StablePartyIdentity.hasCommonShape(origin))
             ("master_vendor", "prepared-opaque-vendor", "prepared_master")
           else if (masterIds(origin)) ("master_vendor", "observed-canonical-vendor", "vendor_master")
-          else if (registeredIds.contains(origin)) ("registered_vendor", "observed-canonical-vendor", "phase1_registry")
+          else if (registered.isDefined) ("registered_vendor", "observed-canonical-vendor", "phase1_registry")
           else if (source == "PO") ("po_vendor", "va-po-vendor", "po_source_id")
           else (fallbackKinds(origin.take(2)), "apa-typed-fallback", "typed_fallback")
         val id = if (namespace == "prepared-opaque-vendor") origin
-        else registeredIds.getOrElse(origin, StablePartyIdentity.opaque(namespace, origin))
+        else registered.getOrElse(StablePartyIdentity.opaque(namespace, origin))
         require(byOpaque.add(id), s"$source opaque identity collision for $id")
         Entry(id, kind, namespace, rule)
       })
