@@ -92,6 +92,24 @@ private[ledger] object MonthlyJournalSegments {
     finally catalog.close()
   }
 
+  /** Flag written to transExtensionIDDates when a PO source date before the fiscal year is posted in its first month. */
+  val BackdatedPreFiscalYearFlag = "BACKDATE_PRE_FY_MOVED"
+
+  /**
+   * Interim PO rule until Phase 3 (docs/PHASE_3_BACKDATING_DESIGN.md section 4, option 2).
+   * A PO source month before the fiscal year starts (July of fiscalYear - 1) is posted in that first month.
+   * The source date itself stays in transTransDate. Dates inside or after the fiscal year are returned unchanged,
+   * so a future-dated row still fails in [[month]] until Phase 3 holds and recycles it.
+   * Returns (posting period, true when the period was moved).
+   */
+  def poPostingPeriod(period: String, fiscalYear: Int): (String, Boolean) =
+    if (!period.matches("[0-9]{4}/[0-9]{2}")) (period, false)
+    else {
+      val source = YearMonth.of(period.take(4).toInt, period.takeRight(2).toInt)
+      val start = YearMonth.of(fiscalYear - 1, 7)
+      if (source.isBefore(start)) (f"${start.getYear}%04d/${start.getMonthValue}%02d", true) else (period, false)
+    }
+
   def month(period: String, fiscalYear: Int): YearMonth = {
     require(period.matches("[0-9]{4}/[0-9]{2}"), s"Expected monthly posting period: $period")
     val encodedYear = period.take(4).toInt

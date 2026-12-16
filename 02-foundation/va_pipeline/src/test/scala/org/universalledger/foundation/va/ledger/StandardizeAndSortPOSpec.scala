@@ -102,6 +102,41 @@ class StandardizeAndSortPOSpec extends AnyFunSuite {
       }
     }
   }
+  // ── Phase 3 interim rule (docs/PHASE_3_BACKDATING_DESIGN.md section 4, option 2) ───────────────
+  test("monthly PO: a source month before the fiscal year posts in July of the file year, flagged, source date kept") {
+    withTempDirectory("po-backdated-") { dir =>
+      val in = Files.createDirectory(dir.resolve("in")); val out = Files.createDirectory(dir.resolve("out"))
+      val early = poRow1.replace("\t09/23/2002\t", "\t03/15/2002\t")   // before FY2003 (starts 2002-07)
+      val inYear = poRow2                                              // 09/23/2002, inside FY2003
+      writePOFile(in, early, inYear)
+      standardizeAndSort.applyPO(Map("inPath" -> in.toString, "outPath" -> out.toString, "year" -> "2003",
+        "quarter" -> "1", "periodGranularity" -> "monthly", "chunkSize" -> "1"))
+      val src = Source.fromFile(out.resolve("SortedJEFY03q1PO.csv").toFile, "UTF-8")
+      val rows = try src.getLines().map(_.split(",", -1).toVector).toVector finally src.close()
+      assert(rows.size == 4 && rows.forall(_.size == 39))
+      val (moved, kept) = rows.partition(_(37) == MonthlyJournalSegments.BackdatedPreFiscalYearFlag)
+      assert(moved.size == 2 && kept.size == 2)
+      assert(moved.forall(r => r(22) == "2002/07" && r(24) == "03/15/2002"), moved.map(r => r(22) -> r(24)).toString)
+      assert(kept.forall(r => r(22) == "2002/09" && r(24) == "09/23/2002" && r(37) == " "))
+      assert(rows.map(r => BigDecimal(r(25))).sum == 0)
+      // The moved rows now pass the segment check that rejected them in the 2026-12-16 run.
+      rows.foreach(r => MonthlyJournalSegments.month(r(22), 2003))
+    }
+  }
+
+  test("monthly PO: a source month after the fiscal year is not moved and still fails the segment check") {
+    assert(MonthlyJournalSegments.poPostingPeriod("2003/07", 2003) == (("2003/07", false)))
+    intercept[IllegalArgumentException](MonthlyJournalSegments.month("2003/07", 2003))
+  }
+
+  test("poPostingPeriod: boundary months and unparseable periods") {
+    assert(MonthlyJournalSegments.poPostingPeriod("2002/06", 2003) == (("2002/07", true)))
+    assert(MonthlyJournalSegments.poPostingPeriod("2002/07", 2003) == (("2002/07", false)))
+    assert(MonthlyJournalSegments.poPostingPeriod("2003/06", 2003) == (("2003/06", false)))
+    assert(MonthlyJournalSegments.poPostingPeriod("2003", 2003) == (("2003", false)))
+  }
+
+
 
   private def withTempDirectory(prefix: String)(test: Path => Unit): Unit = {
     val tempRoot = Paths.get("../../session-run.tmp").toAbsolutePath.normalize()
