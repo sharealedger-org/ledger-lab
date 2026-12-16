@@ -268,6 +268,28 @@ section_reporting_rows() {
   done < <(dashboard_reporting_processes "$1")
 }
 
+# Reporting timeline: one bar per process on a shared time axis, so overlap is visible. Same reader as the terminal view.
+section_timeline_rows() {
+  local tl="$1" lo='' hi='' label st b e left width cls
+  while IFS=$'\t' read -r label st b e; do
+    [[ "$b" =~ ^[0-9]+$ ]] || continue
+    if [[ -z "$lo" ]] || (( b < lo )); then lo=$b; fi
+    if [[ -z "$hi" ]] || (( e > hi )); then hi=$e; fi
+  done <<<"$tl"
+  [[ -n "$lo" ]] || return 0
+  local span=$(( hi - lo )); (( span >= 1 )) || span=1
+  while IFS=$'\t' read -r label st b e; do
+    case "$st" in Done) cls=st-done ;; Running) cls=st-active ;; Failed) cls=st-fail ;; *) cls=st-queued ;; esac
+    if [[ "$b" =~ ^[0-9]+$ ]]; then
+      left=$(( (b - lo) * 1000 / span )); width=$(( (e - b) * 1000 / span )); (( width >= 5 )) || width=5
+      printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>+%s</td><td>%s</td><td class="tl"><div class="tlbar"><div class="tlfill %s" style="left:%d.%d%%;width:%d.%d%%"></div></div></td></tr>\n' \
+        "$label" "$cls" "$st" "$(dashboard_hms "$((b - lo))")" "$(dashboard_hms "$((e - b))")" "$cls" "$((left / 10))" "$((left % 10))" "$((width / 10))" "$((width % 10))"
+    else
+      printf '<tr><th scope="row">%s</th><td class="%s">%s</td><td>—</td><td>—</td><td class="tl"></td></tr>\n' "$label" "$cls" "$st"
+    fi
+  done <<<"$tl"
+}
+
 stat_card() {
   printf '<div class="card"><div class="v">%s</div><div class="l">%s</div></div>\n' "$1" "$2"
 }
@@ -455,6 +477,12 @@ td.rows.dash{color:#e5e7eb}
 td.prog{text-align:left;font-size:9px;color:#57606a;min-width:70px}
 .pbar{background:#e5e7eb;border-radius:2px;height:3px;margin-bottom:1px;overflow:hidden}
 .pfill{height:3px;border-radius:2px;background:#3b82d4}
+td.tl{width:55%;padding:2px 4px}
+.tlbar{position:relative;height:8px;background:#f3f4f6;border-radius:2px}
+.tlfill{position:absolute;top:0;height:8px;border-radius:2px;background:#3b82d4}
+.tlfill.st-done{background:#86efac}
+.tlfill.st-fail{background:#fca5a5}
+.tlfill.st-queued{background:#e5e7eb}
 .phase-hdr td{background:#f0f4f8;font-weight:700;font-size:9px;color:#374151;text-transform:uppercase;letter-spacing:.04em;padding:3px 4px;border-top:2px solid #cbd5e1}
 .cmd{background:#f7f8fa;border:1px solid #e5e7eb;border-radius:4px;padding:5px 7px;font-family:"SF Mono","Fira Code",monospace;font-size:10px;line-height:1.6;white-space:pre;overflow-x:auto;color:#1f2328}
 footer{margin-top:14px;padding-top:7px;border-top:1px solid #e5e7eb;text-align:center;color:#57606a;font-size:9px}
@@ -560,7 +588,17 @@ $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" 
   fi
   printf '<thead><tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col">Partial sort</th><th scope="col">Elapsed</th><th scope="col">Details</th></tr></thead><tbody>\n'
   section_reporting_rows "$report_dir"
-  printf '</tbody></table></section>\n'
+  printf '</tbody></table>\n'
+  tl=$(dashboard_reporting_timeline "$report_dir")
+  IFS=$'\t' read -r tl_win tl_peak tl_started tl_total < <(dashboard_timeline_summary <<<"$tl")
+  if (( tl_started > 0 )); then
+    printf '<h2>Reporting timeline</h2><p class="projection">%s window &middot; peak <b>%s</b> processes at once &middot; %s of %s started. Extracts are one process per IPID range. The eight views (5w) and the cross-vendor reduce (5r) are separate processes that start when the extracts commit.</p>\n' \
+      "$(dashboard_hms "$tl_win")" "$tl_peak" "$tl_started" "$tl_total"
+    printf '<table><thead><tr><th>Process</th><th>State</th><th>Start</th><th>Elapsed</th><th>Timeline</th></tr></thead><tbody>\n'
+    section_timeline_rows "$tl"
+    printf '</tbody></table>\n'
+  fi
+  printf '</section>\n'
 fi)
 
 <h2>Refresh / Monitor</h2>

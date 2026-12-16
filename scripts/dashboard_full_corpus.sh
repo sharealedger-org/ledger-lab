@@ -357,6 +357,73 @@ dashboard_reporting_processes() {
   fi
 }
 
+dashboard_btime() {   # file creation time (epoch seconds); a log is created when its process is launched
+  local seconds
+  if seconds=$(command stat -f %B "$1" 2>/dev/null) && [[ "$seconds" =~ ^[1-9][0-9]*$ ]]; then printf '%s\n' "$seconds"
+  else command stat -c %W "$1" 2>/dev/null || true
+  fi
+}
+
+# Reporting timeline: one line per process, label<TAB>state<TAB>start<TAB>end (epoch seconds; blank while queued).
+# Extracts are one process per IPID range (all fiscal years in the window); the views (5w A-G, R) and the cross-vendor
+# reduce (5r) are separate processes that all start when the extracts commit. Start times: extract = its STARTED receipt
+# (written after job-slot admission); view and reduce = log creation (launch, so it includes any slot wait). End = its
+# commit receipt, or now while running. Read-only.
+dashboard_reporting_timeline() {
+  local report="$1" root="$1" now id dir path s e st v log done_f
+  [[ ! -d "$report.attempt" ]] || root="$report.attempt"
+  now=$(date +%s)
+  if [[ -f "$root/reporting_partitions.tsv" ]]; then
+    while IFS=$'\t' read -r id dir; do
+      [[ "$id" =~ ^[0-9]+$ ]] || continue
+      path="$root/$dir"; s=''; e=''; st=Queued
+      if [[ -f "$path/STARTED" ]]; then
+        s=$(dashboard_mtime "$path/STARTED"); e="$now"; st=Running
+        if [[ -f "$path/EXTRACT_COMPLETE" ]]; then e=$(dashboard_mtime "$path/EXTRACT_COMPLETE"); st=Done
+        elif [[ -f "$path/FAILED" ]]; then e=$(dashboard_mtime "$path/FAILED"); st=Failed; fi
+      fi
+      printf 'Extract %s\t%s\t%s\t%s\n' "$id" "$st" "$s" "$e"
+    done < "$root/reporting_partitions.tsv"
+  fi
+  for v in A B C D E F G R; do
+    log="$root/view-$v.log"; s=''; e=''; st=Queued
+    if [[ -f "$log" ]]; then
+      s=$(dashboard_btime "$log"); e="$now"; st=Running
+      done_f="$root/VIEW_${v}_COMPLETE"; [[ -f "$done_f" ]] || done_f="$report/VIEW_${v}_COMPLETE"
+      if [[ -f "$done_f" ]]; then e=$(dashboard_mtime "$done_f"); st=Done
+      elif [[ -f "$root/FAILED" ]]; then e=$(dashboard_mtime "$root/FAILED"); st=Failed; fi
+    fi
+    printf 'View %s (5w)\t%s\t%s\t%s\n' "$v" "$st" "$s" "$e"
+  done
+  log="$root/reduce.log"; s=''; e=''; st=Queued
+  if [[ -f "$log" && -f "$root/reporting_partitions.tsv" ]]; then
+    s=$(dashboard_btime "$log"); e="$now"; st=Running
+    done_f="$root/REPORT_COMPLETE"; [[ -f "$done_f" ]] || done_f="$report/REPORT_COMPLETE"
+    if [[ -f "$done_f" ]]; then e=$(dashboard_mtime "$done_f"); st=Done
+    elif [[ -f "$root/FAILED" ]]; then e=$(dashboard_mtime "$root/FAILED"); st=Failed; fi
+  fi
+  printf 'Cross-vendor reduce (5r)\t%s\t%s\t%s\n' "$st" "$s" "$e"
+}
+
+# Reads the timeline on stdin, prints "window_seconds<TAB>peak_concurrent<TAB>started<TAB>total" (the peak counts processes
+# that were running at the same moment, from their start and end times).
+dashboard_timeline_summary() {
+  awk -F'\t' '
+    { n++ }
+    $3 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ {
+      k++; ev[k * 2 - 1] = $3 * 2 + 1; ev[k * 2] = $4 * 2   # at equal times an end sorts before a start
+      if (lo == "" || $3 < lo) lo = $3
+      if ($4 > hi) hi = $4
+    }
+    END {
+      m = k * 2
+      for (i = 1; i <= m; i++) for (j = i + 1; j <= m; j++) if (ev[j] < ev[i]) { t = ev[i]; ev[i] = ev[j]; ev[j] = t }
+      cur = 0; peak = 0
+      for (i = 1; i <= m; i++) { if (ev[i] % 2 == 1) { cur++; if (cur > peak) peak = cur } else cur-- }
+      printf "%d\t%d\t%d\t%d\n", (k ? hi - lo : 0), peak, k, n
+    }'
+}
+
 dashboard_terminal_reporting() {
   local root label state sort elapsed detail
   root=$(dashboard_report_root "$1")
@@ -366,6 +433,25 @@ dashboard_terminal_reporting() {
   while IFS=$'\t' read -r label state sort elapsed detail; do
     printf '  %-25s %-19s %-14s %-9s %s\n' "$label" "$state" "$sort" "$elapsed" "$detail"
   done < <(dashboard_reporting_processes "$root")
+  local tl win peak started total
+  tl=$(dashboard_reporting_timeline "$root")
+  IFS=$'\t' read -r win peak started total < <(dashboard_timeline_summary <<<"$tl")
+  if (( started > 0 )); then
+    printf '\n  Timeline (%s window, peak %s processes at once, %s of %s started)\n' "$(dashboard_hms "$win")" "$peak" "$started" "$total"
+    awk -F'\t' -v w=40 '
+      { L[NR] = $1; S[NR] = $2; B[NR] = $3; E[NR] = $4
+        if ($3 ~ /^[0-9]+$/) { if (lo == "" || $3 < lo) lo = $3; if ($4 > hi) hi = $4 } }
+      END { span = hi - lo; if (span < 1) span = 1
+        for (i = 1; i <= NR; i++) {
+          bar = ""; for (c = 0; c < w; c++) bar = bar " "
+          if (B[i] ~ /^[0-9]+$/) {
+            a = int((B[i] - lo) * w / span); z = int((E[i] - lo) * w / span); if (z <= a) z = a + 1; if (z > w) z = w
+            bar = ""; for (c = 0; c < w; c++) bar = bar ((c >= a && c < z) ? "#" : ".")
+            off = sprintf("+%d:%02d", (B[i] - lo) / 60, (B[i] - lo) % 60)
+          } else off = "-"
+          printf "  %-25s %-8s %-7s |%s|\n", L[i], S[i], off, bar
+        } }' <<<"$tl"
+  fi
 }
 
 dashboard_lifecycle() {
