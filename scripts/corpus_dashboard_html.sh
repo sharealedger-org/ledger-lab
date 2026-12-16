@@ -77,9 +77,9 @@ rows_td() {   # ST RI RO
 state_td() {
   local s="$1" c
   case "$s" in
-    DONE|PASS|sorted) c="st-done"   ;;
-    *JE*|Posting|RUN*|sorting) c="st-active" ;;
-    "JEs done")       c="st-prep"   ;;
+    DONE|PASS|sorted|posted) c="st-done"   ;;
+    Enriching|*JE*|Posting|RUN*|sorting) c="st-active" ;;
+    "JEs done"|Enriched)       c="st-prep"   ;;
     FAILED)           c="st-fail"   ;;
     *)                c="st-queued" ;;
   esac
@@ -153,6 +153,79 @@ section_years() {
   printf '%s' "$rows"
 }
 
+# ── section: per-year table for an unattended run (VA_RUN_ROOT) ───────────────
+# Read-only. Sources: workRoot/stages/<id>/{STARTED,COMPLETE,FAILED}, logs/enrich-<yy>.log, logs/prep-<yy>.log,
+# enriched/FY<yy>/enrich_controls_<yyyy>.csv and post/monthly/*.log (RESULT step=3 lines).
+run_stage_secs() {
+  local d="$VA_RUN_ROOT/stages/$1" t0 t1
+  [[ -f "$d/STARTED" ]] || return 0
+  t0=$(head -n 1 "$d/STARTED" | cut -d, -f1)
+  if [[ -f "$d/COMPLETE" ]]; then t1=$(head -n 1 "$d/COMPLETE" | cut -d, -f1)
+  elif [[ -f "$d/FAILED" ]]; then t1=$(head -n 1 "$d/FAILED" | cut -d, -f1)
+  else t1=$(date +%s); fi
+  printf '%s' $(( t1 - t0 ))
+}
+run_stage_td() {
+  local d="$VA_RUN_ROOT/stages/$1" secs; secs=$(run_stage_secs "$1")
+  if [[ -f "$d/FAILED" ]]; then cell_td fail "$(sed -n 's/^rc=//p' "$d/FAILED")"
+  elif [[ -f "$d/COMPLETE" ]]; then cell_td ok "${secs:-0}"
+  elif [[ -f "$d/STARTED" ]]; then cell_td run "${secs:-0}"
+  else cell_td none 0; fi
+}
+run_enrich_field() {  # file key -> value of key on the enrich_generate RESULT line
+  sed -nE "s/.*RESULT enrich_generate .*[ ]$2=([0-9]+).*/\1/p" "$1" 2>/dev/null | tail -n 1 || true
+}
+section_run_years() {
+  local y rows="" r="$VA_RUN_ROOT" st cr rr ctl_f cpass cfail ctl_td rep kept cnt_td pn pr pw post_td post_rows
+  for y in ${1//,/ }; do
+    st=queued
+    [[ -f "$r/stages/enrich-$y/STARTED"  ]] && st="Enriching"
+    [[ -f "$r/stages/enrich-$y/COMPLETE" ]] && st="Enriched"
+    [[ -f "$r/stages/prep-$y/STARTED"    ]] && st="JE gen"
+    [[ -f "$r/stages/prep-$y/COMPLETE"   ]] && st="JEs done"
+    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/STARTED" ]]; then st="Posting"; fi
+    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/COMPLETE" ]]; then st="posted"; fi
+    if [[ -f "$r/stages/enrich-$y/FAILED" || -f "$r/stages/prep-$y/FAILED" ]]; then st="FAILED"; fi
+    if [[ -f "$r/stages/prep-$y/COMPLETE" && -f "$r/stages/post/FAILED" ]]; then st="FAILED"; fi
+
+    ctl_f="$r/enriched/FY$y/enrich_controls_20$y.csv"
+    cpass=$(grep -c ',"PASS",' "$ctl_f" 2>/dev/null || true); cfail=$(grep -c ',"FAIL",' "$ctl_f" 2>/dev/null || true)
+    cpass="${cpass:-0}"; cfail="${cfail:-0}"
+    if (( cfail > 0 )); then ctl_td="<td class=\"fail\">${cpass} pass · ${cfail} FAIL</td>"
+    elif (( cpass > 0 )); then ctl_td="<td class=\"ok\">${cpass} pass</td>"
+    else ctl_td='<td class="dash">—</td>'; fi
+
+    rep=$(run_enrich_field "$r/logs/enrich-$y.log" replaced); kept=$(run_enrich_field "$r/logs/enrich-$y.log" kept)
+    if [[ -n "$rep" && -n "$kept" ]]; then cnt_td="<td class=\"rows\">$(fmt_n "$rep") / $(fmt_n "$kept")</td>"
+    else cnt_td='<td class="rows dash">—</td>'; fi
+
+    cr=""; rr=""
+    for step in ttl 2p 2m; do
+      stat_step "$r/logs/prep-$y.log" "$step"
+      cr+="$(cell_td "$ST" "$SV")"
+      rr+="$(rows_td "$ST" "$RI" "$RO")"
+    done
+
+    read -r pn pr pw < <(cat "$r"/post/monthly/*.log 2>/dev/null | awk -v y="20$y" '
+      index($0, "RESULT step=3 year=" y " ") { n++
+        for (i = 1; i <= NF; i++) { if ($i ~ /^records_read=/) { split($i, a, "="); rd += a[2] }
+                                    if ($i ~ /^records_written=/) { split($i, a, "="); wr += a[2] } } }
+      END { print n + 0, rd + 0, wr + 0 }' || true)
+    pn="${pn:-0}"; pr="${pr:-0}"; pw="${pw:-0}"
+    if (( pn == 0 )); then post_td='<td class="dash">—</td>'; post_rows='<td class="rows dash">—</td>'
+    else
+      if [[ -f "$r/stages/post/COMPLETE" ]]; then post_td="<td class=\"ok\">${pn} runs</td>"; else post_td="<td class=\"run\">${pn} runs</td>"; fi
+      post_rows="$(rows_td ok "$pr" "$pw")"
+    fi
+
+    rows+="<tr><td class=\"yr\">FY20${y}</td>$(run_stage_td "enrich-$y")${ctl_td}${cnt_td}${cr}${post_td}$(state_td "$st")</tr>
+<tr class=\"rr\"><td class=\"yrsub\">rows</td><td colspan=\"3\"></td>${rr}${post_rows}<td></td></tr>
+"
+  done
+  printf '%s' "$rows"
+}
+
+
 # ── section: reporting detail (Phase 2) ───────────────────────────────────────
 status_class() {
   case "$1" in
@@ -209,6 +282,8 @@ render() {
   if [[ -n "$corpus_hidden" ]]; then synthetic_open=open; fi
 
   local YEAR_ROWS; YEAR_ROWS=$(section_years "$YEARS" "$M" "$W")
+  local RUN_YEARS=''
+  [[ -z "${VA_RUN_ROOT:-}" ]] || RUN_YEARS=$(sed -nE 's/^years=//p' "$VA_RUN_ROOT/launch_receipt.txt" 2>/dev/null | head -n 1 || true)
   local NP=0 NC=0 NT=0 y
   for y in ${YEARS//,/ }; do
     NT=$((NT + 1))
@@ -434,6 +509,14 @@ ${YEAR_ROWS}
 </tbody>
 </table>
 </details>
+
+$(if [[ -n "${VA_RUN_ROOT:-}" && -n "$RUN_YEARS" ]]; then
+  printf '<details open><summary>Per-year detail &mdash; <code>%s</code></summary>\n' "${VA_RUN_ROOT##*/}"
+  printf '<table><thead><tr><th>Year</th><th colspan="3">&mdash; ENRICHMENT &mdash;</th><th colspan="3">&mdash; SJE GENERATION &mdash;</th><th>&mdash; POSTING &mdash;</th><th>State</th></tr>\n'
+  printf '<tr><th></th><th>Generate + verify</th><th>Controls</th><th>Rows replaced / kept</th><th>Pay JEs (ttl)</th><th>PO JEs (2p)</th><th>Merge (2m)</th><th>Post (3)</th><th></th></tr></thead><tbody>\n'
+  section_run_years "$RUN_YEARS"
+  printf '</tbody></table></details>\n'
+fi)
 
 $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" ]]; then
   printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'
