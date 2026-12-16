@@ -309,7 +309,7 @@ dashboard_mtime() {
 }
 
 dashboard_reporting_processes() {
-  local report="$1" root="$1" state elapsed='—' detail='Merges sorted partition partials' started ended rows
+  local report="$1" root="$1" state elapsed='—' detail='Merges sorted partition partials' started ended rows planned i has_plan=0
   [[ ! -d "$report.attempt" ]] || root="$report.attempt"
   if [[ -f "$root/reporting_partitions.tsv" ]]; then
     dashboard_reporting_partitions "$report"
@@ -319,7 +319,11 @@ dashboard_reporting_processes() {
     elif [[ -f "$root/FAILED" ]]; then state=Failed
     elif [[ -f "$root/extract.log" ]]; then state=Running
     fi
-    printf 'Extract\t%s\t—\t—\t—\n' "$state"
+    planned=$(dashboard_planned_ranges)
+    if [[ "$state" == Queued && -n "$planned" ]]; then
+      for ((i = 0; i < planned; i++)); do printf 'IPID partition %s\tQueued\tQueued\t—\tPlanned from the launch receipt\n' "$i"; done
+      has_plan=1
+    else printf 'Extract\t%s\t—\t—\t—\n' "$state"; fi
     detail='Sorts and reduces extract partials'
   fi
   state=Queued
@@ -350,11 +354,19 @@ dashboard_reporting_processes() {
     rows=$(awk -F, '$1=="output_rows"{print $2}' "$root/reduce_metrics.csv" 2>/dev/null || true)
     if [[ "$rows" =~ ^[0-9]+$ ]]; then detail="$rows reduced output rows"; fi
   fi
-  if [[ -f "$root/reporting_partitions.tsv" ]]; then
+  if [[ -f "$root/reporting_partitions.tsv" ]] || (( has_plan )); then
     printf 'Cross-partition reduce\t%s\t—\t%s\t%s\n' "$state" "$elapsed" "$detail"
   else
     printf 'Reduce\t%s\t—\t%s\t%s\n' "$state" "$elapsed" "$detail"
   fi
+}
+
+# Number of IPID ranges (extract processes) planned for an unattended run, from launch_receipt.txt; blank if unknown.
+dashboard_planned_ranges() {
+  local n
+  n=$(sed -n 's/^ranges=//p' "${VA_RUN_ROOT:-/dev/null}/launch_receipt.txt" 2>/dev/null | head -n 1 || true)
+  [[ "$n" =~ ^[1-9][0-9]*$ ]] && printf '%s' "$n"
+  return 0
 }
 
 dashboard_btime() {   # file creation time (epoch seconds); a log is created when its process is launched
@@ -384,7 +396,12 @@ dashboard_reporting_timeline() {
       fi
       printf 'Extract %s\t%s\t%s\t%s\n' "$id" "$st" "$s" "$e"
     done < "$root/reporting_partitions.tsv"
+  else
+    local planned i; planned=$(dashboard_planned_ranges)
+    for ((i = 0; i < ${planned:-0}; i++)); do printf 'Extract %s\tQueued\t\t\n' "$i"; done
   fi
+  # Without partitions (planned or started) there are no partitioned views to draw.
+  [[ -f "$root/reporting_partitions.tsv" || -n "$(dashboard_planned_ranges)" ]] || return 0
   for v in A B C D E F G R; do
     log="$root/view-$v.log"; s=''; e=''; st=Queued
     if [[ -f "$log" ]]; then
