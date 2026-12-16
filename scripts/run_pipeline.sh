@@ -143,6 +143,7 @@ IDENTITY_MODE="legacy"
 IL_LAYOUT="legacy"
 MONTHLY_JOURNAL_PARTITIONS=""
 SOURCE_UNTIL_MONTH=""
+PARTY_INPUTS=""
 FUSED_POSTING=false
 SYNTHETIC_CONTROL_INPUT=""
 AGENCY_UNATTRIBUTED="false"
@@ -172,6 +173,7 @@ while [[ $# -gt 0 ]]; do
     --ilLayout) IL_LAYOUT="$2"; shift 2 ;;
     --monthlyJournalPartitions) MONTHLY_JOURNAL_PARTITIONS="$2"; shift 2 ;;
     --sourceUntilMonth) SOURCE_UNTIL_MONTH="$2"; shift 2 ;;
+    --partyInputs) PARTY_INPUTS="$2"; shift 2 ;;
     --fusedPosting) FUSED_POSTING=true; shift ;;
     --syntheticControlInput) SYNTHETIC_CONTROL_INPUT="$2"; shift 2 ;;
     --agencyUnattributed) AGENCY_UNATTRIBUTED="true"; shift ;;
@@ -725,6 +727,10 @@ run_step() {
         -f "$(dirname "${IN_PATH%/}")/REMITTER_POSTING_READY" ]]; then
     jvm_remitter_inputs="$(to_jvm_path "$(dirname "${IN_PATH%/}")/remitter_inputs")"
   fi
+  if [[ "$step" == "ttl" && -n "$PARTY_INPUTS" ]]; then
+    [[ "$IDENTITY_MODE" == opaque && -d "$PARTY_INPUTS" ]] || { echo "--partyInputs needs --identityMode opaque and an existing directory"; exit 1; }
+    period_arg+=" --partyInputs $(to_jvm_path "$PARTY_INPUTS")"
+  fi
   if [[ "$step" == "ttl" ]]; then
     period_arg+=" --type $TTL_TYPE"
     log "INPUT  step=ttl type=$TTL_TYPE vendorMaster=${vm_arg#* --vendormaster }"
@@ -758,7 +764,7 @@ run_step() {
     [[ -z "$jvm_synthetic_control_input" ]] || engine_args+=(--syntheticControlInput "$jvm_synthetic_control_input")
     [[ -z "$jvm_contract_inputs" ]] || engine_args+=(--contractInputs "$jvm_contract_inputs")
     [[ -z "$jvm_remitter_inputs" ]] || engine_args+=(--remitterInputs "$jvm_remitter_inputs")
-    engine_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+    engine_command=(java -Xms256m -Xmx${VA_JAVA_XMX_MIB:-1024}m -cp "$VA_PIPELINE_CLASSPATH")
     [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || engine_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
     engine_command+=(org.universalledger.foundation.va.ledger.LedgerApp "${engine_args[@]}")
   else
@@ -1111,7 +1117,7 @@ log "  profile            = $WORKLOAD_PROFILE"
 log "  materialization    = $MATERIALIZATION_PROFILE"
 log "  period_granularity = $PERIOD_GRANULARITY"
 if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
-  log "  engine_launch      = compiled-java (-Xms256m -Xmx1024m)"
+  log "  engine_launch      = compiled-java (-Xms256m -Xmx${VA_JAVA_XMX_MIB:-1024}m)"
 else
   log "  engine_launch      = sbt"
 fi
@@ -1213,7 +1219,7 @@ if [[ ",$STEPS," == *",21,"* ]]; then
   # with its reason; it stays non-fatal, as before.
   perm_summary_attempt=0; perm_summary_max=6
   if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
-    perm_summary_command=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+    perm_summary_command=(java -Xms256m -Xmx${VA_JAVA_XMX_MIB:-1024}m -cp "$VA_PIPELINE_CLASSPATH")
     [[ "$WINDOWS_RESOURCE_METRICS" != 1 ]] || perm_summary_command+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
     perm_summary_command+=(org.universalledger.foundation.va.ledger.LedgerApp --step 21s --outPath "$(to_jvm_path "$OUT_PATH")" --years "$YEARS")
   else

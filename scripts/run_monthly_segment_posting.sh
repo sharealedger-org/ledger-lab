@@ -32,7 +32,7 @@ post_range() {
   if [[ -n "$prior_batch" ]]; then
     prior_args=(--priorClose "$prior_batch/$id/latest_close.csv")
   fi
-  bash "$script_dir/with_job_slot.sh" "monthly_ipid_$id" java -Xms256m -Xmx1024m \
+  bash "$script_dir/with_job_slot.sh" "monthly_ipid_$id" java -Xms256m -Xmx${VA_JAVA_XMX_MIB:-1024}m \
     -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.ledger.MonthlySegmentPosting \
     --catalogRoots "$catalogs" --fromMonth "$from" --untilMonth "$until" \
     --ipidPartition "$id" --outPath "$out/$id" --periodGranularity "$granularity" \

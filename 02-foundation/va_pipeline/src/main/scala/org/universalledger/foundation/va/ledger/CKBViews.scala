@@ -194,7 +194,7 @@ object CKBViews {
 
   // View A: monthly order volume
   //   key: (fiscalPeriod, nigpClass3, agency)
-  private case class MonthlyVolumeAcc(
+  private[ledger] case class MonthlyVolumeAcc(
     var poLineCount:    Long       = 0L,
     var totalAmt:       BigDecimal = 0,
     var revisionCount:  Long       = 0L
@@ -202,7 +202,7 @@ object CKBViews {
 
   // View B: vendor-year survival panel — lives only while its vendor key group is open
   //   key: fiscalYear (raw column 22) within the current vendor
-  private case class VendorYearAcc(
+  private[ledger] case class VendorYearAcc(
     var firstOrderYear: String                        = "",
     var totalAmt:       BigDecimal                    = 0,
     var poCount:        Long                          = 0L,
@@ -213,7 +213,7 @@ object CKBViews {
   // View C: agency-year commodity mix
   //   key: (agency, fiscalYear, nigpClass3)
   //   vendorCount is incremented once per vendor key group that touches the key.
-  private case class AgencyCommodityAcc(
+  private[ledger] case class AgencyCommodityAcc(
     var poCount:       Long       = 0L,
     var totalAmt:      BigDecimal = 0,
     var revisionCount: Long       = 0L,
@@ -224,12 +224,12 @@ object CKBViews {
 
   // View D: agency-year payment totals
   //   key: (agency, fiscalYear, fundId, objectCode)
-  private case class AgencyPaymentAcc(var totalAmt: BigDecimal = 0, var paymentCount: Long = 0L)
+  private[ledger] case class AgencyPaymentAcc(var totalAmt: BigDecimal = 0, var paymentCount: Long = 0L)
 
   // View E: vendor-year events — lives only while its vendor key group is open
   //   key: Virginia fiscal year within the current vendor.  Holds both column sets of the view
   //   (compact summary and the 12-month wide profile, July = index 0).
-  private final class EventYearAcc {
+  private[ledger] final class EventYearAcc {
     var count:  Long       = 0L
     var total:  BigDecimal = BigDecimal(0)
     var sumSq:  BigDecimal = BigDecimal(0)
@@ -249,7 +249,7 @@ object CKBViews {
 
   // View F: agency-year events.  key: (agency, Virginia fiscal year).  Vendor-derived fields are
   // updated when each vendor key group closes.
-  private final class AgencyYearAcc {
+  private[ledger] final class AgencyYearAcc {
     var count:            Long       = 0L
     var total:            BigDecimal = BigDecimal(0)
     var sumSq:            BigDecimal = BigDecimal(0)
@@ -267,14 +267,14 @@ object CKBViews {
   }
 
   // View G: agency x class x fiscal year mix.
-  private final class ClassMixAcc {
+  private[ledger] final class ClassMixAcc {
     var count:       Long       = 0L
     var total:       BigDecimal = BigDecimal(0)
     var vendorCount: Long       = 0L
   }
 
   // Event-level record representation for buffering per vendor key group
-  private case class EventRecord(
+  private[ledger] case class EventRecord(
     vaFy:        Int,
     fiscalMonth: Int,
     transDate:   String,
@@ -285,22 +285,43 @@ object CKBViews {
     amt:         BigDecimal
   )
 
-  private val ViewEHeader: String =
+  // Headers and row formatters for Views A, C and D, shared with the partitioned reduce (PartitionViews).
+  private[ledger] val ViewAHeader: String =
+    "fiscal_period,nigp_class_3digit,agency,po_line_count,total_committed_amount,revision_count"
+  private[ledger] val ViewCHeader: String =
+    "agency,fiscal_year,nigp_class_3digit,po_count,total_committed_amount,revision_count," +
+    "vendor_count,min_order_amount,max_order_amount"
+  private[ledger] val ViewDHeader: String =
+    "agency,fiscal_year,fund_id,object_code,total_payment_amount,payment_count"
+
+  private[ledger] def monthlyRow(fp: String, n3: String, ag: String, lines: Long, total: BigDecimal, revisions: Long): String =
+    s"$fp,$n3,$ag,$lines,$total,$revisions"
+  private[ledger] def commodityRow(ag: String, fy: String, n3: String, poCount: Long, total: BigDecimal, revisions: Long,
+                                   vendors: Long, minAmt: BigDecimal, maxAmt: BigDecimal): String =
+    s"$ag,$fy,$n3,$poCount,$total,$revisions,$vendors,$minAmt,$maxAmt"
+  private[ledger] def paymentRow(ag: String, fy: String, fund: String, obj: String, total: BigDecimal, count: Long): String =
+    s"$ag,$fy,$fund,$obj,$total,$count"
+
+  private[ledger] val ViewBHeader: String =
+    "vendor_id,vendor_surrogate_key,fiscal_year,first_order_year,present_next_year," +
+    "total_amount,po_count,nigp_class_modal,agency_count,distinct_nigp_classes"
+
+  private[ledger] val ViewEHeader: String =
     "vendor_id,vendor_surrogate_key,fiscal_year,event_count,total_amount,mean_line_amount," +
     "stddev_line_amount,largest_line_share,active_month_count,first_active_month,last_active_month," +
     "prior_year_event_count,prior_year_total," +
     (1 to 12).map(m => f"m$m%02d_count").mkString(",") + "," +
     (1 to 12).map(m => f"m$m%02d_amount").mkString(",")
 
-  private val ViewFHeader: String =
+  private[ledger] val ViewFHeader: String =
     "agency,fiscal_year,event_count,total_amount,mean_line_amount,stddev_line_amount," +
     "active_vendor_count,first_time_vendor_count,largest_vendor_share,active_month_count," +
     "prior_year_event_count,prior_year_total"
 
-  private val ViewGHeader: String =
+  private[ledger] val ViewGHeader: String =
     "agency,nigp_class_3digit,fiscal_year,event_count,total_amount,active_vendor_count"
 
-  private val ViewEventRecordsHeader: String =
+  private[ledger] val ViewEventRecordsHeader: String =
     "vendor_id,vendor_surrogate_key,fiscal_year,fiscal_month,transaction_date,commitment_id,agency,nigp_class_3digit,amount"
 
   // One open input of the k-way merge
@@ -425,10 +446,7 @@ object CKBViews {
     try {
       writerEventRecs.println(ViewEventRecordsHeader)
       writerE.println(ViewEHeader)
-      writerB.println(
-        "vendor_id,vendor_surrogate_key,fiscal_year,first_order_year,present_next_year," +
-        "total_amount,po_count,nigp_class_modal,agency_count,distinct_nigp_classes"
-      )
+      writerB.println(ViewBHeader)
 
       // k-way merge queue ordered by ascending engine key
       val pq = new mutable.PriorityQueue[(SortEngine.ExtractedKey, Int)]()(
@@ -487,12 +505,7 @@ object CKBViews {
         for ((fy, acc) <- groupYears.toSeq.sortBy(_._1)) {
           val thisFy          = groupNormFy.getOrElse(fy, -1)
           val presentNextYear = if (normFys.exists(_ > thisFy)) 1 else 0
-          val surrogateKey    = vendorSurrogateKey(curVendor)
-          val modalClass      = if (acc.nigpClassFreq.isEmpty) "" else acc.nigpClassFreq.maxBy(_._2)._1
-          writerB.println(
-            s"$curVendor,$surrogateKey,$fy,${acc.firstOrderYear},$presentNextYear," +
-            s"${acc.totalAmt},${acc.poCount},$modalClass,${acc.agencySet.size},${acc.nigpClassFreq.size}"
-          )
+          writerB.println(survivalRow(curVendor, fy, acc, presentNextYear))
           nVendor += 1
           survivalTotal += acc.totalAmt
         }
@@ -516,18 +529,7 @@ object CKBViews {
             case None if fy > firstYear   => ("0", "0")
             case None                     => ("", "")
           }
-          val scale4     = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
-          val n          = BigDecimal(acc.count)
-          val mean       = scale4(acc.total / n)
-          val variance   = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
-          val stddev     = scale4(BigDecimal(math.sqrt(variance.toDouble)))
-          val share      = if (acc.total > BigDecimal(0)) scale4(acc.maxAmt / acc.total).toString else ""
-          val active     = acc.monthCount.indices.filter(i => acc.monthCount(i) > 0)
-          writerE.println(
-            s"$vendor,$surrogate,$fy,${acc.count},${acc.total},$mean,$stddev,$share," +
-            s"${active.size},${active.head + 1},${active.last + 1},$priorCount,$priorTotal," +
-            acc.monthCount.mkString(",") + "," + acc.monthAmt.mkString(",")
-          )
+          writerE.println(eventYearRow(vendor, surrogate, fy, acc, priorCount, priorTotal))
           nEvents += 1
           eventsTotal += acc.total
           totalEventCount += acc.count
@@ -539,9 +541,7 @@ object CKBViews {
         if (records.isEmpty) return
         val surrogate = vendorSurrogateKey(vendor)
         for (r <- records) {
-          writerEventRecs.println(
-            s"$vendor,$surrogate,${r.vaFy},${r.fiscalMonth},${r.transDate},${r.commitId},${r.agency},${r.nigp3},${r.rawAmt}"
-          )
+          writerEventRecs.println(eventRecordRow(vendor, surrogate, r))
           nEventRecords += 1
           eventRecordsTotal += r.amt
         }
@@ -672,26 +672,20 @@ object CKBViews {
     // View A
     val writerA = new PrintWriter(viewAFile)
     try {
-      writerA.println("fiscal_period,nigp_class_3digit,agency,po_line_count,total_committed_amount,revision_count")
+      writerA.println(ViewAHeader)
       for (((fp, nigp3, ag), acc) <- monthlyMap.toSeq.sortBy(_._1))
-        writerA.println(s"$fp,$nigp3,$ag,${acc.poLineCount},${acc.totalAmt},${acc.revisionCount}")
+        writerA.println(monthlyRow(fp, nigp3, ag, acc.poLineCount, acc.totalAmt, acc.revisionCount))
     } finally writerA.close()
 
     // View C
     val writerC = new PrintWriter(viewCFile)
     try {
-      writerC.println(
-        "agency,fiscal_year,nigp_class_3digit,po_count,total_committed_amount,revision_count," +
-        "vendor_count,min_order_amount,max_order_amount"
-      )
+      writerC.println(ViewCHeader)
       for (((ag, fy, n3), acc) <- commodityMap.toSeq.sortBy(_._1)) {
         // Guard min/max against the initial sentinel values (no rows accumulated)
         val minAmt = if (acc.poCount == 0L) BigDecimal(0) else acc.minAmt
         val maxAmt = if (acc.poCount == 0L) BigDecimal(0) else acc.maxAmt
-        writerC.println(
-          s"$ag,$fy,$n3,${acc.poCount},${acc.totalAmt},${acc.revisionCount}," +
-          s"${acc.vendorCount},$minAmt,$maxAmt"
-        )
+        writerC.println(commodityRow(ag, fy, n3, acc.poCount, acc.totalAmt, acc.revisionCount, acc.vendorCount, minAmt, maxAmt))
       }
     } finally writerC.close()
 
@@ -705,9 +699,9 @@ object CKBViews {
       // In-memory completion (no buffer overflow)
       val writerD = new PrintWriter(viewDFile)
       try {
-        writerD.println("agency,fiscal_year,fund_id,object_code,total_payment_amount,payment_count")
+        writerD.println(ViewDHeader)
         for (((ag, fy, fund, obj), acc) <- paymentMap.toSeq.sortBy(_._1)) {
-          writerD.println(s"$ag,$fy,$fund,$obj,${acc.totalAmt},${acc.paymentCount}")
+          writerD.println(paymentRow(ag, fy, fund, obj, acc.totalAmt, acc.paymentCount))
           nPayment += 1
         }
       } finally writerD.close()
@@ -749,7 +743,7 @@ object CKBViews {
 
       val writerD = new PrintWriter(viewDFile)
       try {
-        writerD.println("agency,fiscal_year,fund_id,object_code,total_payment_amount,payment_count")
+        writerD.println(ViewDHeader)
 
         var curKey: (String, String, String, String) = null
         var curAmt: BigDecimal = BigDecimal(0)
@@ -757,7 +751,7 @@ object CKBViews {
 
         def emitCurGroup(): Unit = {
           if (curKey != null) {
-            writerD.println(s"${curKey._1},${curKey._2},${curKey._3},${curKey._4},$curAmt,$curCount")
+            writerD.println(paymentRow(curKey._1, curKey._2, curKey._3, curKey._4, curAmt, curCount))
             nPayment += 1
           }
         }
@@ -813,7 +807,7 @@ object CKBViews {
   }
 
   // ── Sort spec resolution (same defaults as step 2m) ────────────────────────
-  private def resolveSortSpec(params: Map[String, String]): String = {
+  private[ledger] def resolveSortSpec(params: Map[String, String]): String = {
     val specParam  = params.getOrElse("sortspec", "")
     val candidates = if (specParam.nonEmpty) Seq(specParam) else Seq.empty[String]
     val defaults   = Seq("../sort_specs/SortedJE.sortspec", "../../sort_specs/SortedJE.sortspec")
@@ -855,8 +849,7 @@ object CKBViews {
   // View F rows: agency, then fiscal year ascending.  Prior-year values are the previous Virginia fiscal
   // year's row; empty for the agency's first year in the input; "0" when an earlier year exists but the
   // immediately preceding one has no events.
-  private def writeAgencyYearView(file: File, map: mutable.HashMap[(String, Int), AgencyYearAcc]): Long = {
-    val scale4    = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
+  private[ledger] def writeAgencyYearView(file: File, map: mutable.HashMap[(String, Int), AgencyYearAcc]): Long = {
     val firstYear = map.keys.groupBy(_._1).map { case (ag, ks) => ag -> ks.map(_._2).min }
     var rows = 0L
     val pw = new PrintWriter(file)
@@ -868,28 +861,60 @@ object CKBViews {
           case None if fy > firstYear(ag)        => ("0", "0")
           case None                              => ("", "")
         }
-        val n        = BigDecimal(acc.count)
-        val mean     = scale4(acc.total / n)
-        val variance = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
-        val stddev   = scale4(BigDecimal(math.sqrt(variance.toDouble)))
-        val share    = if (acc.total > BigDecimal(0)) scale4(acc.maxVendorAmt / acc.total).toString else ""
-        pw.println(
-          s"$ag,$fy,${acc.count},${acc.total},$mean,$stddev,${acc.vendorCount},${acc.firstTimeVendors}," +
-          s"$share,${Integer.bitCount(acc.monthMask)},$priorCount,$priorTotal"
-        )
+        pw.println(agencyYearRow(ag, fy, acc, priorCount, priorTotal))
         rows += 1
       }
     } finally pw.close()
     rows
   }
 
-  private def writeClassMixView(file: File, map: mutable.HashMap[(String, String, Int), ClassMixAcc]): Long = {
+  // Row formatters for Views B, E and the event records.  Shared by the single-pass step and the
+  // per-partition extract (PartitionViews) so the two cannot diverge.
+  private[ledger] def survivalRow(vendor: String, fy: String, acc: VendorYearAcc, presentNextYear: Int): String = {
+    val modalClass = if (acc.nigpClassFreq.isEmpty) "" else acc.nigpClassFreq.maxBy(_._2)._1
+    s"$vendor,${vendorSurrogateKey(vendor)},$fy,${acc.firstOrderYear},$presentNextYear," +
+    s"${acc.totalAmt},${acc.poCount},$modalClass,${acc.agencySet.size},${acc.nigpClassFreq.size}"
+  }
+
+  private[ledger] def eventYearRow(vendor: String, surrogate: String, fy: Int, acc: EventYearAcc,
+                                   priorCount: String, priorTotal: String): String = {
+    val scale4   = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
+    val n        = BigDecimal(acc.count)
+    val mean     = scale4(acc.total / n)
+    val variance = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
+    val stddev   = scale4(BigDecimal(math.sqrt(variance.toDouble)))
+    val share    = if (acc.total > BigDecimal(0)) scale4(acc.maxAmt / acc.total).toString else ""
+    val active   = acc.monthCount.indices.filter(i => acc.monthCount(i) > 0)
+    s"$vendor,$surrogate,$fy,${acc.count},${acc.total},$mean,$stddev,$share," +
+    s"${active.size},${active.head + 1},${active.last + 1},$priorCount,$priorTotal," +
+    acc.monthCount.mkString(",") + "," + acc.monthAmt.mkString(",")
+  }
+
+  private[ledger] def eventRecordRow(vendor: String, surrogate: String, r: EventRecord): String =
+    s"$vendor,$surrogate,${r.vaFy},${r.fiscalMonth},${r.transDate},${r.commitId},${r.agency},${r.nigp3},${r.rawAmt}"
+
+  // One View F row.  Shared by the single-pass writer and the partitioned reduce so the two cannot diverge.
+  private[ledger] def agencyYearRow(ag: String, fy: Int, acc: AgencyYearAcc, priorCount: String, priorTotal: String): String = {
+    val scale4   = (x: BigDecimal) => x.setScale(4, BigDecimal.RoundingMode.HALF_UP)
+    val n        = BigDecimal(acc.count)
+    val mean     = scale4(acc.total / n)
+    val variance = ((n * acc.sumSq - acc.total * acc.total) / (n * n)).max(BigDecimal(0))
+    val stddev   = scale4(BigDecimal(math.sqrt(variance.toDouble)))
+    val share    = if (acc.total > BigDecimal(0)) scale4(acc.maxVendorAmt / acc.total).toString else ""
+    s"$ag,$fy,${acc.count},${acc.total},$mean,$stddev,${acc.vendorCount},${acc.firstTimeVendors}," +
+    s"$share,${Integer.bitCount(acc.monthMask)},$priorCount,$priorTotal"
+  }
+
+  private[ledger] def classMixRow(ag: String, n3: String, fy: Int, acc: ClassMixAcc): String =
+    s"$ag,$n3,$fy,${acc.count},${acc.total},${acc.vendorCount}"
+
+  private[ledger] def writeClassMixView(file: File, map: mutable.HashMap[(String, String, Int), ClassMixAcc]): Long = {
     var rows = 0L
     val pw = new PrintWriter(file)
     try {
       pw.println(ViewGHeader)
       for (((ag, n3, fy), acc) <- map.toSeq.sortBy(k => (k._1._1, k._1._2, k._1._3))) {
-        pw.println(s"$ag,$n3,$fy,${acc.count},${acc.total},${acc.vendorCount}")
+        pw.println(classMixRow(ag, n3, fy, acc))
         rows += 1
       }
     } finally pw.close()

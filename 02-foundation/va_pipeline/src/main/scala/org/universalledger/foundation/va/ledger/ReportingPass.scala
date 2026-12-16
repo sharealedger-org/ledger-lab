@@ -78,6 +78,9 @@ object ReportingPass {
   }
   case class Dimension(kind: String, values: Map[String, String], source: String, ordinal: Long)
 
+  private def presortedViewsAllowed(params: Map[String, String]): Boolean =
+    params.get("viewPartialKeys").exists(v => scala.util.Try(v.toInt).toOption.exists(_ > 0))
+
   def apply(params: Map[String, String]): Unit = {
     val start = System.nanoTime()
     val out = new File(params("outPath")); out.mkdirs()
@@ -128,6 +131,11 @@ object ReportingPass {
     require(selected.map(_._1).distinct.size == selected.size, "Duplicate physical input path")
     require(selected.forall(_._1.isFile), "Missing declared input")
     val writers = mutable.ArrayBuffer[PrintWriter]()
+    // Views A to G and the event records, computed from the movement rows this pass already reads (no added pass).
+    val vendorViews = params.get("vendorViews").contains("true")
+    require(!vendorViews || (expandedLedger && presortedViewsAllowed(params)),
+      "vendorViews requires expanded-il input order and a viewPartialKeys bound")
+    val partitionViews = if (vendorViews) Some(new PartitionViews(out, params("viewPartialKeys").toInt)) else None
     try {
     def output(name: String, header: Seq[String]): PrintWriter = { val p = writer(out, name, header); writers += p; p }
     val manifest = output("input_manifest.csv", Seq("kind", "path", "rows", "bytes", "sha256"))
@@ -484,6 +492,7 @@ object ReportingPass {
           in.header.zip(r).foreach { case (field, value) => row(attrs, current, in.kind, field, value, in.sourcePath, h.ordinal) }
         } else {
           val movement = in.kind == "movement"
+          if (movement) partitionViews.foreach(_.add(r))
           val measures = if (expandedLedger && in.kind == "balance") Some(ledgerMeasures(r)) else None
           if (in.kind == "balance") ledgerPeriodTotals.foreach(_.add(r))
           val rawDims = if (movement) r.slice(9, 23) else if (measures.nonEmpty) r.slice(4, 18) else r.slice(5, 19)
@@ -543,6 +552,7 @@ object ReportingPass {
         advance(h.index)
       }
       closeVendor(); buckets.close(); relationships.close(); spills.flush(); synthetic.foreach(_.close())
+      partitionViews.foreach(_.finish())
       // Flush cross-vendor summary accumulators to aim_summary.csv and aim_by_agency.csv
       summaryAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3)).foreach { case ((fy, ev, nc), sc) =>
         aimSummary.println(csv(Seq(fy, ev, nc, sc.amount, sc.vendorCount, sc.agencyCodes.size, sc.rows)))
@@ -588,11 +598,12 @@ object ReportingPass {
         "aim_by_vendor_rows" -> aimByVendorRows, "aim_tuples_rows" -> aimTuplesRows,
         "aim_residuals_rows" -> aimResidualsRows,
         "elapsed_seconds" -> ((System.nanoTime() - start) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
+      partitionViews.foreach(_.metrics.foreach { case (k, v) => row(metrics, k, v) })
       writers.foreach(_.flush()); require(!writers.exists(_.checkError()), "Reporting output write failed")
       require(failed == 0, s"Reporting reconciliation failed at $failed posting keys")
       Files.write(new File(out, "EXTRACT_COMPLETE").toPath, s"${spills.chunks}\n".getBytes(StandardCharsets.UTF_8))
       println(s"RESULT step=5v profile=expanded rc=0 records_read=$readRows vendors=$vendorCount spills=${spills.chunks}")
-    } finally { inputs.foreach(_.close()); synthetic.foreach(_.abort()); writers.foreach(_.close()) }
+    } finally { inputs.foreach(_.close()); synthetic.foreach(_.abort()); writers.foreach(_.close()); partitionViews.foreach(_.close()) }
     } finally writers.foreach(_.close())
   }
 }

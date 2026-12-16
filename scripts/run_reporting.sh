@@ -13,7 +13,7 @@
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
-out=""; inputs=""; options=""; fan_in=16; direct_options=()
+out=""; inputs=""; options=""; fan_in=16; direct_options=(); vendor_views=0
 partition_plan=""; lanes=4; allow_serial=0; input_order=""; partition_inputs=(); vendors=(); contracts=(); remitters=(); assignments=()
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
 absolute() { [[ "$1" == /* || "$1" =~ ^[A-Za-z]:[\\/] ]]; }
@@ -36,8 +36,10 @@ while [[ $# -gt 0 ]]; do
     --partitionPlan) partition_plan="$value" ;;
     --lanes) lanes="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
-    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView)
+    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView|--vendorViews|--viewPartialKeys)
       case "$key" in
+        --vendorViews) [[ "$value" == true ]] || { echo "--vendorViews accepts only true" >&2; exit 1; }; vendor_views=1 ;;
+        --viewPartialKeys) [[ "$value" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "--viewPartialKeys must be a positive integer" >&2; exit 1; } ;;
         --vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
         --openingFiles) value="$(to_jvm_paths "$value")" ;;
       esac
@@ -49,6 +51,10 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$out" ]] && absolute "$out" || { echo "Absolute new outPath required" >&2; exit 1; }
 [[ "$lanes" =~ ^[1-9][0-9]{0,2}$ ]] || exit 1
+if (( vendor_views )); then
+  [[ -n "$partition_plan" && "$options" == *" --viewPartialKeys "* ]] ||
+    { echo "--vendorViews true requires --partitionPlan and --viewPartialKeys" >&2; exit 1; }
+fi
 if [[ -n "$partition_plan" ]]; then
   [[ -z "$inputs" && -f "$partition_plan" ]] || { echo "Use either --partitionPlan or --inPaths" >&2; exit 1; }
   for option in "${direct_options[@]+"${direct_options[@]}"}"; do
@@ -108,7 +114,10 @@ else echo "No SHA-256 command available" >&2; exit 1; fi
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingSums.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/ReportingOrder.scala" \
   "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/DatedSyntheticInputs.scala" \
-  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/SyntheticReporting.scala" > "$attempt/reporting_source_sha256.txt"
+  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/SyntheticReporting.scala" \
+  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/PartitionViews.scala" \
+  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/PartitionViewReduce.scala" \
+  "$repo/02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/ledger/CKBViews.scala" > "$attempt/reporting_source_sha256.txt"
 if command -v caffeinate >/dev/null 2>&1; then caffeinate -i -s -w $$ & fi
 record_stage() {
   local stage="$1" elapsed="$2" log="$attempt/$1.log" line pid="" user="" system="" peak=""
@@ -138,7 +147,7 @@ run_stage() {
   local rc=0
   local -a engine=(sbt -batch "$command")
   if [[ -n "${VA_PIPELINE_CLASSPATH:-}" ]]; then
-    engine=(java -Xms256m -Xmx1024m -cp "$VA_PIPELINE_CLASSPATH")
+    engine=(java -Xms256m -Xmx${VA_JAVA_XMX_MIB:-1024}m -cp "$VA_PIPELINE_CLASSPATH")
     [[ "${VA_WINDOWS_RESOURCE_METRICS:-0}" != 1 ]] || engine+=(org.universalledger.foundation.va.ledger.WindowsMeasuredProcess)
     engine+=(org.universalledger.foundation.va.ledger.LedgerApp "$@")
   fi
@@ -219,8 +228,24 @@ if [[ -n "$partition_plan" ]]; then
   done
   (( rc==0 )) || exit "$rc"
   extracts="$(to_jvm_paths "$extracts")"
+  # Stage 7c: one 5w process per view (A, C, D, F, G reduce partials; B, E, R concatenate range files). They are
+  # independent of each other and of 5r, so all start when the extracts commit, under the shared job-slot admission.
+  view_pids=()
+  if (( vendor_views )); then
+    for view in A B C D E F G R; do
+      run_stage "view-$view" "run --step 5w --view $view --outPath $(quote "$jvm_attempt") --extractPaths $(quote "$extracts")" \
+        --step 5w --view "$view" --outPath "$jvm_attempt" --extractPaths "$extracts" &
+      view_pids+=("$!"); active+=("$!")
+    done
+  fi
+  view_rc=0
   run_stage reduce "run --step 5r --outPath $(quote "$jvm_attempt") --extractPaths $(quote "$extracts") --sortLanes $lanes --mergeFanIn $fan_in" \
-    --step 5r --outPath "$jvm_attempt" --extractPaths "$extracts" --sortLanes "$lanes" --mergeFanIn "$fan_in"
+    --step 5r --outPath "$jvm_attempt" --extractPaths "$extracts" --sortLanes "$lanes" --mergeFanIn "$fan_in" || view_rc=$?
+  for pid in ${view_pids[@]+"${view_pids[@]}"}; do wait "$pid" || view_rc=1; done
+  (( view_rc == 0 )) || exit "$view_rc"
+  if (( vendor_views )); then
+    for view in A B C D E F G R; do [[ -s "$attempt/VIEW_${view}_COMPLETE" ]] || { echo "View $view did not commit" >&2; exit 1; }; done
+  fi
 else
 run_stage extract "run --step 5v --reportProfile expanded --inPaths $(quote "$jvm_inputs") --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in$options" \
   --step 5v --reportProfile expanded --inPaths "$jvm_inputs" --outPath "$jvm_attempt" --mergeFanIn "$fan_in" "${direct_options[@]}"
