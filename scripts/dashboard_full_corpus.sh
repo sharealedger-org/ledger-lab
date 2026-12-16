@@ -100,6 +100,7 @@ dashboard_run_stages() {
   [[ -n "$root" ]] || return 0
   now=$(date +%s)
   local ids='preflight compile' d
+  for d in "$root"/stages/enrich-*; do [[ -d "$d" ]] && ids+=" ${d##*/}"; done
   for d in "$root"/stages/prep-*; do [[ -d "$d" ]] && ids+=" ${d##*/}"; done
   ids+=' prep post extract controls evidence'
   for id in $ids; do
