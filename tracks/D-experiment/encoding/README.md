@@ -11,12 +11,15 @@
 | `train.py` | One run: arm × question × seed × model. LoRA, or QLoRA with `--load4bit`. Logs versions, peak GPU memory, seconds per step, metrics. |
 | `test_encoding.py` | Correctness tests, including must-fail conversions. Not a result. |
 | `setup_instance.sh`, `requirements.txt` | One-time instance setup and receipts. |
-| `stage1.sh` | Smoke test, then one short run per arm, question and model size. |
+| `stage1.sh` | Smoke test, then one short run per arm, question and model size (300 steps; test split not scored). |
+| `analyze.py`, `test_analyze.py` | `gate` (Stage 1 learnability from validation) and `contrast` (Stage 2 cluster-bootstrap contrasts and Q-shuffle drop). No accept/reject call. |
+| `grid.sh` | Stage 2 runner for the 36-run grid. Dry run lists the jobs. **Not approved to run**; needs Stage 1 measurements and a frozen protocol. |
+| `PROTOCOL_DRAFT.md` | Draft protocol with the owner decisions marked. Not frozen. |
 
 ## Questions (proposed, to be frozen in the written protocol)
 
 - **q1:** did the agency's total this fiscal year exceed the prior year's? Answer comes from `view_agency_year_events.csv`.
-- **q2:** does the vendor have rows in the next fiscal year? Derived from the vendor rows in `view_vendor_year_survival.csv`. The view's own `present_next_year` column is not used as the label: it disagrees with the derived label on 11,726 of 153,181 compared rows (7.7%) on the current run, and the cause is not yet traced.
+- **q2:** does the vendor have rows in the next fiscal year? Derived from the vendor rows in `view_vendor_year_survival.csv`. The view's own `present_next_year` column is not used as the label: on the current run it behaves as "any later fiscal year", not "next fiscal year" (see `PROTOCOL_DRAFT.md` §2).
 
 ## Arms
 
@@ -32,7 +35,7 @@ P prose, T labelled tuples with numbers as text, N the T layout with each number
 
 ## Verified on the laptop (correctness only)
 
-- `python3 -m unittest discover -s tracks/D-experiment/encoding -p "test_*.py"`: 9 tests pass, including a corrupted conversion and a dropped field that must fail.
+- `python3 -m unittest discover -s tracks/D-experiment/encoding -p "test_*.py"`: 21 tests pass (9 renderer and builder, 12 analysis), including a corrupted conversion and a dropped field that must fail.
 - `train.py` ran end to end on a 2-layer random Qwen2 model on CPU (torch 2.2.2, transformers 4.49.0, peft 0.13.2, Python 3.10) for P, T, N, q1 and q2. This proves the code path only. **Nothing about learning, memory or speed is known.** Not exercised: CUDA, bf16, `--load4bit`, `--gradCheckpoint`, real tokenizers, the real model ids.
 
 ## Stage 1 on the instance
@@ -44,7 +47,8 @@ source ~/enc-venv/bin/activate
 # copy the two committed view CSVs to the instance (about 62 MB), then:
 python build_dataset.py --viewDir <views> --out ~/enc-data --run "enriched_full_20261216_r2 commit 16383e1"
 python -m unittest discover -s . -p "test_*.py"
-STEPS=100 bash stage1.sh ~/enc-data ~/enc-stage1
+STEPS=300 bash stage1.sh ~/enc-data ~/enc-stage1
+python analyze.py gate --runs ~/enc-stage1 --out ~/enc-stage1/gate
 ```
 
 Check before handing back: `nvidia-smi` and `cuda-check.txt` show the L40S; the smoke runs return rc 0; each `result.json` has `peak_gpu_gib`, `step_seconds_median`, `train_seconds`, `versions` and the exact `model` id; `stage1_status.txt` has no non-zero rc.
@@ -57,5 +61,5 @@ Check before handing back: `nvidia-smi` and `cuda-check.txt` show the L40S; the 
 - Exact model ids: the defaults `Qwen/Qwen3-0.6B-Base` and `Qwen/Qwen3-8B-Base` are my assumption and have not been checked against Hugging Face from here. Record the ids that actually load.
 - Step count, learning rate, batch and LoRA rank in `stage1.sh` and `train.py` are placeholders for measurement, not tuned values.
 - Stage 1 trains on the real training rows with a step cap; it does not run to convergence. Stage 2 step counts come from the learnability check.
-- Q2 label versus the view's `present_next_year`: needs a mode 1 trace.
+- Q2 label: the view's `present_next_year` behaves as "present in any later fiscal year" (see `PROTOCOL_DRAFT.md` §2); the owner picks the label and a mode 1 session confirms the meaning in code.
 - Whether the 8B run needs `--load4bit` on the 48 GB L40S is unmeasured.

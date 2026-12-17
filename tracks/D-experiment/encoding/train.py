@@ -99,13 +99,17 @@ def main(argv=None):
     ap.add_argument("--load4bit", action="store_true")
     ap.add_argument("--gradCheckpoint", action="store_true")
     ap.add_argument("--shuffleSeed", type=int, default=1234)
+    ap.add_argument("--evalSeed", type=int, default=0,
+                    help="row-cap sampling seed for val/test; fixed so every run scores the same rows")
+    ap.add_argument("--skipTest", action="store_true",
+                    help="Stage 1: do not score or write the test split (protocol not yet frozen)")
     ap.add_argument("--dryRun", action="store_true")
     a = ap.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)
 
     train = load(a.data, a.q, "train", a.trainRows, a.seed)
-    val = load(a.data, a.q, "val", a.evalRows, a.seed)
-    test = load(a.data, a.q, "test", a.evalRows, a.seed)
+    val = load(a.data, a.q, "val", a.evalRows, a.evalSeed)
+    test = [] if a.skipTest else load(a.data, a.q, "test", a.evalRows, a.evalSeed)
     base_p = sum(int(r["label"]) for r in train) / max(len(train), 1)
     if a.dryRun:
         for r in train[:2]:
@@ -245,23 +249,20 @@ def main(argv=None):
            "peak_gpu_gib": peak}
     t1 = time.time()
     for name, rs in (("val", val), ("test", test)):
+        if not rs:
+            continue
         ps = score(rs)
         ys = [int(r["label"]) for r in rs]
         res[name] = metrics(ps, ys, base_p)
+        psq = score(enc.shuffle_numbers(rs, a.q, a.shuffleSeed))
+        res[name + "_q_shuffle"] = metrics(psq, ys, base_p)
         if name == "test":
-            with open(os.path.join(a.out, "predictions.csv"), "w", newline="") as f:
-                w = csv.writer(f)
-                w.writerow(["row_id", "cluster", "label", "p"])
-                for r, p in zip(rs, ps):
-                    w.writerow([r["row_id"], r["cluster"], r["label"], "%.6f" % p])
-            sh = enc.shuffle_numbers(rs, a.q, a.shuffleSeed)
-            psq = score(sh)
-            res["test_q_shuffle"] = metrics(psq, ys, base_p)
-            with open(os.path.join(a.out, "predictions_q.csv"), "w", newline="") as f:
-                w = csv.writer(f)
-                w.writerow(["row_id", "cluster", "label", "p"])
-                for r, p in zip(rs, psq):
-                    w.writerow([r["row_id"], r["cluster"], r["label"], "%.6f" % p])
+            for fn, pp in (("predictions.csv", ps), ("predictions_q.csv", psq)):
+                with open(os.path.join(a.out, fn), "w", newline="") as f:
+                    w = csv.writer(f)
+                    w.writerow(["row_id", "cluster", "label", "p"])
+                    for r, p in zip(rs, pp):
+                        w.writerow([r["row_id"], r["cluster"], r["label"], "%.6f" % p])
     res["eval_seconds"] = time.time() - t1
     res["beats_train_rate_logloss_on_val"] = res["val"]["logloss"] < res["val"]["train_rate_logloss"]
     json.dump(res, open(os.path.join(a.out, "result.json"), "w"), indent=2)
