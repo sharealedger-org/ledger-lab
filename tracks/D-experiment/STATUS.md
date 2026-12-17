@@ -1,4 +1,7 @@
 # Track D: Primary research experiment
+**2026-12-17 10:55 AZT — Mode 2 (Learn): Encoding test code and Stage 1 runbook written; not run on a GPU.** Bob, with the owner. `tracks/D-experiment/encoding/` builds two yes/no datasets from committed views, renders arms P, T and N (same learner path) plus the Q shuffle, and trains with LoRA or QLoRA. Nine correctness tests pass; the training script ran end to end only on a tiny random model on CPU. Nothing is known about learning, GPU memory or speed. Open: the vendor view's `present_next_year` disagrees with the derived label on 7.7% of compared rows, the frozen protocol, and model ids. See the [handoff](../../SESSION_HANDOFF.md).
+
+
 **2026-12-17 08:44 AZT — Mode 2 (Learn), planning only: Encoding test simplified; cloud GPU configuration proposed.** Bob, with the owner. Encode the IL in arms P, T, N and Q and ask two yes/no questions answered from committed view columns (agency-year total rose; vendor present next year). Python and cloud compute approved in principle; the owner is investigating the IBM Cloud account. Nothing built, run or provisioned; no protocol frozen. Open: model family and sizes, same-model N design, agency-name filtering, and how `present_next_year` is computed for FY2008. A closed-file leak (`AIM_RUN_PLAN.md` timing lines, no mechanism content) is reported in the [handoff](../../SESSION_HANDOFF.md).
 
 

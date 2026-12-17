@@ -1,4 +1,24 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 10:55 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Encoding test code and Stage 1 runbook written; not run on a GPU
+
+**Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file (the earlier `AIM_RUN_PLAN.md` grep leak, reported in the 08:44 entry below, still stands). Python approved by the owner for this work.
+
+**Owner request (`owner`):** an IBM Cloud setup request for Stage 1 (one `gx3-24x120x1l40s` in Dallas, 200 GB, 72 running hours, a 0.6B and an 8B model, then a possible 36-run grid) "is already gone"; use it to prepare. I cannot provision cloud resources, so I prepared the repository side only. The IBM VPC flavor list confirms `gx3.24x120.l40s` (24 cores, 120 GB, 1 L40S, Ubuntu 20.04 and 24.04) in Dallas `us-south-1` to `-3`, and also Frankfurt, London, Toronto and Washington DC. I found no quota, budget-alert or price documentation, so those figures in the request are unchecked.
+
+**Built, in `tracks/D-experiment/encoding/` (see its README).** `build_dataset.py` (views to `q1.csv`, `q2.csv`, manifest with input hashes and every drop counted), `encodings_lab.py` (arms P, T, N, the Q shuffle, a round-trip control), `train.py` (LoRA or QLoRA, one learner path for all arms, logs versions, peak memory and seconds per step), `test_encoding.py`, `setup_instance.sh`, `stage1.sh`, `requirements.txt`.
+
+**Verified (`observed`, correctness only).** 9 unit tests pass, including two must-fail cases (a changed cent, a dropped field). `train.py` ran end to end on CPU on a 2-layer random Qwen2 model (Python 3.10, torch 2.2.2) for P, T and N, on q1 and q2, including N number injection and the Q shuffle. **Not exercised:** CUDA, bf16, 4-bit loading, gradient checkpointing, real tokenizers and models. Nothing is known about learning, GPU memory or speed.
+
+**Dataset facts (`observed`, proposed split not frozen).** q1 (agency total up against prior year): train 821, val 201, test 616 rows. q2 (vendor present next fiscal year, derived from the view's own rows): train 77,529, val 22,801, test 52,851. FY2010 drops out of q1 because the agency view's FY2010 `prior_year_total` equals neither the FY2009 nor the FY2008 total; FY2008 and FY2016 drop out of q2; FY2006 and earlier are excluded as partial.
+
+**Findings to act on.**
+1. **`present_next_year` disagrees with the derived next-year label on 11,726 of 153,181 compared vendor-years (7.7%).** I used the derived label. A mode 1 session should trace how the view computes the column. This sharpens the earlier FY2008 question.
+2. **q1 is small** (616 test rows across about 200 agencies). A learned gap between arms may not be distinguishable; the bootstrap width must be reported.
+3. Model ids `Qwen/Qwen3-0.6B-Base` and `Qwen/Qwen3-8B-Base` are my assumption, unchecked against Hugging Face. Step count, learning rate, batch and rank are measurement placeholders.
+
+**Not done.** Frozen written protocol and predictions; any GPU run; confirmation of quota, capacity, price, budget alert and auto-stop (none of which I can check); the `MILM_ENCODING_PLAN.md` update. **Next:** the instance owner runs the README's Stage 1 steps and returns `~/enc-stage1` and `~/enc-receipts`.
+
+
 ## 2026-12-17 08:44 AZT (UTC−07:00) — Bob: Mode 2 (Learn), planning only: Encoding test simplified; cloud GPU configuration proposed; owner investigating the account
 
 **Mode: mode 2 (Learn).** Nothing was built, run or written to the repo except this entry. Read: `RESEARCH_ORIENTATION.md`, `STATUS.md`, this handoff and `tracks/D-experiment/STATUS.md` (top entries), `docs/AIM_VIEW_CONTRACT.md`, `docs/MILM_ENCODING_PLAN.md`, the committed view files under `enriched_full_20261216_r2/report/run/`, and IBM Cloud documentation. **Leak (reported, not used):** a `grep` over `docs/` returned `docs/AIM_RUN_PLAN.md` lines 258 to 297 (a closed file). The lines were timing and sizing for the 2026-12-09 pilots, plus a remark that a 0.6B LoRA decoder was a poor fit. I saw no planted mechanism, effect size, pair rule or wording group, and I did not open the file. A strict reading of the one-mode rule would move protocol writing to a fresh session; the owner has not ruled on this.
