@@ -1,4 +1,21 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 14:08 AZT (UTC−07:00) — Bob: Mode 2 (Learn): pre-cloud preparation; the `present_next_year` mismatch is explained by the data; analysis, grid and draft protocol written
+
+**Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Read: the committed view CSVs, `docs/AIM_VIEW_CONTRACT.md` (one line), public Hugging Face model pages. The one closed-file leak of the earlier entries stands. Python is within the owner's 2026-12-17 approval for the Encoding work; the checks of the committed vendor view below were `awk`.
+
+**Correction to my 10:55 entry.** I reported that the view's `present_next_year` "disagrees with the derived next-year label on 7.7% of rows" and called the cause untraced. The committed output explains it (`observed`, `awk` over `view_vendor_year_survival.csv`, FY2006 to FY2015, 682,206 rows): the flag equals "the vendor has any later fiscal year" on **100.0%** of rows, and equals "present in the next fiscal year" on 87.8%. All 83,405 disagreeing rows have a later year after a gap. The flag is constant within each vendor-fiscal-year and holds only 0 or 1. So the column is a retention flag, not a next-year flag, and its name is misleading. The earlier "FY2008 unexplained" question is the same thing: FY2008 vendors have a flag of 1 for a later year after the empty FY2009. **A mode 1 session should still confirm the meaning in code** (I did not open the code) and `AIM_VIEW_CONTRACT.md` line 29 needs rewording. The owner picks the q2 label: next fiscal year (current code) or any later fiscal year (the view's own meaning).
+
+**Checked (`observed`).** `Qwen/Qwen3-0.6B-Base` and `Qwen/Qwen3-8B-Base` exist, are public and ungated, 0.6B and 8.19B parameters, one shared tokenizer. Real token lengths are short (median 40 to 94, max 111, against `maxLen` 384), so arm N cannot truncate a placeholder. `train.py` runs end to end on the real Qwen3 classes (transformers 4.51.3, torch 2.2.2, CPU, tiny random model).
+
+**Built, in `tracks/D-experiment/encoding/`.** `analyze.py` (`gate`: Stage 1 learnability from validation only; `contrast`: paired cluster-bootstrap contrasts, Q-shuffle drop; no accept or reject call) with `test_analyze.py`; `grid.sh` (36-run grid, one GPU per run, 8 workers or 8 instances, resumable, **not approved to run**); `PROTOCOL_DRAFT.md` (not frozen, owner decisions marked). `train.py` now fixes the validation and test rows across seeds (`--evalSeed`), adds a validation Q-shuffle, and `--skipTest` keeps the test split unscored in Stage 1. `stage1.sh` defaults to 300 steps (100 would show q2 about 2% of its training rows) and skips the test split.
+
+**Verified (`observed`, correctness only).** 21 tests pass, including must-fail cases for rows that differ across arms or seeds. The grid ran 12 jobs end to end on a tiny random model with 3 workers, all rc=0, and a rerun skipped all 12. `grid.sh` dry run lists 36 unique jobs, 4 to 5 per worker across 8 workers; it refuses to run without model ids, `STEPS` and `LR`. The analysis ran on those outputs. **Not exercised:** CUDA, bf16, 4-bit, gradient checkpointing, real weights, the real run lengths. The analysis statistics were tested on synthetic predictions only.
+
+**Owner decisions needed before a protocol can be frozen** (all in `PROTOCOL_DRAFT.md`): q2 label; split years; model family and sizes; Stage 1 thresholds and the not-learnable rule; primary metric and finding rule; written predictions with a timestamp; whether the generated-row limit is stated or a real-only rerun is required.
+
+**Not done.** No cloud instance, no GPU run, no frozen protocol, no predictions. The mode 1 trace of the flag in code and the `AIM_VIEW_CONTRACT.md` edit are left to a mode 1 session.
+
+
 ## 2026-12-17 10:55 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Encoding test code and Stage 1 runbook written; not run on a GPU
 
 **Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file (the earlier `AIM_RUN_PLAN.md` grep leak, reported in the 08:44 entry below, still stands). Python approved by the owner for this work.

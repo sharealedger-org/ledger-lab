@@ -1,4 +1,7 @@
 # Track D: Primary research experiment
+**2026-12-17 14:08 AZT — Mode 2 (Learn): pre-cloud preparation; `present_next_year` explained by the data.** Bob, with the owner. In the committed vendor view the flag equals "vendor appears in any later fiscal year" on 100.0% of FY2006 to FY2015 rows and "appears in the next fiscal year" on 87.8%, so it is a retention flag with a misleading name; a mode 1 session should confirm in code and reword `AIM_VIEW_CONTRACT.md` line 29. Added `analyze.py` (Stage 1 gate and Stage 2 cluster-bootstrap contrasts), `grid.sh` (36-run grid, not approved to run) and `PROTOCOL_DRAFT.md` (not frozen) under `tracks/D-experiment/encoding/`. 21 tests pass; no GPU run. See the [handoff](../../SESSION_HANDOFF.md).
+
+
 **2026-12-17 12:40 AZT — Mode 3 (Scope): recommendation for Papers 3 and 4 CCP evidence, no run.** Bob, for a monograph-side request. Written position in [PAPER34_CCP_SCOPE_20261217.md](PAPER34_CCP_SCOPE_20261217.md): skip the pivot rerun on the CCP snapshot; do the pre-build cell count as a count only (a mode 1 task needing approval); skip a corpus-scale CCP run and defer any intermediate size. No "around the clock" record was found in the repository; the host receipt for the 2026-12-06 CCP timings was not found. Disclosed in the note: earlier mode 2 work in the same session, and unapproved one-off Python reads of reference and timing tables.
 
 
