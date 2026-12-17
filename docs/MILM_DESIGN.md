@@ -196,8 +196,44 @@ A Kepler-scored version of this scan would additionally weight any vendor×year 
 10. Python tuple model: train on (nigpClass, event, agencyName, year) → predict amount quantile; score held-out cells; validate that the model's prediction error correlates with the tuple anomaly score from the Scala index.
 11. **Goal (owner, 2026-12-10): what the IL or SJE stream shows that a posted (GL) view hides.** Three levels (constructed, real-data labelling, blind recovery) are specified in the top entry of [`SESSION_HANDOFF.md`](../SESSION_HANDOFF.md). Level 2's visibility criterion may serve as item 6's falsifiable criterion.
 12. **Structural-loss signal, IL pivot cuts and PostLoss/SpotTest (design record, 2026-12-10):** a third MILM input that points to where posting collapsed the most distinguishable events, not tied to any attribute. The IL pivot (CAR cuts) has not yet been tested in MILM, and the next scan needs views to produce those cuts. See [`MILM_STRUCTURAL_LOSS_DESIGN.md`](MILM_STRUCTURAL_LOSS_DESIGN.md). It also corrects the physician-case reading: at GL grain that cell ranks 4th of 276,640 commitment cells, so the case is a magnitude-in-a-sparse-cell signal, not a within-cell loss signal. **Update 2026-12-11 (owner):** the programme is the "MILM Feasibility Study", the tests are the Substrate test (was PostLoss) and the Encoding test (was SpotTest), and MILM is scoring on the metric, with the score set decided by the data. Scores fall into working classes (prediction-failure, resolution, peer, trajectory). "Kepler scoring" is now the Kepler-type family, and the coded form is residual prediction-failure (identifiers renamed). See §3.1 to §3.6 of the design record.
+13. **Possible research path: an interactive IL pivot that feeds a new score (owner idea, 2026-12-17).** Not started and not approved. See [Interactive IL pivot as a scorer input](#interactive-il-pivot-as-a-scorer-input-possible-research-path-2026-12-17).
 
 The November 29 and 30 QILM pilots remain the evidence for the earlier branch-scoring experiments. The November 30 pilot detected quantity sensitivity and missed its overall mechanism thresholds.
+
+## Interactive IL pivot as a scorer input (possible research path, 2026-12-17)
+
+**2026-12-17 05:40 AZT (clock read) · Bob (agent session, mode 1), recording an owner idea · Design note only. Nothing is built, approved or run. No Python, no new physical pass.**
+
+**The idea (owner).** MILM needs an interactive component that runs a pivot from the labels and metrics the user has chosen, and then feeds the pivot result into a new score. The instrument ledger (IL) would have to be made interactive to support it.
+
+**Why it is a gap.** The pivot capability exists and is checked. The [pivot-theorem fixture](../tracks/D-experiment/PIVOT_THEOREM_FIXTURE_20261217.md) answered eight CAR-pivot questions from the IL by IPID join, with no rebuild and no extra SJE read, and every answer matched an oracle to the cent. MILM does not use it. No `Milm*.scala` reads a CAR attribute (design record §6). The existing interactive pieces, [`MilmSession`](../02-foundation/va_pipeline/src/main/scala/org/universalledger/foundation/va/corpus/MilmSession.scala) and the `99-interpretation/milm` page, bind labels over the tuple files (`aim_tuples.csv`, `aim_residuals.csv`), whose dimensions are NIGP class, NIGP code, event, agency, vendor and fiscal year. They do not read the IL.
+
+**The loop.**
+1. The user binds labels and chooses metrics, as in `MilmSession` today.
+2. A deterministic Scala service runs the exact pivot over the IL for that scope. The chartfield dimensions come from the ledger key and the CAR attributes by IPID join.
+3. Each pivot cell becomes a typed metric row: value, scope, and a tie-back to the parent in exact units.
+4. A score reads those rows and ranks the next cuts. The user follows or overrides the ranking, and the next pivot runs.
+
+The arithmetic stays in Scala. A model is never asked to compute a pivot. Where a learned component appears, it only chooses where to look next, which fits the design principle in this document that the deterministic calculation establishes the discrepancy and a learned scorer decides where to look.
+
+**What "make the IL interactive" needs.** These are requirements to be settled, not decisions.
+- **Serving.** The IL is a set of monthly `LDGR` files for the full run (about 117 GB under `post/` in the second full-corpus run). A pivot request must read a bounded slice, not the whole set. Options include a service over a bounded fixture or slice, as the current page does with a 32 MiB input limit, or pivot summaries precomputed at extract time. A service that rereads full `LDGR` per request would add a physical pass per interaction. Under `AGENTS.md` that needs owner approval.
+- **CAR cuts.** The existing views carry no CAR attribute (design record §7, item 3). Whether a bounded CAR-cut output can come from the existing `5v` extract pass, or needs a new output, has not been checked.
+- **Request and result contract.** A pivot request names the scope (bound labels), the metric, and the cut dimensions. A result row carries the cell key, the measure, the count, the tie-back parent and the contributing record count. It needs a tie-back control and a case that must fail, as the existing drill-down has.
+- **Measures.** Several IL measures are inexact (`min`, `stddev` cells). On the second full-corpus run 88,234 of 42,608,715 ledger rows (0.21%) had an inexact side. The service must carry an exactness flag so a score does not treat an inexact value as exact.
+- **Provenance.** A corpus may include generated rows. A pivot result must say whether generated rows are included (`AGENTS.md`, traceability), and a real-only result is available by filtering them out.
+- **Mode boundary.** The pivot service is Mode 1 work. The score that consumes it is Mode 2 work and is designed against a written column and control specification with no mechanism detail (the view rule in `AGENTS.md`). A session that builds the service must not then build the score.
+
+**What the new score could be.** The decision belongs to the owner and to a Mode 2 session. The candidates in the record are:
+- A **resolution score over CAR attributes** (attribute structure, §3.6 of the design record), which applies directly to a pivot over CAR attributes. The §3.5 admission rule applies: a constructed pair that the existing scores rate the same, and a definition frozen before any ranking is seen.
+- A **prediction-failure score** whose expectation is the parent cell or a peer cut, so a child cell that departs from its parent ranks higher.
+- A **learned scorer** over typed pivot cells. This is the first place a model would use IL pivots. The evidence for learned scorers is weak so far (the LoRA pilots did not learn, and the survival gain was +0.0131), so it should be treated as a later step and not the first.
+
+**What would count as evidence.** This is a proposal for a test, not a result. A constructed fixture first, as with the existing scores, showing the pivot-fed score separates a pair that the existing scores rate the same. Then a comparison, on a frozen rule, of the pivot-fed ranking against the existing rankings on committed outputs. A claim that it helps an analyst needs the blind analyst study already listed in the open work, and is not supported by anything here.
+
+**Not claimed.** That a pivot-fed score finds anything the existing scores miss. That the IL can be served interactively at corpus scale. That it should replace the Encoding test. Cost is answered by the CCP runs.
+
+**Relationship to other work.** It does not change the frozen items of the Substrate or Encoding tests. It does not depend on View E, which the 2026-12-16 plan retires. It would use the IL as the substrate, which the same plan records as a choice. It needs owner approval before any build.
 
 ## Kepler Scoring
 
