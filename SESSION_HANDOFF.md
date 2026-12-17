@@ -1,5 +1,26 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
-## 2026-12-16 21:12:29 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): full-corpus relaunch from posting is RUNNING; session closed with the run in flight
+## 2026-12-16 22:45:30 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): posting COMPLETE on Virginia (all ties PASS); extract failed once on an input bound, fixed, relaunched and RUNNING
+
+**Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. This entry supersedes the 21:12 AZT entry below it (that one described posting in flight).
+
+**Posting (`observed`).** `--relaunch post` finished: stage `post` COMPLETE, all 8 ranges committed (`posted_months.csv`), **1,344 `SJE_IL_TIE` lines, all `status=PASS`, none otherwise**. No `monthly_close.csv` or `latest_close.csv` was written. Free disk went from 220 to 208 GiB across the whole post stage (a `df` difference, not a measurement of `post/` alone; `du` reported more because of hard-linked SJE). Posting took about 1 hour from about 21:05 to about 22:35 AZT (read from file times, not a timed receipt).
+
+**Extract failure and fix (`observed`).** The first extract (about 22:40 AZT) failed in one second on all four first-wave partitions: `requirement failed: Input handle bound exceeded: 168 > 128` at `ReportingPass.scala:159`. Each range has 168 monthly `LDGR` files; `ReportingPass` defaults `maxInputs` to 128. The fixture has 56 per range, so no test reached it. **Fix, commit `16383e1`:** `scripts/run_monthly_cutoff_reporting.sh` sizes `--maxInputs` from the monthly plan (largest input list plus 8 = 176 for Virginia) when `VA_LEDGER_ONLY=true`. It stays a bound. Lesson for the next test: the fixture does not exercise the 128-input limit; do not read a fixture pass as evidence about input counts.
+
+**Relaunch (`observed`).** `bash scripts/run_unattended.sh --relaunch extract` with the same profile, dataRoot, workRoot and identityMap as before (see the 21:12 entry), from commit `16383e1`, clean tree, driver PID 22937. The failed attempt's receipts are set aside as `*.prior_1797486149`; the failed `run.attempt` was kept and resumed. At 22:45 AZT: stage `extract` STARTED, four extract JVMs running at about 48% CPU, no `EXTRACT_COMPLETE` yet, no failure markers, 208 GiB free. `analysis_packets.csv` is empty and there is no `movement_source_detail`, as intended.
+
+**What the next session does.**
+1. **Check the driver is alive** before anything else: `ps aux | grep run_unattended` and `RUN_PID`. A relaunch refuses while it is alive. If it is dead, read `fail/` and `report/run.attempt/extract-<i>.log` (the cause is at the top of the log, the tail is only timing output). Resume with the same `--relaunch extract` command.
+2. **Confirm the extract read no SJE.** `input_manifest.csv` was still empty while extracts ran; it is written at commit. Expect only `balance` rows and reference files, no `movement` rows.
+3. When extracts commit, read from each `report/run.attempt/partitions/<i>/view_control.csv`: `ledger_inexact_sides`, `ledger_inexact_lines`, `ledger_negative_commitment_lines_excluded`, `ledger_rows_read`. These are the first Virginia measures of the inexact C `min_order_amount` and F `stddev_line_amount` cells. Any change to the IL measure set is the owner's decision.
+4. Then the report stage (views A B C D F G plus the cross-vendor reduce), controls and evidence. Expect six `VIEW_<v>_COMPLETE` files and no E or R.
+5. Record measured elapsed and disk per stage against `tracks/D-experiment/DAY_ONE_RUN_PREP_20261216.md`. Its 30 to 40 GiB total was an `inferred` scaling; post alone came in far lower.
+6. Dashboard: `VA_RUN_ROOT=~/workspace/va_fresh_root/enriched_full_20261216_r2 bash scripts/open_run_windows.sh 30` (HTML `corpus_dashboard.html`) or `scripts/dashboard_full_corpus.sh`. The dashboard watcher PID 94671 is still running.
+7. Do not edit the scripts in `script_sha256.txt` while the run is in flight (dashboard scripts are safe).
+
+**Not done, stated plainly.** Extract, views, controls and evidence have not finished; nothing about the Virginia views is known. Inexact cells, the month shift (ledger period against transaction date), and the AIM and movement-derived outputs fed from ledger measures are all unmeasured or uncompared on Virginia. Still open and untouched: the six stale CCP scripts, the retired View E code and evidence, view-contract §6.1 and §6.4, the owner's yes on `MILM_ENCODING_PLAN.md`, and the pivot-theorem test (fixture, GL arm in posting, CAR choice).
+
+## 2026-12-16 21:12:29 AZT (UTC−07:00) — Bob: Mode 1 (Build): full-corpus relaunch from posting is RUNNING; session closed with the run in flight
 
 **Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. The entry below (18:13 AZT) describes the build; this entry records the launch.
 
