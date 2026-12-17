@@ -11,6 +11,8 @@
 **2026-12-16 12:05 AZT — Mode 3 (Scope): day-one flow specification written for the second full-corpus run.** Bob, with the owner. Views A, B, C, D, F and G and the AIM tables can be produced from the IL alone. Posting writes no monthly closes and carries the SJE-to-IL tie. Extract reads `LDGR` only. See [DAY_ONE_FLOW_SPEC_20261216.md](DAY_ONE_FLOW_SPEC_20261216.md). Nothing built or run.
 
 
+**2026-12-17 05:16 AZT — Mode 1 (Build): pivot-theorem fixture run (claim 2).** One SJE read emits IL, GL and a vendor-keyed subledger; CAR rounds 1 to 4. The IL answered every pivot question with no rebuild or extra SJE read; the GL answered none from its key. Structural check only; not a cost measurement (cost is answered by CCP). Complete as it stands. See [PIVOT_THEOREM_FIXTURE_20261217.md](PIVOT_THEOREM_FIXTURE_20261217.md).
+
 **2026-12-16 11:36 AZT — Mode 3 (Scope): Phase 2 concluding plan recorded.** Bob, with the owner. The IL is the substrate as an analytical choice, not a measured MILM winner. Work in order, none started: a simple pivot-theorem test with no MILM; a redesigned full-corpus flow (SJE into posting once, all reporting from the IL in extract); then Encoding on the IL. View E and "IL plus event sequence" are to be retired, pending the owner's yes on each affected document. The stopped full-corpus run is recorded as evidence. See [PHASE2_CONCLUDING_PLAN_20261216.md](PHASE2_CONCLUDING_PLAN_20261216.md). No run, build or engine edit; nothing deleted or moved.
 
 

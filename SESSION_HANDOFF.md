@@ -1,4 +1,15 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 05:16 AZT (UTC−07:00) — Bob: Mode 1 (Build): pivot-theorem fixture built and run; extract run found COMPLETE and not yet read
+
+**Mode: mode 1 (Build).** No generator, enrichment source, truth sidecar or restricted file opened. Written in a separate session from the 22:45 entry below.
+
+**Pivot-theorem test (`observed`).** `PivotTheoremFixture.scala` plus `PivotTheoremFixtureSpec.scala` (4 tests pass), uncommitted. One SJE read through `post.Observer` emits the IL (expanded `LDGR`), the GL (`GLPost` key) and a vendor-keyed subledger. CAR rounds 1 to 4 add attributes; each arm answers or cannot, with an embedded-key GL rebuild as the remedy. Result on 400 vendors and 200,000 SJE pairs: the IL answered all 8 questions with no rebuild and no extra SJE read; the GL answered none from its key; the subledger answered only the attribute-only ones. All answers match a raw-SJE oracle to the cent; GL = IL projected onto the GL key (premise 3 of `MILM_STRUCTURAL_LOSS_DESIGN.md` §2, checked on this data, not proven). Full result, limits and open owner choices: [`tracks/D-experiment/PIVOT_THEOREM_FIXTURE_20261217.md`](tracks/D-experiment/PIVOT_THEOREM_FIXTURE_20261217.md). It is not a cost measurement; cost is answered by CCP (owner, 2026-12-17). The subledger arm is my construct.
+
+**Extract run (`observed`, not analysed).** At 05:05 AZT `enriched_full_20261216_r2` shows `RUN_STATUS=complete` and `RUN_COMPLETE` dated 23:28 AZT on 12-16, with no JVMs running. My earlier report in this session that extract was still running was wrong: I read that state from an earlier command and did not re-check. I have **not** read the `view_control.csv` files, the six `VIEW_<v>_COMPLETE` files or the evidence. That is the next step, as the 22:45 entry lists it. The fixture run used `sbt` with `target` redirected to `/tmp`; the run's jar sha256 was unchanged.
+
+**Still open:** the six stale CCP scripts; view-contract §6.1 and §6.4; the owner's yes on `MILM_ENCODING_PLAN.md`; the evidence CSV and both new Scala files are uncommitted.
+
+
 ## 2026-12-16 22:45:30 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): posting COMPLETE on Virginia (all ties PASS); extract failed once on an input bound, fixed, relaunched and RUNNING
 
 **Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. This entry supersedes the 21:12 AZT entry below it (that one described posting in flight).
