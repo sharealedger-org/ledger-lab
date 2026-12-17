@@ -1,5 +1,33 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
-## 2026-12-16 18:13:36 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): day-one flow built and tested on fixtures; run prepared for a new session; nothing launched on Virginia
+## 2026-12-16 21:12:29 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): full-corpus relaunch from posting is RUNNING; session closed with the run in flight
+
+**Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. The entry below (18:13 AZT) describes the build; this entry records the launch.
+
+**Launched (`observed`).** At about 21:05 AZT the owner asked to start; I ran, from commit `b1253d6` (clean tree, `dirty_files=0`):
+
+```
+bash scripts/run_unattended.sh --relaunch post \
+  --profile "$PWD/profiles/enriched_full.profile" --dataRoot /Users/ktwitchell001/workspace/va_fresh_root \
+  --workRoot /Users/ktwitchell001/workspace/va_fresh_root/enriched_full_20261216_r2 \
+  --identityMap "$PWD/data/test_evidence/phase1_identity_upgrade_20261116/identity_map.csv"
+```
+
+- Driver PID 94210 (`RUN_PID`), started as a background process of the tool session. **A relaunch refuses while it is alive.** If that session's shell is closed, check `ps aux | grep run_unattended` before assuming it survived.
+- Checked before launch (`observed`): all fourteen `enrich-<yy>` and `prep-<yy>` stages COMPLETE, `prep/FY<yy>/monthly_journal` present for 03 to 16, identity-map hash equals the original receipt (`f0d41968…`), free disk 220 GiB against `minFreeGiB=50`. `minStartGiB=400` was not applied (a relaunch checks `minFreeGiB`); the owner's request to start is the approval of that.
+- New receipt carries `relaunch=post`; the old one is `launch_receipt.txt.prior_1797480436`. The `fail/` markers of the stopped run are set aside as `*.prior_*`.
+- The kept `prep/` (215 GiB) and `enriched/` (32 GiB) are reused: no SJE regeneration, no new physical pass.
+
+**State when this entry was written (21:12 AZT, `observed`).** Stage `post` running, about 7 minutes in. Ranges 0 to 3 have `.attempt` directories; none is committed yet (`posted_months.csv` absent). **131 `SJE_IL_TIE` lines, all `status=PASS`, none FAIL.** No monthly or latest close files are being written (flow is `VA_CLOSING_STATE=false`). Free disk 219 GiB. No failure markers. Dashboard: `VA_RUN_ROOT=<run root> bash scripts/open_run_windows.sh 30` is running (HTML at `corpus_dashboard.html`, rewritten every 30 s); the terminal view is `scripts/dashboard_full_corpus.sh`. The dashboard's "Posting 0/14" counts fiscal years and will not move until a year commits. The dashboard reported system load 75 to 90 on 4 CPUs; I did not investigate that.
+
+**What the next session does (nothing else is required to proceed).**
+1. Watch: `post/monthly/<n>.log` for `SJE_IL_TIE`, `fail/`, free disk. Do not edit `scripts/` hashed in `script_sha256.txt` while the run is in flight (dashboard scripts are safe).
+2. When extracts commit, read `ledger_inexact_sides`, `ledger_inexact_lines`, `ledger_negative_commitment_lines_excluded` and `ledger_rows_read` from each `report/run*/partitions/<i>/view_control.csv`. These are the first Virginia measures of the C `min_order_amount` and F `stddev_line_amount` inexactness. Any change to the IL measure set is the owner's decision.
+3. Record measured elapsed and disk use per stage against the estimates in `tracks/D-experiment/DAY_ONE_RUN_PREP_20261216.md` (30 to 40 GiB total is an `inferred` scaling, not a measurement).
+4. The month shift (ledger period against transaction date) and the AIM and movement-derived outputs fed from ledger measures are not compared with the SJE-fed ones on Virginia. Say so in any result that uses them.
+
+**Not done, stated plainly.** The run has not finished and nothing about its extract or views is known. Still open and untouched: the six stale CCP scripts, the retired View E code and evidence, view-contract §6.1 and §6.4, the owner's yes on `MILM_ENCODING_PLAN.md`, and the pivot-theorem test (fixture, GL arm in posting, CAR choice).
+
+## 2026-12-16 18:13:36 AZT (UTC−07:00) — Bob: Mode 1 (Build): day-one flow built and tested on fixtures; run prepared for a new session; nothing launched on Virginia
 
 **Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file.
 
