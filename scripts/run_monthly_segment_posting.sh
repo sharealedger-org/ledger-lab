@@ -5,6 +5,8 @@
 # posted_months.csv is committed and is kept as is; any other range's directory and .attempt are removed and the range is
 # posted again. The caller guarantees the catalogs are the ones the committed ranges were posted from (the driver deletes
 # OUT whenever it reruns an upstream stage). Not used with a prior batch.
+# VA_CLOSING_STATE=false (corpus day-one flow) posts the IL only: no monthly_close.csv or latest_close.csv is written.
+# Default true keeps the CCP carry-forward behaviour. Not used with a prior batch.
 set -euo pipefail
 script_dir=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 out=${1:?absolute output directory}
@@ -21,6 +23,8 @@ prior_batch=${9:-}
    "$lanes" =~ ^[1-9][0-9]?$ && "$lanes" -le 16 &&
    ( "$granularity" == monthly || "$granularity" == annual ) &&
    ( "$right_wall" == false || ( "$right_wall" == true && "$granularity" == annual ) ) ]]
+closing_state=${VA_CLOSING_STATE:-true}
+[[ "$closing_state" == true || ( "$closing_state" == false && -z "$prior_batch" ) ]]
 resume=${VA_POSTING_RESUME:-0}
 [[ "$resume" == 0 || ( "$resume" == 1 && -z "$prior_batch" ) ]]
 if [[ "$resume" == 1 ]]; then
@@ -53,9 +57,9 @@ post_range() {
     -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.ledger.MonthlySegmentPosting \
     --catalogRoots "$catalogs" --fromMonth "$from" --untilMonth "$until" \
     --ipidPartition "$id" --outPath "$out/$id" --periodGranularity "$granularity" \
-    --rightWallProducts "$right_wall" "${prior_args[@]+"${prior_args[@]}"}" > "$out/$id.log" 2>&1 || return 255
+    --rightWallProducts "$right_wall" --closingState "$closing_state" "${prior_args[@]+"${prior_args[@]}"}" > "$out/$id.log" 2>&1 || return 255
 }
-export out catalogs from until granularity right_wall prior_batch script_dir VA_PIPELINE_CLASSPATH
+export out catalogs from until granularity right_wall prior_batch script_dir closing_state VA_PIPELINE_CLASSPATH
 export -f post_range
 for ((id=0;id<ranges;id++)); do printf '%s\0' "$id"; done |
   xargs -0 -n 1 -P "$lanes" bash -c 'post_range "$1"' _

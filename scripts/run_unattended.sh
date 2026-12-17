@@ -336,7 +336,7 @@ catalogs=""
 for y in "${year_list[@]}"; do catalogs+="${catalogs:+,}$work_root/prep/FY$y/monthly_journal"; done
 if (( run_from <= 2 )); then
   resume_post=0; [[ "$post_mode" != resume ]] || resume_post=1
-  VA_POSTING_RESUME="$resume_post" run_stage post bash "$script_dir/run_monthly_segment_posting.sh" "$work_root/post/monthly" "$catalogs" "$first_month" "$cutoff" "$ranges" "$lanes" monthly false || exit 1
+  VA_CLOSING_STATE=false VA_POSTING_RESUME="$resume_post" run_stage post bash "$script_dir/run_monthly_segment_posting.sh" "$work_root/post/monthly" "$catalogs" "$first_month" "$cutoff" "$ranges" "$lanes" monthly false || exit 1
   [[ "$(cat "$work_root/post/monthly/STATUS")" == complete ]] || { echo "posting batch not complete" >&2; exit 1; }
   check_disk "after post" || { : > "$work_root/fail/disk.fail"; status_line "failed disk after post"; exit 1; }
 fi
@@ -352,23 +352,23 @@ awk -F '\t' -v root="$data_root" 'BEGIN {OFS=FS} NF!=6 || $1!=NR-1 {exit 1}
   "$range_refs" > "$work_root/range_references.tsv" || { echo "bad rangeRefs" >&2; exit 1; }
 fi
 # extract and report are two stages over one report directory: extract leaves report/run.attempt with every partition committed
-# (EXTRACTS_COMPLETE); report reads those extracts, writes the eight views and the cross-vendor reduce, and commits report/run.
+# (EXTRACTS_COMPLETE); report reads those extracts, writes views A B C D F G and the cross-vendor reduce, and commits report/run.
 # They are the same physical passes as the earlier single stage; only the receipt boundary moved (contract §9).
 if (( run_from <= 3 )); then
-  VA_REPORTING_PHASE=extract VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage extract bash "$script_dir/run_monthly_cutoff_reporting.sh" \
+  VA_LEDGER_ONLY=true VA_REPORTING_PHASE=extract VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage extract bash "$script_dir/run_monthly_cutoff_reporting.sh" \
     "$work_root/report/run" "$data_root" "$first_month" "$cutoff" "$lanes" "$work_root/range_references.tsv" "$work_root/post/monthly" || exit 1
 fi
-VA_REPORTING_PHASE=reduce VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage report bash "$script_dir/run_monthly_cutoff_reporting.sh" \
+VA_LEDGER_ONLY=true VA_REPORTING_PHASE=reduce VA_VENDOR_VIEWS_PARTIAL_KEYS="$partial_keys" run_stage report bash "$script_dir/run_monthly_cutoff_reporting.sh" \
   "$work_root/report/run" "$data_root" "$first_month" "$cutoff" "$lanes" "$work_root/range_references.tsv" "$work_root/post/monthly" || exit 1
 
 # ── stage: controls (receipts only; financial controls ran inside the Scala steps) ─
 controls() {
   local out="$work_root/report/run" view
   [[ -s "$out/REPORT_COMPLETE" ]] || { echo "REPORT_COMPLETE missing"; return 1; }
-  for view in A B C D E F G R; do [[ -s "$out/VIEW_${view}_COMPLETE" ]] || { echo "VIEW_${view}_COMPLETE missing"; return 1; }; done
+  for view in A B C D F G; do [[ -s "$out/VIEW_${view}_COMPLETE" ]] || { echo "VIEW_${view}_COMPLETE missing"; return 1; }; done
   local n; n="$(find "$out/partitions" -name EXTRACT_COMPLETE | wc -l | tr -d ' ')"
   [[ "$n" == "$ranges" ]] || { echo "expected $ranges committed extracts, found $n"; return 1; }
-  echo "controls PASS: $n extracts, 8 views, REPORT_COMPLETE"
+  echo "controls PASS: $n extracts, 6 views, REPORT_COMPLETE"
 }
 run_stage controls controls || exit 1
 

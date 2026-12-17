@@ -19,7 +19,7 @@
 set -euo pipefail
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo="$(cd "$script_dir/.." && pwd)"
-out=""; inputs=""; options=""; fan_in=16; direct_options=(); vendor_views=0
+out=""; inputs=""; options=""; fan_in=16; direct_options=(); vendor_views=0; ledger_only=0
 partition_plan=""; lanes=4; allow_serial=0; input_order=""; partition_inputs=(); vendors=(); contracts=(); remitters=(); assignments=()
 phase=all
 quote() { local value="$1"; value="${value//\\/\\\\}"; value="${value//\"/\\\"}"; printf '"%s"' "$value"; }
@@ -44,9 +44,10 @@ while [[ $# -gt 0 ]]; do
     --phase) [[ "$value" == all || "$value" == extract || "$value" == reduce ]] || { echo "--phase must be all, extract or reduce" >&2; exit 1; }; phase="$value" ;;
     --lanes) lanes="$value" ;;
     --mergeFanIn) fan_in="$value" ;;
-    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView|--vendorViews|--viewPartialKeys)
+    --inputOrder|--periodGranularity|--vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--packetVendors|--spillRows|--aggregateKeys|--maxFeatureKeys|--maxIndexedBlocks|--maxRecordBytes|--maxReferenceBytes|--maxInputs|--balanceBasis|--openingFiles|--syntheticHistories|--syntheticAsOf|--syntheticCutoffExclusive|--syntheticRunDate|--syntheticAssignments|--syntheticAggregateKeys|--movementSourceView|--vendorViews|--viewPartialKeys|--ledgerOnly)
       case "$key" in
         --vendorViews) [[ "$value" == true ]] || { echo "--vendorViews accepts only true" >&2; exit 1; }; vendor_views=1 ;;
+        --ledgerOnly) [[ "$value" == true ]] || { echo "--ledgerOnly accepts only true" >&2; exit 1; }; ledger_only=1 ;;
         --viewPartialKeys) [[ "$value" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "--viewPartialKeys must be a positive integer" >&2; exit 1; } ;;
         --vendorMaster|--contractDimensions|--remitterDimensions|--refPath|--syntheticHistories|--syntheticAssignments) value="$(to_jvm_path "$value")" ;;
         --openingFiles) value="$(to_jvm_paths "$value")" ;;
@@ -59,6 +60,14 @@ while [[ $# -gt 0 ]]; do
 done
 [[ -n "$out" ]] && absolute "$out" || { echo "Absolute new outPath required" >&2; exit 1; }
 [[ "$lanes" =~ ^[1-9][0-9]{0,2}$ ]] || exit 1
+if (( ledger_only )); then
+  # Day-one flow: extract reads LDGR and reference files only. Views A B C D F G; E and R are retired.
+  (( vendor_views )) && [[ "$options" != *" --movementSourceView "* && "$options" != *" --packetVendors "* ]] ||
+    { echo "--ledgerOnly true requires --vendorViews true and no --movementSourceView or --packetVendors" >&2; exit 1; }
+  view_list="A B C D F G"
+else
+  view_list="A B C D E F G R"
+fi
 if (( vendor_views )); then
   [[ -n "$partition_plan" && "$options" == *" --viewPartialKeys "* ]] ||
     { echo "--vendorViews true requires --partitionPlan and --viewPartialKeys" >&2; exit 1; }
@@ -302,7 +311,7 @@ if [[ -n "$partition_plan" ]]; then
   # independent of each other and of 5r, so all start when the extracts commit, under the shared job-slot admission.
   view_pids=()
   if (( vendor_views )); then
-    for view in A B C D E F G R; do
+    for view in $view_list; do
       run_stage "view-$view" "run --step 5w --view $view --outPath $(quote "$jvm_attempt") --extractPaths $(quote "$extracts")" \
         --step 5w --view "$view" --outPath "$jvm_attempt" --extractPaths "$extracts" &
       view_pids+=("$!"); active+=("$!")
@@ -314,7 +323,7 @@ if [[ -n "$partition_plan" ]]; then
   for pid in ${view_pids[@]+"${view_pids[@]}"}; do wait "$pid" || view_rc=1; done
   (( view_rc == 0 )) || exit "$view_rc"
   if (( vendor_views )); then
-    for view in A B C D E F G R; do [[ -s "$attempt/VIEW_${view}_COMPLETE" ]] || { echo "View $view did not commit" >&2; exit 1; }; done
+    for view in $view_list; do [[ -s "$attempt/VIEW_${view}_COMPLETE" ]] || { echo "View $view did not commit" >&2; exit 1; }; done
   fi
 else
 run_stage extract "run --step 5v --reportProfile expanded --inPaths $(quote "$jvm_inputs") --outPath $(quote "$jvm_attempt") --mergeFanIn $fan_in$options" \

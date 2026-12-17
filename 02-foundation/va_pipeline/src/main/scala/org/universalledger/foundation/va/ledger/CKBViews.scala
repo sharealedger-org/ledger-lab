@@ -961,6 +961,24 @@ object CKBViews {
     (((m + 5) % 12) + 1, dateFails || month.isEmpty)
   }
 
+  // ── Calendar month of a ledger period (day-one flow: views A, C, D, F, G, B take the month from the ledger period) ─
+  //
+  //  "00YY/MM" is fiscal year 20YY, month MM (calendar): MM 07-12 belong to calendar year 20YY-1.  Any other
+  //  "YYYY/MM" period already carries its calendar year and is returned unchanged.  Used by View A's key, so the
+  //  value has the same "YYYY/MM" shape as the transaction-date month it replaces.
+  private[ledger] def ledgerCalendarMonth(period: String): String = period match {
+    case FiscalYearMon(y, m) if y.startsWith("00") =>
+      val fy = 2000 + y.toInt
+      f"${if (m.toInt >= 7) fy - 1 else fy}%04d/$m"
+    case other => other
+  }
+
+  // Fiscal month index (July = 1 ... June = 12) from the month part of a ledger period; None when there is none.
+  private[ledger] def ledgerFiscalMonthIndex(period: String): Option[Int] = period match {
+    case YearMonthParts(mm) if mm.toInt >= 1 && mm.toInt <= 12 => Some(((mm.toInt + 5) % 12) + 1)
+    case _ => None
+  }
+
   // ── Virginia fiscal year (July–June) for the present_next_year flag only ───
   //
   //  "YYYY"     → YYYY (already a fiscal year)

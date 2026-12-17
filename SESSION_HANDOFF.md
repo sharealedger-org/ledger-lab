@@ -1,4 +1,28 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-16 18:13:36 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): day-one flow built and tested on fixtures; run prepared for a new session; nothing launched on Virginia
+
+**Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file.
+
+**Owner request (`owner`):** "Extract does ledger read only" and, after the plan, "yes, go and prepare for a run in a new session". `monthly_close.csv` was a CCP-era month-end deliverable carried into the corpus flow by mistake.
+
+**Built (`observed`: tested on bounded fixtures only).**
+- **Posting without closes.** `MonthlySegmentPosting` parameter `closingState` (default `true`, so CCP is unchanged), `VA_CLOSING_STATE` in `run_monthly_segment_posting.sh`; the driver sets `false`. No `monthly_close.csv`, no `latest_close.csv`.
+- **SJE-to-IL tie in posting.** `ExpandedInstrumentLedger.postFresh` emits `SJE_IL_TIE` (rows and amounts by direction, SJE as read against the measures as written) and fails before the `LDGR` file and receipt are published. `PostingTieSpec`: monthly posting with no observer, plus a four-case must-fail.
+- **Extract reads `LDGR` only.** `LedgerViews` (new) and `ReportingPass` `ledgerOnly`: no SJE input, no `movement_source_detail`, no `analysis_packets`, no synthetic histories. Views A B C D F G take the month from the ledger period. View E and the event records are not produced. `run_reporting.sh --ledgerOnly true`, `VA_LEDGER_ONLY` in `run_monthly_cutoff_reporting.sh`; the driver sets it; the view list is six, and E and R remain for the CCP path.
+- Dashboards and both driver tests are updated to six views.
+
+**Tests (`observed`).** `sbt test`: 473 succeeded, 0 failed, 10 canceled. `LedgerViewsSpec` (new): ledger views equal the SJE-fed views byte for byte with no negative lines; with an added negative line only C `min_order_amount` and F `stddev_line_amount` differ (C min 10 → 0, F stddev 31.78 → 56.66) and the extract counts the inexact sides; a refusal must-fail and a tampered-control must-fail. `test_unattended_parallel.sh`: all assertions PASS, 384 of 384 ties PASS, six views byte-equal to the SJE-fed single JVM, no close files, no movement input. `test_unattended_relaunch.sh`: PASS. CCP default posting on the same catalogs still wrote 48 `monthly_close.csv` and 4 `latest_close.csv`, ties 48 of 48 PASS.
+
+**Not done, stated plainly.**
+- **Nothing was launched on Virginia data.** The ledger-only extract, posting without closes and the tie have run on fixtures only.
+- **Inexact cells are not measured on Virginia.** The fixture had `ledger_inexact_sides=0`. C `min_order_amount` and F `stddev_line_amount` are inexact where a key has both negative and nonnegative lines. Read the extracts' `view_control.csv` totals first; any change to the IL measure set is the owner's decision.
+- **The month shift** (ledger period against transaction date) is not measured on Virginia.
+- **The AIM and movement-derived outputs** are now fed from ledger measures and were not compared with the SJE-fed ones.
+- The stale CCP scripts (six), the View E code and evidence, view-contract §6.1/§6.4, and the owner's yes on `MILM_ENCODING_PLAN.md` are still open. The pivot-theorem test is not built.
+- **Start gate:** `minStartGiB=400` against 220 GiB free; a relaunch checks `minFreeGiB=50`. The owner's yes is needed.
+
+**Read next:** [`tracks/D-experiment/DAY_ONE_RUN_PREP_20261216.md`](tracks/D-experiment/DAY_ONE_RUN_PREP_20261216.md) (pass plan, differences, open items, relaunch command).
+
 ## 2026-12-16 14:45 AZT (UTC−07:00) — Bob: Owner approval recorded: pivot-theorem test on the fixture approach; it is a separate work effort
 
 **Owner decision (`owner`, 2026-12-16 ~14:44 AZT), recorded at the owner's instruction.** The pivot-theorem test goes ahead as its own work effort, on a **bounded fixture**, in Scala, with no MILM. The approach is the one in [`PHASE2_CONCLUDING_PLAN_20261216.md`](tracks/D-experiment/PHASE2_CONCLUDING_PLAN_20261216.md) §5 step 2: one SJE build emits two arms, the IL with CAR joins and a conventional GL plus subledgers; CAR attributes are added in rounds; each arm records whether it can answer, whether it needs a rebuild or a wider key, and rows, bytes and seconds; the IL-key-refines-GL-key premise is verified; totals tie, with a case that must fail.
@@ -7,7 +31,7 @@ Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 
 **Order (`owner`):** the positive full-corpus work goes first; the pivot test is the second effort. Nothing for the pivot test has been built.
 
-## 2026-12-16 14:25 AZT (UTC−07:00) — Bob: START HERE. Mode 1 (Build): relaunch added to the unattended driver; View E docs removed; nothing launched on Virginia
+## 2026-12-16 14:25 AZT (UTC−07:00) — Bob: Mode 1 (Build): relaunch added to the unattended driver; View E docs removed; nothing launched on Virginia
 
 **Mode of this session: mode 1 (Build).** Opened no generator, enrichment source, truth sidecar or restricted file. The entry below this one (mode 3) still holds the plan; this entry adds the build.
 

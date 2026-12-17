@@ -69,12 +69,22 @@ object MonthlySegmentPosting {
         selected.map(_.journal.toFile), combined.toFile, combined.toFile, options, None)
       commitManifest(combined)
     }
+    // closingState=false (corpus day-one flow): post the IL only. No monthly_close.csv or latest_close.csv is
+    // written, because nothing in that flow reads carry-forward state. CCP keeps the default (true).
+    val closingState = params.getOrElse("closingState", "true") match {
+      case "true" => true
+      case "false" => false
+      case other => throw new IllegalArgumentException(s"closingState must be true or false: $other")
+    }
     var prior = params.get("priorClose").map(Paths.get(_))
-    require(prior.isEmpty || granularity == "monthly")
+    require(prior.isEmpty || (granularity == "monthly" && closingState))
     selected.foreach { segment =>
       val journal = segment.journal
       val period = Files.createDirectory(pending.resolve(segment.month.toString))
-      if (granularity == "monthly") {
+      if (granularity == "monthly" && !closingState) {
+        ExpandedInstrumentLedger.postFresh(Seq(journal.toFile), journal.getParent.toFile, period.toFile,
+          Map("periodGranularity" -> "monthly"), None)
+      } else if (granularity == "monthly") {
         val close = period.resolve("monthly_close.csv")
         val roll = new MonthlyClosingState(close, prior)
         try {
@@ -88,7 +98,7 @@ object MonthlySegmentPosting {
       Files.createLink(PartitionChecksum.sidecar(period.resolve(journal.getFileName)), PartitionChecksum.sidecar(journal))
       commitManifest(period)
     }
-    if (granularity == "monthly") {
+    if (granularity == "monthly" && closingState) {
       val lastClose = pending.resolve("latest_close.csv")
       prior match {
         case Some(path) =>

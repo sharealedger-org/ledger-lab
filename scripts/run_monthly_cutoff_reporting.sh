@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Assemble a range-local reporting plan from already committed monthly posting batches.
 # Usage: [VA_REPORTING_PHASE=all|extract|reduce] run_monthly_cutoff_reporting.sh OUT REFS FROM UNTIL LANES RANGE_REFS BATCH [...]
-# VA_REPORTING_PHASE is passed to run_reporting.sh --phase. extract (resume) and reduce reuse OUT.monthly_plan.tsv from the
+# VA_LEDGER_ONLY=true selects the ledger-only extract (see below). VA_REPORTING_PHASE is passed to run_reporting.sh --phase. extract (resume) and reduce reuse OUT.monthly_plan.tsv from the
 # first extract phase: reduce does not read the posting batches again; an extract resume rebuilds the plan from them and
 # requires it to equal the earlier plan.
 # RANGE_REFS is an existing reporting plan used only for its four range-local reference columns.
@@ -112,6 +112,15 @@ if (( synthetic != 0 )); then
   synthetic_args=(--syntheticHistories "$refs/synthetic_histories" --syntheticCutoffExclusive "$until-01"
     --syntheticRunDate "$until-01")
 fi
+# VA_LEDGER_ONLY=true (corpus day-one flow): extract reads LDGR and reference files only; no row-level movement copy
+# (--movementSourceView), no SJE input. Default keeps the CCP flow.
+source_args=(--movementSourceView true)
+if [[ "${VA_LEDGER_ONLY:-false}" == true ]]; then
+  [[ -n "${VA_VENDOR_VIEWS_PARTIAL_KEYS:-}" ]] || { echo "VA_LEDGER_ONLY needs VA_VENDOR_VIEWS_PARTIAL_KEYS" >&2; exit 1; }
+  # Synthetic reclass histories are an SJE-derived CCP output; the day-one flow does not read them.
+  synthetic_args=()
+  source_args=(--ledgerOnly true)
+fi
 exec bash "$script_dir/run_reporting.sh" --partitionPlan "$plan" --lanes "$lanes" --phase "$phase" \
-  --outPath "$out" --refPath "$refs" --maxFeatureKeys 600000 --movementSourceView true \
+  --outPath "$out" --refPath "$refs" --maxFeatureKeys 600000 "${source_args[@]}" \
   --periodGranularity "$granularity" "${synthetic_args[@]+"${synthetic_args[@]}"}" "${view_args[@]+"${view_args[@]}"}"
