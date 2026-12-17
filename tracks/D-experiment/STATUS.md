@@ -1,4 +1,7 @@
 # Track D: Primary research experiment
+**2026-12-17 12:40 AZT — Mode 3 (Scope): recommendation for Papers 3 and 4 CCP evidence, no run.** Bob, for a monograph-side request. Written position in [PAPER34_CCP_SCOPE_20261217.md](PAPER34_CCP_SCOPE_20261217.md): skip the pivot rerun on the CCP snapshot; do the pre-build cell count as a count only (a mode 1 task needing approval); skip a corpus-scale CCP run and defer any intermediate size. No "around the clock" record was found in the repository; the host receipt for the 2026-12-06 CCP timings was not found. Disclosed in the note: earlier mode 2 work in the same session, and unapproved one-off Python reads of reference and timing tables.
+
+
 **2026-12-17 10:55 AZT — Mode 2 (Learn): Encoding test code and Stage 1 runbook written; not run on a GPU.** Bob, with the owner. `tracks/D-experiment/encoding/` builds two yes/no datasets from committed views, renders arms P, T and N (same learner path) plus the Q shuffle, and trains with LoRA or QLoRA. Nine correctness tests pass; the training script ran end to end only on a tiny random model on CPU. Nothing is known about learning, GPU memory or speed. Open: the vendor view's `present_next_year` disagrees with the derived label on 7.7% of compared rows, the frozen protocol, and model ids. See the [handoff](../../SESSION_HANDOFF.md).
 
 
