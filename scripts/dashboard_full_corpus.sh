@@ -161,10 +161,13 @@ dashboard_run_stages() {
   dashboard_phase_row 'Posting' post
   rep="$root/report/run"; extra=''
   if [[ -d "$rep" ]]; then
+    # Day-one flow: six views (A B C D F G). E and R are retired and counted only when an earlier run's files exist.
+    nview=6
+    for v in E R; do if [[ -f "$rep/VIEW_${v}_COMPLETE" || -f "$root/view-$v.log" ]]; then nview=8; fi; done
     for v in A B C D E F G R; do if [[ -f "$rep/VIEW_${v}_COMPLETE" ]]; then nv=$((nv + 1)); fi; done
     red=Queued
     if [[ -f "$rep/REPORT_COMPLETE" ]]; then red=Done; elif [[ -f "$rep/reduce.log" ]]; then red=Running; fi
-    extra="views $nv/8 · reduce $red"
+    extra="views $nv/$nview · reduce $red"
   fi
   PHASE_EXTRA="$extra" dashboard_phase_row 'Reporting and views' extract report
   dashboard_phase_row 'Controls' controls
@@ -404,6 +407,8 @@ dashboard_reporting_timeline() {
   [[ -f "$root/reporting_partitions.tsv" || -n "$(dashboard_planned_ranges)" ]] || return 0
   for v in A B C D E F G R; do
     log="$root/view-$v.log"; s=''; e=''; st=Queued
+    # E and R are retired in the day-one flow: draw them only when an earlier run left their files.
+    if [[ "$v" == E || "$v" == R ]] && [[ ! -f "$log" && ! -f "$root/VIEW_${v}_COMPLETE" && ! -f "$report/VIEW_${v}_COMPLETE" ]]; then continue; fi
     if [[ -f "$log" ]]; then
       s=$(dashboard_btime "$log"); e="$now"; st=Running
       done_f="$root/VIEW_${v}_COMPLETE"; [[ -f "$done_f" ]] || done_f="$report/VIEW_${v}_COMPLETE"

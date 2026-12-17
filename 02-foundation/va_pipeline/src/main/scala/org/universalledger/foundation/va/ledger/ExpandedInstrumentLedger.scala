@@ -71,6 +71,41 @@ private[ledger] object ExpandedInstrumentLedger {
       min.fold("")(_.toString), max.fold("")(_.toString), squares, first.fold("")(_.toString), last.fold("")(_.toString))
   }
 
+  /** One direction's measures of a ledger row (columns 21-32 direct, 33-44 offset). Empty min/max/dates mean no lines. */
+  private[ledger] final case class Side(n: Long, nPos: Long, nNeg: Long, nZero: Long, sum: BigDecimal,
+      sumPos: BigDecimal, sumNeg: BigDecimal, min: Option[BigDecimal], max: Option[BigDecimal],
+      sumSq: BigDecimal, first: String, last: String) {
+    def nonNeg: Long = nPos + nZero
+  }
+  private[ledger] final case class Sides(direct: Side, offset: Side)
+
+  /** Reads both directions' measures from one ledger row (45 columns, `Header` layout). */
+  private[ledger] def sides(r: Vector[String]): Sides = {
+    require(r.size == Header.size, s"Ledger row has ${r.size} columns, expected ${Header.size}")
+    def optional(s: String): Option[BigDecimal] = if (s.isEmpty) None else Some(BigDecimal(s))
+    def side(o: Int): Side = Side(r(o).toLong, r(o + 1).toLong, r(o + 2).toLong, r(o + 3).toLong, BigDecimal(r(o + 4)),
+      BigDecimal(r(o + 5)), BigDecimal(r(o + 6)), optional(r(o + 7)), optional(r(o + 8)), BigDecimal(r(o + 9)),
+      r(o + 10), r(o + 11))
+    Sides(side(21), side(33))
+  }
+
+  /** Totals taken from the SJE rows as they are read (sje) and from the measure fields as they are written (il). */
+  private[ledger] final case class TieTotals(directRows: Long, offsetRows: Long, directAmount: BigDecimal, offsetAmount: BigDecimal)
+
+  /** SJE-to-IL tie: every SJE row and amount read must appear in the ledger measures, per direction. */
+  private[ledger] def tieLine(year: String, sje: TieTotals, il: TieTotals): String = {
+    def plain(v: BigDecimal) = v.bigDecimal.stripTrailingZeros.toPlainString
+    val ok = sje.directRows == il.directRows && sje.offsetRows == il.offsetRows &&
+      sje.directAmount.compare(il.directAmount) == 0 && sje.offsetAmount.compare(il.offsetAmount) == 0
+    val line = s"SJE_IL_TIE year=$year sje_direct_rows=${sje.directRows} il_direct_rows=${il.directRows} " +
+      s"sje_offset_rows=${sje.offsetRows} il_offset_rows=${il.offsetRows} " +
+      s"sje_direct_amount=${plain(sje.directAmount)} il_direct_amount=${plain(il.directAmount)} " +
+      s"sje_offset_amount=${plain(sje.offsetAmount)} il_offset_amount=${plain(il.offsetAmount)} " +
+      s"status=${if (ok) "PASS" else "FAIL"}"
+    require(ok, line)
+    line
+  }
+
   def postFresh(journals: Seq[File], input: File, output: File,
                        params: Map[String, String], observer: Option[post.Observer]): Unit = {
     val granularity = params.getOrElse("periodGranularity", params.getOrElse("postGranularity", "monthly"))
@@ -133,6 +168,9 @@ private[ledger] object ExpandedInstrumentLedger {
         var offsetRows = 0L
         var directTotal = BigDecimal(0, MathContext.UNLIMITED)
         var offsetTotal = BigDecimal(0, MathContext.UNLIMITED)
+        val zero = BigDecimal(0, MathContext.UNLIMITED)
+        var sjeDirectRows, sjeOffsetRows, ilDirectRows, ilOffsetRows = 0L
+        var sjeDirectAmount, sjeOffsetAmount, ilDirectAmount, ilOffsetAmount = zero
         try {
           writer.write(Header.mkString(","))
           writer.newLine()
@@ -146,8 +184,14 @@ private[ledger] object ExpandedInstrumentLedger {
             offsetRows += offset.count
             directTotal += direct.sum
             offsetTotal += offset.sum
+            val directFields = direct.fields
+            val offsetFields = offset.fields
+            ilDirectRows += directFields(0).asInstanceOf[Long]
+            ilOffsetRows += offsetFields(0).asInstanceOf[Long]
+            ilDirectAmount += directFields(4).asInstanceOf[BigDecimal]
+            ilOffsetAmount += offsetFields(4).asInstanceOf[BigDecimal]
             writer.write(ReportingSupport.csv(key ++ Vector(BigDecimal(0), movement, movement) ++
-              direct.fields ++ offset.fields))
+              directFields ++ offsetFields))
             writer.newLine()
             if (ledgerRows == 0) firstIpid = key.head
             lastIpid = key.head
@@ -183,8 +227,8 @@ private[ledger] object ExpandedInstrumentLedger {
             val date = PhaseTwoBaselineNormalize.date(fields(24)).getOrElse(
               throw new IllegalArgumentException(s"Invalid transaction date at SJE row ${journalRows + 1}"))
             fields(31) match {
-              case "D" => direct.add(amount, date)
-              case "O" => offset.add(amount, date)
+              case "D" => direct.add(amount, date); sjeDirectRows += 1; sjeDirectAmount += amount
+              case "O" => offset.add(amount, date); sjeOffsetRows += 1; sjeOffsetAmount += amount
               case direction => throw new IllegalArgumentException(s"Invalid journal direction: $direction")
             }
             observer.foreach(_.journal(fields))
@@ -206,12 +250,16 @@ private[ledger] object ExpandedInstrumentLedger {
           require(observed.hex() == PartitionChecksum.expected(journalPath),
             s"Committed journal checksum mismatch: $journal")
         }
+        // Tie before anything is published: a failure leaves no LDGR and no receipt.
+        val tie = tieLine(year, TieTotals(sjeDirectRows, sjeOffsetRows, sjeDirectAmount, sjeOffsetAmount),
+          TieTotals(ilDirectRows, ilOffsetRows, ilDirectAmount, ilOffsetAmount))
         Files.write(pendingReceipt, (digest.hex() + "\n").getBytes(StandardCharsets.US_ASCII))
         Files.move(pendingReceipt, receipt, StandardCopyOption.ATOMIC_MOVE)
         publishedReceipt = true
         Files.move(pending, target, StandardCopyOption.ATOMIC_MOVE)
         println(s"RECONCILIATION step=3 year=$year check=ledger_write_checksum hash_nanos=${digest.nanos}")
         println(s"RESULT step=3 year=$year rc=0 records_read=$journalRows records_written=$ledgerRows first_ipid=$firstIpid last_ipid=$lastIpid")
+        println(tie)
         println(s"POSTING_CONTROL year=$year direct_rows=$directRows offset_rows=$offsetRows " +
           s"direct_amount=${directTotal.bigDecimal.stripTrailingZeros.toPlainString} " +
           s"offset_amount=${offsetTotal.bigDecimal.stripTrailingZeros.toPlainString}")

@@ -54,6 +54,29 @@ object ReportingPass {
       activity.negative += measures.negativeDirect
       distinct(activity.periods, r.dimensions(13))
     }
+    /** Movement-side features from one ledger row (day-one flow, no SJE input). Exact for every measure the old
+      * per-line `add` produced: counts come from N, NPos and NZero, amounts from Sum and SumPos. */
+    private[ReportingPass] def addLedgerMovement(r: Financial, s: ExpandedInstrumentLedger.Sides): Unit = {
+      val lines = s.direct.n + s.offset.n
+      rows += lines
+      debit += s.direct.sum; credit += s.offset.sum
+      distinct(accounts, r.dimensions(7)); distinct(periods, r.dimensions(13))
+      val activity = events.getOrElseUpdate(r.event, { stateKeys += 1; new Activity })
+      activity.rows += lines; distinct(activity.periods, r.dimensions(13))
+      activity.direct += s.direct.sum; activity.offset += s.offset.sum; activity.negative += s.direct.nNeg
+      reversals += s.direct.nNeg
+      if (r.event == "COMMITMENT") {
+        directPoAmount += s.direct.sum; directPoCount += s.direct.n
+        val selected = s.direct.nonNeg + s.offset.nonNeg
+        if (selected > 0) {
+          poCount += selected; poAmount += s.direct.sumPos + s.offset.sumPos
+          val agency = r.dimensions(3); val cls = r.dimensions(5).take(3).padTo(3, '0'); val p = r.dimensions(13)
+          distinct(poAgencies.getOrElseUpdate(p, { stateKeys += 1; mutable.HashSet[String]() }), agency)
+          distinct(poClasses.getOrElseUpdate(p, { stateKeys += 1; mutable.HashSet[String]() }), cls)
+          distinct(agencies, agency); distinct(classes, cls)
+        }
+      }
+    }
     def add(r: Financial): Unit = {
       rows += 1; if (r.flag == "D") debit += r.amount else credit += r.amount
       distinct(accounts, r.dimensions(7)); distinct(periods, r.dimensions(13))
@@ -108,6 +131,11 @@ object ReportingPass {
     }
     require(!expandedLedger || basis == "period_movements", "Expanded IL reporting requires period movements")
     val balanceHeader = if (expandedLedger) ExpandedInstrumentLedger.Header else ledgerHeader
+    // ledgerOnly (corpus day-one flow): the extract reads LDGR and reference files and no SJE input. SJE files that sit in the
+    // same month directories (hard links) are not opened and not listed in input_manifest.csv.
+    val ledgerOnly = params.get("ledgerOnly").contains("true")
+    require(!ledgerOnly || (expandedLedger && !params.contains("movementSourceView") && !params.contains("syntheticHistories") &&
+      params.getOrElse("packetVendors", "").isEmpty), "ledgerOnly requires expanded-il input and no SJE-derived outputs")
     val reportFlow = params.getOrElse("reportFlow", "legacy")
     require(Set("legacy", "ckb")(reportFlow), "Unknown reporting flow")
     require(reportFlow != "ckb" || presorted, "CKB reporting requires full-key presorted input")
@@ -116,9 +144,10 @@ object ReportingPass {
     val dirs = params.getOrElse("inPaths", "").split(",").filter(_.nonEmpty).map(p => new File(p).getCanonicalFile).toVector
     require(dirs.nonEmpty && dirs.forall(_.isDirectory), "Committed input directories required")
     val files = dirs.flatMap(d => Option(d.listFiles()).getOrElse(Array.empty[File]).filter(_.isFile))
-    val sjes = SortedJEInputs.oneRead(files.filter(f => f.getName.startsWith("SortedJE") && f.getName.endsWith(".csv")))
+    val sjes = if (ledgerOnly) Seq.empty[File]
+      else SortedJEInputs.oneRead(files.filter(f => f.getName.startsWith("SortedJE") && f.getName.endsWith(".csv")))
     val balances = files.filter(_.getName.matches("LDGR[0-9]{4}\\.csv"))
-    require(sjes.nonEmpty && balances.nonEmpty, "Both SJE and posted-balance streams required")
+    require(balances.nonEmpty && (ledgerOnly || sjes.nonEmpty), "Both SJE and posted-balance streams required")
     val opening = params.getOrElse("openingFiles", "").split(",").filter(_.nonEmpty).map(new File(_)).toVector
     require((basis == "opening_plus_movements") == opening.nonEmpty, "Opening basis requires explicit openingFiles, and vice versa")
     val dimensions = Seq("vendorMaster" -> "vendor", "contractDimensions" -> "contract",
@@ -135,7 +164,8 @@ object ReportingPass {
     val vendorViews = params.get("vendorViews").contains("true")
     require(!vendorViews || (expandedLedger && presortedViewsAllowed(params)),
       "vendorViews requires expanded-il input order and a viewPartialKeys bound")
-    val partitionViews = if (vendorViews) Some(new PartitionViews(out, params("viewPartialKeys").toInt)) else None
+    val partitionViews = if (vendorViews && !ledgerOnly) Some(new PartitionViews(out, params("viewPartialKeys").toInt)) else None
+    val ledgerViews = if (vendorViews && ledgerOnly) Some(new LedgerViews(out, params("viewPartialKeys").toInt)) else None
     try {
     def output(name: String, header: Seq[String]): PrintWriter = { val p = writer(out, name, header); writers += p; p }
     val manifest = output("input_manifest.csv", Seq("kind", "path", "rows", "bytes", "sha256"))
@@ -266,10 +296,13 @@ object ReportingPass {
         val b = Bucket(v(0), v(1), v(2), v(3).toLongExact, v(4).toLongExact, v(5).toLongExact)
         if (b.movements > 0) movementOut.println(csv(Seq(current) ++ k ++ Seq(b.movement, b.movements)))
         if (b.balances > 0 || b.openings > 0) balanceOut.println(csv(Seq(current) ++ k ++ Seq(b.balance, b.balances, b.opening)))
-        val delta = b.balance - b.opening - b.movement
-        val ok = delta == 0 && b.balances > 0 && (b.movements > 0 || b.openings > 0)
-        if (!ok) failed += 1
-        recon.println(csv(Seq(current) ++ k ++ Seq(basis, b.movement, b.opening, b.balance, delta, if (ok) "PASS" else "FAIL", b.movements, b.balances)))
+        // ledgerOnly: no SJE movement is read, so there is nothing to reconcile here; the SJE-to-IL tie is in posting.
+        if (!ledgerOnly) {
+          val delta = b.balance - b.opening - b.movement
+          val ok = delta == 0 && b.balances > 0 && (b.movements > 0 || b.openings > 0)
+          if (!ok) failed += 1
+          recon.println(csv(Seq(current) ++ k ++ Seq(basis, b.movement, b.opening, b.balance, delta, if (ok) "PASS" else "FAIL", b.movements, b.balances)))
+        }
         Seq(("movement", b.movement, b.movements), ("balance", b.balance, b.balances)).foreach { case (side, amt, n) =>
           if (n > 0) cross.add(Seq(side, fiscalYear(k(13)).toString, k(3), k(4), k(7), k(9)), amt, BigDecimal(n))
         }
@@ -536,6 +569,18 @@ object ReportingPass {
                 case Some(m) => features.addExpandedBalance(record, m)
                 case None => features.add(record)
               }
+              if (ledgerOnly) {
+                val sides = ExpandedInstrumentLedger.sides(r)
+                buckets.add(dimsKey, BigDecimal(r(19)), 0, 0, sides.direct.n + sides.offset.n, 0, 0)
+                ledgerViews.foreach(_.add(current, r(2), event, dimsKey, sides))
+                mf.getOrElseUpdate(record.fy, new Features).addLedgerMovement(record, sides)
+                if (sides.direct.n > 0) {
+                  val k = Vector(record.fy.toString, record.event, dimsKey(9), dimsKey(3), dimsKey(4), dimsKey(5), record.contract)
+                  val directAbs = sides.direct.sumPos - sides.direct.sumNeg
+                  relationships.add(k, sides.direct.sum, BigDecimal(sides.direct.n), directAbs)
+                  val ek = (k(0), k(1), k(2)); eventAbs(ek) = eventAbs.getOrElse(ek, BigDecimal(0)) + directAbs
+                }
+              }
             case "opening" => buckets.add(dimsKey, 0, 0, amount, 0, 0, 1)
           }
           if (movement && flag == "D") {
@@ -553,6 +598,7 @@ object ReportingPass {
       }
       closeVendor(); buckets.close(); relationships.close(); spills.flush(); synthetic.foreach(_.close())
       partitionViews.foreach(_.finish())
+      ledgerViews.foreach(_.finish())
       // Flush cross-vendor summary accumulators to aim_summary.csv and aim_by_agency.csv
       summaryAcc.toVector.sortBy(k => (k._1._1, k._1._2, k._1._3)).foreach { case ((fy, ev, nc), sc) =>
         aimSummary.println(csv(Seq(fy, ev, nc, sc.amount, sc.vendorCount, sc.agencyCodes.size, sc.rows)))
@@ -599,6 +645,8 @@ object ReportingPass {
         "aim_residuals_rows" -> aimResidualsRows,
         "elapsed_seconds" -> ((System.nanoTime() - start) / 1e9)).foreach { case (k, v) => row(metrics, k, v) }
       partitionViews.foreach(_.metrics.foreach { case (k, v) => row(metrics, k, v) })
+      ledgerViews.foreach(_.metrics.foreach { case (k, v) => row(metrics, k, v) })
+      row(metrics, "ledger_only", ledgerOnly)
       writers.foreach(_.flush()); require(!writers.exists(_.checkError()), "Reporting output write failed")
       require(failed == 0, s"Reporting reconciliation failed at $failed posting keys")
       Files.write(new File(out, "EXTRACT_COMPLETE").toPath, s"${spills.chunks}\n".getBytes(StandardCharsets.UTF_8))

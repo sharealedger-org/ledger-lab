@@ -5,9 +5,9 @@
 #
 # Usage: bash scripts/test_unattended_relaunch.sh --work NEW_DIR
 #
-# One run is built, then relaunched stage by stage. After every relaunch that completes, the eight view files must equal
+# One run is built, then relaunched stage by stage. After every relaunch that completes, the six view files must equal
 # the original run's byte for byte (the data is deterministic: same fixture, same seed, same code).
-#   1  baseline reaches RUN_COMPLETE; its eight view files are saved
+#   1  baseline reaches RUN_COMPLETE; its six view files are saved
 #   2  must-fail: --relaunch report on a COMPLETE report is refused (needs --fresh true); RUN_COMPLETE is untouched
 #   3  --relaunch report --fresh true: RUN_COMPLETE, views equal, report receipt is new, the old one is set aside, extracts untouched
 #   4  post resume: one range's commit removed and post marked failed; --relaunch post keeps the committed ranges, reposts the
@@ -37,10 +37,10 @@ check() { if [[ "$1" == 0 ]]; then echo "PASS $2"; else echo "FAIL $2"; fail=1; 
 log() { echo "$(date '+%F %T') $*"; }
 run="$work/run"
 drive() { bash "${DRIVER:-$script_dir/run_unattended.sh}" --profile "$fixture/fixture.profile" --dataRoot "$fixture" --workRoot "$run" --identityMap "$identity" "$@"; }
-views_equal() {  # 8 view files equal the saved baseline
+views_equal() {  # 6 view files equal the saved baseline
   local n=0 same=0 f
   for f in "$work"/base_views/view_*.csv; do n=$((n + 1)); cmp -s "$f" "$run/report/run/$(basename "$f")" && same=$((same + 1)); done
-  [[ "$n" == 8 && "$same" == 8 ]]
+  [[ "$n" == 6 && "$same" == 6 ]]
 }
 has_prior() { compgen -G "$1.prior_*" >/dev/null; }
 
@@ -49,7 +49,7 @@ log "baseline run"
 drive > "$work/base.log" 2>&1; rc=$?
 [[ $rc == 0 && -f "$run/RUN_COMPLETE" ]]; check $? "1 baseline reached RUN_COMPLETE (rc=$rc)"
 mkdir "$work/base_views"; cp "$run"/report/run/view_*.csv "$work/base_views/"
-[[ "$(ls "$work/base_views" | wc -l | tr -d ' ')" == 8 ]]; check $? "1 eight view files saved"
+[[ "$(ls "$work/base_views" | wc -l | tr -d ' ')" == 6 ]]; check $? "1 six view files saved"
 ext_before="$(cd "$run/report/run/partitions" && find . -name EXTRACT_COMPLETE -exec cksum {} + | sort | cksum)"
 
 # 2. Refusal: report is COMPLETE and --fresh was not given.
@@ -62,7 +62,7 @@ grep -q "use --fresh true" "$work/r2.log"; check $? "2 the refusal says how to p
 log "relaunch report --fresh true"
 drive --relaunch report --fresh true > "$work/r3.log" 2>&1; rc=$?
 [[ $rc == 0 && -f "$run/RUN_COMPLETE" ]]; check $? "3 relaunch report reached RUN_COMPLETE (rc=$rc)"
-views_equal; check $? "3 eight view files equal the baseline"
+views_equal; check $? "3 six view files equal the baseline"
 has_prior "$run/stages/report/COMPLETE" && has_prior "$run/launch_receipt.txt" && has_prior "$run/RUN_COMPLETE"; check $? "3 old report receipt, launch receipt and RUN_COMPLETE set aside, not deleted"
 grep -q '^relaunch=report$' "$run/launch_receipt.txt"; check $? "3 the new launch receipt records relaunch=report"
 [[ "$(cd "$run/report/run/partitions" && find . -name EXTRACT_COMPLETE -exec cksum {} + | sort | cksum)" == "$ext_before" ]]; check $? "3 committed extracts were not touched"
@@ -75,7 +75,7 @@ rm -rf "$run/post/monthly/2"; printf 'failed rc=1\n' > "$run/post/monthly/STATUS
 drive --relaunch post > "$work/r4.log" 2>&1; rc=$?
 [[ $rc == 0 && -f "$run/RUN_COMPLETE" ]]; check $? "4 relaunch post reached RUN_COMPLETE (rc=$rc)"
 grep -q "range 0 already committed; kept" "$run/logs/post.log" && ! grep -q "range 2 already committed" "$run/logs/post.log"; check $? "4 committed ranges kept, range 2 reposted"
-views_equal; check $? "4 eight view files equal the baseline"
+views_equal; check $? "4 six view files equal the baseline"
 [[ -f "$run/stages/extract/COMPLETE" && -f "$run/stages/report/COMPLETE" ]] && has_prior "$run/stages/extract/COMPLETE"; check $? "4 extract and report ran again (new receipts, old ones set aside)"
 
 # 5. Extract resume: committed partitions are kept.
@@ -85,7 +85,7 @@ printf 'FAILED rc=1\n' > "$run/report/run.attempt/FAILED"
 drive --relaunch extract > "$work/r5.log" 2>&1; rc=$?
 [[ $rc == 0 && -f "$run/RUN_COMPLETE" ]]; check $? "5 relaunch extract reached RUN_COMPLETE (rc=$rc)"
 grep -q "kept committed extract 0" "$run/logs/extract.log" && ! grep -q "kept committed extract 1" "$run/logs/extract.log"; check $? "5 committed partitions kept, partition 1 rerun"
-views_equal; check $? "5 eight view files equal the baseline"
+views_equal; check $? "5 six view files equal the baseline"
 
 # 6. SJE relaunch for one year: prep only, then enrich and prep.
 log "relaunch sje --only 04"
@@ -124,7 +124,7 @@ DRIVER="$fake/scripts/run_unattended.sh" drive --relaunch report --fresh true > 
 log "recover with --relaunch report"
 drive --relaunch report > "$work/r8b.log" 2>&1; rc=$?
 [[ $rc == 0 && -f "$run/RUN_COMPLETE" ]]; check $? "8 recovery reached RUN_COMPLETE (rc=$rc)"
-views_equal; check $? "8 recovery: eight view files equal the baseline"
+views_equal; check $? "8 recovery: six view files equal the baseline"
 compgen -G "$run/fail/*.fail.prior_*" >/dev/null && ! compgen -G "$run/fail/*.fail" >/dev/null; check $? "8 recovery: the failed attempt's fail markers are set aside"
 has_prior "$run/stages/report/FAILED"; check $? "8 recovery: the FAILED receipt is kept as evidence"
 

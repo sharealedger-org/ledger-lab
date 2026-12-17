@@ -10,8 +10,11 @@
 # Assertions (each prints PASS or FAIL; any FAIL exits non-zero):
 #   1  the driver reaches RUN_COMPLETE with rc 0
 #   2  from admission receipts: >=2 prep jobs, >=2 posting jobs and >=2 extracts ran at the same instant
-#   3  the eight view files equal a single-JVM 5v (CKBViews) run over the same committed inputs, byte for byte
-#      (A, C, D, F, G reduced from partials; B, E, R concatenated), including F and G prior-year and first-time columns
+#   3  day-one flow: the driver writes six view files (A B C D F G, none of E or R), the extract read no SJE and wrote no
+#      movement_source_detail, posting wrote no monthly_close.csv or latest_close.csv and printed SJE_IL_TIE status=PASS.
+#      The six files are then compared with a single-JVM SJE-fed 5v over the same inputs. The number that differ is REPORTED,
+#      not asserted (owner decision 2026-12-16: the month comes from the ledger period; negative lines make C min and F stddev
+#      inexact; see tracks/D-experiment/DAY_ONE_FLOW_SPEC_20261216.md section 5).
 #   4  F has prior-year columns filled in for at least two fiscal years and a first-time count in the first year
 #   5  pass_plan_observed.csv exists with a row for prep, monthly_ipid, extract, view and reduce
 #   7  enrichment fixture through the driver: RUN_COMPLETE, all controls PASS, generated parties in the crosswalk
@@ -65,18 +68,34 @@ for g in prep monthly_ipid extract; do
   v="$(maxc "$g")"; [[ "${v:-0}" -ge 2 ]]; check $? "2 $g concurrency >= 2 (observed ${v:-none})"
 done
 
-# 3. Equivalence to a single-JVM extract over the same committed inputs.
+# 3. Day-one flow structure, then comparison with the SJE-fed single-JVM reference.
+rep="$ok/report/run"
+nviews="$(ls "$rep"/view_*.csv 2>/dev/null | wc -l | tr -d ' ')"
+[[ "$nviews" == 6 && ! -e "$rep/view_vendor_year_events.csv" && ! -e "$rep/view_vendor_event_records.csv" ]]; check $? "3 six view files, no View E or event records ($nviews)"
+done_views=0; for v in A B C D F G; do [[ -s "$rep/VIEW_${v}_COMPLETE" ]] && done_views=$((done_views + 1)); done
+[[ "$done_views" == 6 && ! -e "$rep/VIEW_E_COMPLETE" && ! -e "$rep/VIEW_R_COMPLETE" ]]; check $? "3 VIEW_A B C D F G _COMPLETE committed, not E or R ($done_views)"
+[[ -z "$(find "$ok/post" \( -name monthly_close.csv -o -name latest_close.csv \) 2>/dev/null)" ]]; check $? "3 posting wrote no monthly_close.csv or latest_close.csv"
+tie_pass="$(cat "$ok"/post/monthly/*.log 2>/dev/null | grep -c '^SJE_IL_TIE.*status=PASS$')"
+tie_all="$(cat "$ok"/post/monthly/*.log 2>/dev/null | grep -c '^SJE_IL_TIE')"
+[[ "$tie_pass" -ge 1 && "$tie_pass" == "$tie_all" ]]; check $? "3 posting SJE_IL_TIE: $tie_pass PASS of $tie_all"
+[[ -z "$(find "$rep" -name movement_source_detail.csv* 2>/dev/null)" ]]; check $? "3 no row-level movement_source_detail.csv"
+! cat "$rep"/partitions/*/input_manifest.csv 2>/dev/null | grep -q '^movement,'; check $? "3 no extract opened an SJE (movement) input"
 all_inputs="$(awk -F'\t' '{print $2}' "$ok/report/run/ipid_input_plan.tsv" | paste -sd, -)"
-log "single-JVM reference 5v"
+log "single-JVM reference 5v (SJE-fed, for comparison only)"
 (cd "$repo/02-foundation/va_pipeline" && java -Xms256m -Xmx2048m -cp "$VA_PIPELINE_CLASSPATH" org.universalledger.foundation.va.ledger.LedgerApp \
   --step 5v --inPaths "$all_inputs" --outPath "$work/single_ref" --ilLayout expanded --refPath "$data") > "$work/single_ref.log" 2>&1
 [[ -s "$work/single_ref/view_agency_year_events.csv" ]]; check $? "3 single-JVM reference produced the views"
+views="view_monthly_order_volume view_vendor_year_survival view_agency_year_commodity_mix view_agency_year_payment_totals view_agency_year_events view_agency_class_year_mix"
 same=0; names=0
-for f in "$work"/single_ref/view_*.csv; do
-  n="$(basename "$f")"; names=$((names + 1))
-  if cmp -s "$f" "$ok/report/run/$n"; then same=$((same + 1)); else echo "  differs: $n"; fi
+echo "view,sje_fed_rows,ledger_rows,rows_only_in_ledger_view" > "$work/view_comparison.csv"
+for n in $views; do
+  names=$((names + 1))
+  cmp -s "$work/single_ref/$n.csv" "$rep/$n.csv" && same=$((same + 1))
+  echo "$n,$(( $(wc -l < "$work/single_ref/$n.csv") - 1 )),$(( $(wc -l < "$rep/$n.csv") - 1 )),$(diff "$work/single_ref/$n.csv" "$rep/$n.csv" | grep -c '^>')" >> "$work/view_comparison.csv"
 done
-[[ "$names" == 8 && "$same" == 8 ]]; check $? "3 eight view files equal the single JVM byte for byte ($same of $names)"
+echo "INFO six views: $same of $names equal the SJE-fed single JVM byte for byte (reported, not asserted)"
+cat "$work/view_comparison.csv"
+cat "$rep"/partitions/*/view_control.csv 2>/dev/null | awk -F, '$1 ~ /^ledger_/ {a[$1]+=$2} END {for (k in a) print "INFO " k "=" a[k]}'
 
 # 4. F carries prior-year and first-time columns across year boundaries.
 f_file="$ok/report/run/view_agency_year_events.csv"

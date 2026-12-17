@@ -627,7 +627,7 @@ $(if [[ -n "${VA_REPORT_RUN:-}" || -d "$report_dir" || -d "$report_dir.attempt" 
     section_timeline_block extract-detail 'Extract' extract "$tl" "$tl_details" \
       'One process per IPID range, each reading that range&rsquo;s posted months for every fiscal year in the window. At most the lane count run at once. Rows are drawn from the launch receipt before they start. The bar is drawn on the same time axis as the Reporting section.'
     section_timeline_block reporting-detail 'Reporting (views and reduce)' reporting "$tl" "$tl_details" \
-      'The eight views (5w, A to G and R) and the cross-vendor reduce (5r) are separate processes. They start together when all extracts commit and run under the shared job-slot admission, so a start time includes any wait for a slot.'
+      'The views (5w: A, B, C, D, F and G in the day-one flow; E and R only in an earlier run) and the cross-vendor reduce (5r) are separate processes. They start together when all extracts commit and run under the shared job-slot admission, so a start time includes any wait for a slot.'
   else
     printf '<section aria-labelledby="reporting-heading"><h2 id="reporting-heading">Reporting</h2><table>\n'
     printf '<thead><tr><th scope="col">Process</th><th scope="col">Status</th><th scope="col">Partial sort</th><th scope="col">Elapsed</th><th scope="col">Details</th></tr></thead><tbody>\n'
