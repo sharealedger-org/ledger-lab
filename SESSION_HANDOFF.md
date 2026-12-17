@@ -1,4 +1,47 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 08:44 AZT (UTC−07:00) — Bob: Mode 2 (Learn), planning only: Encoding test simplified; cloud GPU configuration proposed; owner investigating the account
+
+**Mode: mode 2 (Learn).** Nothing was built, run or written to the repo except this entry. Read: `RESEARCH_ORIENTATION.md`, `STATUS.md`, this handoff and `tracks/D-experiment/STATUS.md` (top entries), `docs/AIM_VIEW_CONTRACT.md`, `docs/MILM_ENCODING_PLAN.md`, the committed view files under `enriched_full_20261216_r2/report/run/`, and IBM Cloud documentation. **Leak (reported, not used):** a `grep` over `docs/` returned `docs/AIM_RUN_PLAN.md` lines 258 to 297 (a closed file). The lines were timing and sizing for the 2026-12-09 pilots, plus a remark that a 0.6B LoRA decoder was a poor fit. I saw no planted mechanism, effect size, pair rule or wording group, and I did not open the file. A strict reading of the one-mode rule would move protocol writing to a fresh session; the owner has not ruled on this.
+
+**Owner direction, 2026-12-17 (`owner`).**
+- Simplify: encode the IL substrate in a few ways and ask simple questions that show whether the encoding kept the information. Committed views may be used; produce something easier if needed.
+- Python is approved for rendering view rows to the arms and for model training and scoring (post-engine; nothing financial moves into Python).
+- Do both questions below.
+- The 2026-12-09 results are meaningless and are not a baseline. No laptop work: it proves nothing. Use cloud compute for all portions. The repository is public, so there is no data-handling issue.
+- The owner is investigating the IBM Cloud account.
+
+**Proposed questions (`inferred`, not yet frozen).** Each is yes/no and its answer comes from view columns only, so no truth file is involved.
+1. *Reading check:* did agency X's total in fiscal year Y rise from the prior year? Source: `view_agency_year_events.csv` (`total_amount`, `prior_year_total`). The Q shuffle should drop accuracy to chance if numbers are read.
+2. *Survival check:* does vendor V appear next fiscal year? Source: `view_vendor_year_survival.csv` (`present_next_year`).
+Both cost the same to train and test per step; question 1 is cheaper to design, not to run. My earlier claim that it was much cheaper to run was wrong.
+
+**Arms (unchanged, `MILM_STRUCTURAL_LOSS_DESIGN.md` §8.1).** P prose, T labelled tuples with numbers as text, N native typed numbers, Q number shuffle at test time. Held fixed: rows, split, task.
+
+**Observations on the committed views (`observed`, not investigated).**
+1. FY2009 has no rows (2008/07 to 2009/06 absent). The owner says there were no POs in 2009, so this is accurate. **Still unexplained:** FY2008 vendor-years show `present_next_year=1` for 12,410 of 15,240, which does not fit an empty FY2009. Do not use FY2008 or FY2009 labels for question 2 until a mode 1 session explains how the label is computed.
+2. FY2016 labels are all 0 (nothing after it). FY2002 to FY2005 are small or partial (1,380 / 87 / 296 vendor-years for FY2003 to FY2005). Usable range for question 2 is about FY2006 to FY2015 excluding the FY2008/FY2009 issue. These counts are mine (month-to-fiscal-year mapping done in a one-off `awk`), not a committed output.
+3. Agency strings contain junk in `view_agency_year_events.csv`: 48 non-numeric names over 40 characters, for example `$2 535.00; 3/28/07  3/30/07 System Engineering 009345`. Prose and tuple arms would carry that text. Needs a filter rule or an owner decision before rendering. 380 distinct agency strings in view F.
+
+**Cloud configuration (`inferred`; the IBM docs available to me gave no prices and no plain-VPC GPU profile list).** From IBM Cloud Kubernetes Service release notes, VPC `gx3` worker flavors: `gx3.16x80x1L4` (1 L4), `gx3.32x160x2L4` (2 L4), `gx3.64x320x4L4` (4 L4), L40 flavors (sizes not given), `gx3d.160x1792.8h100` (8 H100). H200, V100 and A100 are allowlist-only. Bare metal servers can carry NVIDIA GPUs (GPU in the Features column; install drivers yourself). watsonx.ai Tuning Studio supports LoRA only for `granite-3-1-8b-base` and `llama-3-1-8b` (Dallas and Frankfurt) and QLoRA for `llama-3-1-70b-gptq`. Whether plain VPC GPU virtual servers use the same profile names is unchecked. Verify names and prices in the catalog.
+
+**Design recommendations for the best paper result (`inferred`).**
+1. **One learner for every arm.** Make N a native-number input to the same language model, not gradient boosting, so a gap is an encoding gap and not a learner gap (`MILM_ENCODING_PLAN.md` learner-confound risk). Needs custom model code.
+2. **All rows in every arm.** No smaller row set for prose.
+3. **Two model sizes from one family** (for example Qwen3 0.6B and 8B; Granite 8B is the IBM option). Report whether the P/T/N ordering holds across sizes.
+4. **Keep the frozen-protocol controls:** learnability check first, 3 seeds, paired bootstrap clustered by vendor, Q shuffle, written predictions and thresholds with a timestamp before any score is read.
+5. **Raw GPUs, not Tuning Studio**, because Tuning Studio cannot give a custom native-number input.
+6. **Size from a measurement.** Rent one GPU for the learnability check to measure seconds per step and whether each arm learns, then size the larger node. The grid is 3 arms × 3 seeds × 2 questions = 18 runs per model size, each fitting one GPU; an 8-GPU node runs it in about three waves (arithmetic, not a measurement). No cloud time figure exists yet; the 2026-12-09 laptop timings (about 16 and 49 seconds per step) were on a 4-CPU laptop and do not transfer.
+
+**Open decisions for the owner.**
+- Same-model N design (item 1) and the model family and sizes.
+- Which account, region and instance, after investigation; the first rental is the learnability check only.
+- Whether this session's `AIM_RUN_PLAN.md` leak means protocol writing moves to a fresh mode 2 session.
+- Agency-name filtering rule; and a mode 1 trace of how `present_next_year` is computed (FY2008 label).
+- Confirm the plan page `MILM_ENCODING_PLAN.md` decisions it still lists as open (event-sequence option, wording trap, task) are superseded by the simplification above, or restate them.
+
+**Not done.** No protocol document was written (the write was interrupted and nothing was saved). No Python was written. No instance was provisioned. `docs/MILM_ENCODING_PLAN.md` and the track page were not updated.
+
+
 ## 2026-12-17 05:41 AZT (UTC−07:00) — Bob: Mode 1 (Build): interactive IL pivot recorded in MILM_DESIGN as a possible research path
 
 **Mode: mode 1 (Build).** Documentation only. Read `MILM_DESIGN.md`, `MILM_SUBSTRATE_CLOSEOUT.md`, `MILM_ENCODING_DATA_DESIGN.md` and most of `MILM_STRUCTURAL_LOSS_DESIGN.md` (§1 to 8.2, 8.9.2, 9, 10; not 8.3 to 8.9.1). No closed AIM file opened.

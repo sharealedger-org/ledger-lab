@@ -1,4 +1,7 @@
 # Track D: Primary research experiment
+**2026-12-17 08:44 AZT — Mode 2 (Learn), planning only: Encoding test simplified; cloud GPU configuration proposed.** Bob, with the owner. Encode the IL in arms P, T, N and Q and ask two yes/no questions answered from committed view columns (agency-year total rose; vendor present next year). Python and cloud compute approved in principle; the owner is investigating the IBM Cloud account. Nothing built, run or provisioned; no protocol frozen. Open: model family and sizes, same-model N design, agency-name filtering, and how `present_next_year` is computed for FY2008. A closed-file leak (`AIM_RUN_PLAN.md` timing lines, no mechanism content) is reported in the [handoff](../../SESSION_HANDOFF.md).
+
+
 
 **2026-12-16 22:45:30 AZT — Mode 1 (Build): posting COMPLETE on Virginia; extract relaunched after an input-bound fix.** Bob, with the owner. 8 of 8 ranges posted, 1,344 `SJE_IL_TIE` lines all PASS, no close files, 208 GiB free. First extract failed on `Input handle bound exceeded: 168 > 128` (fixture has 56 inputs per range, so no test reached it); `--maxInputs` now sized from the plan (`16383e1`); `--relaunch extract` running (PID 22937). Views, inexact-cell counts and month shift not yet measured. See the [handoff](../../SESSION_HANDOFF.md).
 
