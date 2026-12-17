@@ -1,4 +1,10 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 05:43 AZT (UTC−07:00) — Bob: Mode 1 (Build): interactive IL pivot recorded in MILM_DESIGN as a possible research path
+
+**Mode: mode 1 (Build).** Documentation only. Read `MILM_DESIGN.md`, `MILM_SUBSTRATE_CLOSEOUT.md`, `MILM_ENCODING_DATA_DESIGN.md` and most of `MILM_STRUCTURAL_LOSS_DESIGN.md` (§1 to 8.2, 8.9.2, 9, 10; not 8.3 to 8.9.1). No closed AIM file opened.
+
+**Owner idea (recorded, not approved, nothing built).** MILM needs an interactive component that runs a pivot from the chosen labels and metrics over the IL and feeds the result into a new score; the IL would have to be made interactive. Added as open-work item 13 and a new section, "Interactive IL pivot as a scorer input", in [`docs/MILM_DESIGN.md`](docs/MILM_DESIGN.md). It lists the loop, the serving, CAR-cut, contract, exactness and provenance requirements, the candidate scores (resolution over CAR attributes, prediction-failure against the parent cell, a learned scorer last), and the mode boundary: the pivot service is mode 1 and the score is mode 2. A service that rereads full `LDGR` per request would add a physical pass and needs owner approval. I have not checked what views A to G carry for CAR cuts.
+
 ## 2026-12-17 05:29 AZT (UTC−07:00) — Bob: Mode 1 (Build): enriched_full_20261216_r2 extract, report, controls and evidence COMPLETE; outputs read (not analysed)
 
 **Mode: mode 1 (Build).** No generator, enrichment source, truth sidecar or restricted file opened. This entry follows the 05:16 entry below, which said the extract run had not been read.
