@@ -119,7 +119,11 @@ if [[ "${VA_LEDGER_ONLY:-false}" == true ]]; then
   [[ -n "${VA_VENDOR_VIEWS_PARTIAL_KEYS:-}" ]] || { echo "VA_LEDGER_ONLY needs VA_VENDOR_VIEWS_PARTIAL_KEYS" >&2; exit 1; }
   # Synthetic reclass histories are an SJE-derived CCP output; the day-one flow does not read them.
   synthetic_args=()
-  source_args=(--ledgerOnly true)
+  # One LDGR per month per range (168 for 14 fiscal years) exceeds ReportingPass's default 128-handle bound. Size the bound
+  # from the plan (largest input list plus 8 reference files); it stays a bound and fails loudly if the plan outgrows it.
+  max_inputs=$(awk -F'\t' '{n = split($2, a, ","); if (n > m) m = n} END {print m + 8}' "$plan")
+  [[ "$max_inputs" =~ ^[1-9][0-9]*$ ]] || { echo "Cannot size --maxInputs from $plan" >&2; exit 1; }
+  source_args=(--ledgerOnly true --maxInputs "$max_inputs")
 fi
 exec bash "$script_dir/run_reporting.sh" --partitionPlan "$plan" --lanes "$lanes" --phase "$phase" \
   --outPath "$out" --refPath "$refs" --maxFeatureKeys 600000 "${source_args[@]}" \
