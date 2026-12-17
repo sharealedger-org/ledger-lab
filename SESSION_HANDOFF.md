@@ -1,5 +1,5 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
-## 2026-12-17 05:43 AZT (UTC−07:00) — Bob: Mode 1 (Build): interactive IL pivot recorded in MILM_DESIGN as a possible research path
+## 2026-12-17 05:41 AZT (UTC−07:00) — Bob: Mode 1 (Build): interactive IL pivot recorded in MILM_DESIGN as a possible research path
 
 **Mode: mode 1 (Build).** Documentation only. Read `MILM_DESIGN.md`, `MILM_SUBSTRATE_CLOSEOUT.md`, `MILM_ENCODING_DATA_DESIGN.md` and most of `MILM_STRUCTURAL_LOSS_DESIGN.md` (§1 to 8.2, 8.9.2, 9, 10; not 8.3 to 8.9.1). No closed AIM file opened.
 
