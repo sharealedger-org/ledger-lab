@@ -1,4 +1,16 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-17 05:29 AZT (UTC−07:00) — Bob: Mode 1 (Build): enriched_full_20261216_r2 extract, report, controls and evidence COMPLETE; outputs read (not analysed)
+
+**Mode: mode 1 (Build).** No generator, enrichment source, truth sidecar or restricted file opened. This entry follows the 05:16 entry below, which said the extract run had not been read.
+
+**Run state (`observed`).** `RUN_STATUS=complete`; stages `extract` (done 23:27:56 AZT), `controls` and `evidence` (23:28:53) all `rc=0`; commit `16383e1`, same profile hash. `controls.log`: `controls PASS: 8 extracts, 6 views, REPORT_COMPLETE`. Six `VIEW_<v>_COMPLETE` files (A, B, C, D, F, G), no E or R. `fail/` holds only `*.prior_*` files. Wall: extract 2,879 s (4 concurrent, 42,608,715 ledger rows read, 1.35 GB spill, peak RSS 2.25 GB); views 43 s; reduce 44 s (one merge pass, 61 sort runs, 1,555,274 output rows). Free disk 175 GiB; `report` 30 GB, `post` 117 GB.
+
+**Contract checks (`observed`).** Every partition's `input_manifest.csv` has 5 reference and 168 `balance` rows and **no movement rows** (all 8 partitions). Views A, C, F and G report the same total, 63,985,516,370.40 (same value to the digit); B reports no total; D reports 1,927,489,913,577.01. I did not recompute any of these independently.
+
+**Inexact-measure counts, first Virginia values (`observed`, summed over 8 partitions):** `ledger_rows_read` 42,608,715; `ledger_inexact_sides` 88,234 (0.21% of rows); `ledger_inexact_lines` 162,223; `ledger_negative_commitment_lines_excluded` 15,110,543. Per-partition values are in each `partitions/<i>/view_control.csv`. Whether the inexact C `min_order_amount` and F `stddev_line_amount` cells are acceptable at this rate is the owner's decision; I have not changed the measure set.
+
+**Not done:** `logs/evidence.log` printed nothing under `tail`; I did not open `evidence_kept/` beyond a listing. I did not compare elapsed time and disk with `DAY_ONE_RUN_PREP_20261216.md`, and did not check the six views against the contract column by column.
+
 ## 2026-12-17 05:16 AZT (UTC−07:00) — Bob: Mode 1 (Build): pivot-theorem fixture built and run; extract run found COMPLETE and not yet read
 
 **Mode: mode 1 (Build).** No generator, enrichment source, truth sidecar or restricted file opened. Written in a separate session from the 22:45 entry below.
