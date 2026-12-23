@@ -133,7 +133,8 @@ def main(argv=None):
     tok.add_special_tokens({"additional_special_tokens": [enc.NUM_TOKEN]})
     num_id = tok.convert_tokens_to_ids(enc.NUM_TOKEN)
 
-    kw = {"num_labels": 2, "torch_dtype": torch.bfloat16}
+    # bf16 on GPU; float32 on CPU (this CPU has no native bf16, so bf16 would be emulated and slow)
+    kw = {"num_labels": 2, "torch_dtype": torch.bfloat16 if dev == "cuda" else torch.float32}
     if a.load4bit:
         from transformers import BitsAndBytesConfig
         kw["quantization_config"] = BitsAndBytesConfig(
