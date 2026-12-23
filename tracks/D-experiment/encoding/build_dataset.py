@@ -163,6 +163,56 @@ def build_q2(path, counts):
     return out
 
 
+def build_q3(path, counts):
+    agg = {}
+    with open(path, newline="", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            counts["q3_input_rows"] += 1
+            agency = r["agency"]
+            if junk_agency(agency):
+                counts["q3_drop_junk_agency"] += 1
+                continue
+            cls = r["nigp_class_3digit"]
+            if not cls.isdigit():
+                counts["q3_drop_bad_class"] += 1
+                continue
+            fy = int(r["fiscal_year"])
+            k = (agency, cls, fy)
+            a = agg.get(k)
+            if a is None:
+                a = agg[k] = {"total": 0.0, "events": 0, "vendors": 0}
+            a["total"] += float(r["total_amount"])
+            a["events"] += int(r["event_count"])
+            a["vendors"] = max(a["vendors"], int(r["active_vendor_count"]))
+    fys = {fy for (_, _, fy) in agg}
+    counts["q3_keys"] = len(agg)
+    out = []
+    for (agency, cls, fy), a in agg.items():
+        if fy < MIN_FY:
+            counts["q3_drop_before_min_fy"] += 1
+            continue
+        if (fy + 1) not in fys:
+            counts["q3_drop_no_next_year_in_corpus"] += 1
+            continue
+        prev = agg.get((agency, cls, fy - 1))
+        out.append({
+            "row_id": "q3-%s-%s-%d" % (hashlib.sha1(agency.encode()).hexdigest()[:8], cls, fy),
+            "cluster": agency,
+            "split": split_of(fy),
+            "fy": fy,
+            "agency": agency,
+            "nigp_class": int(cls),
+            "total": cents(a["total"]),
+            "events": a["events"],
+            "active_vendors": a["vendors"],
+            "prior_total": "" if prev is None else cents(prev["total"]),
+            "prior_events": "" if prev is None else prev["events"],
+            "prior_active_vendors": "" if prev is None else prev["vendors"],
+            "label": 1 if (agency, cls, fy + 1) in agg else 0,
+        })
+    return out
+
+
 def write_csv(path, rows):
     with open(path, "w", newline="", encoding="utf-8") as f:
         w = csv.DictWriter(f, fieldnames=list(rows[0].keys()))
@@ -187,17 +237,25 @@ def main(argv=None):
     os.makedirs(a.out, exist_ok=True)
     f1 = os.path.join(a.viewDir, "view_agency_year_events.csv")
     f2 = os.path.join(a.viewDir, "view_vendor_year_survival.csv")
+    f3 = os.path.join(a.viewDir, "view_agency_class_year_mix.csv")
     counts = defaultdict(int)
     q1, q2 = build_q1(f1, counts), build_q2(f2, counts)
     write_csv(os.path.join(a.out, "q1.csv"), q1)
     write_csv(os.path.join(a.out, "q2.csv"), q2)
+    inputs = {os.path.basename(f1): sha256(f1), os.path.basename(f2): sha256(f2)}
     manifest = {
         "run_identity": a.run,
-        "inputs": {os.path.basename(f1): sha256(f1), os.path.basename(f2): sha256(f2)},
+        "inputs": inputs,
         "min_fy": MIN_FY, "splits": SPLITS, "splits_status": "proposed, not frozen",
         "counts": dict(counts),
         "q1": summarize(q1), "q2": summarize(q2),
     }
+    if os.path.exists(f3):
+        q3 = build_q3(f3, counts)
+        write_csv(os.path.join(a.out, "q3.csv"), q3)
+        inputs[os.path.basename(f3)] = sha256(f3)
+        manifest["counts"] = dict(counts)
+        manifest["q3"] = summarize(q3)
     json.dump(manifest, open(os.path.join(a.out, "manifest.json"), "w"), indent=2)
     print(json.dumps(manifest, indent=2))
 

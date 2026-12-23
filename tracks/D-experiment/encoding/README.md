@@ -1,6 +1,6 @@
 # Encoding test: code and Stage 1 runbook
 
-**Status (2026-12-17):** prepared, not run on a GPU. Mode 2 work: it reads only committed view CSVs, never generator or truth files. Python is approved for this (owner, 2026-12-17; post-engine, no financial logic).
+**Status (2026-12-23):** Stage 1 CPU (`0.6B`) passed all 6 runs (`T`, `N`, `P` on `q1`, `q2`). Pivoted the unattended Mac run to the **Pretrained vs. Blank-slate ("See Spot Run")** test on `q1` and `q3` (`see_spot_run_cpu.sh`, running unattended). Mode 2 work: reads only committed view CSVs, never generator or truth files. Python is approved for this (owner, 2026-12-17; post-engine, no financial logic).
 
 ## What is here
 
@@ -13,13 +13,16 @@
 | `setup_instance.sh`, `requirements.txt` | One-time instance setup and receipts. |
 | `stage1.sh` | Smoke test, then one short run per arm, question and model size (300 steps; test split not scored). |
 | `analyze.py`, `test_analyze.py` | `gate` (Stage 1 learnability from validation) and `contrast` (Stage 2 cluster-bootstrap contrasts and Q-shuffle drop). No accept/reject call. |
-| `grid.sh` | Stage 2 runner for the 36-run grid. Dry run lists the jobs. **Not approved to run**; needs Stage 1 measurements and a frozen protocol. |
+| `grid.sh` | Stage 2 runner for the 36-run grid (cloud GPU). Dry run lists the jobs. **Not approved to run**; needs Stage 1 measurements and a frozen protocol. |
+| `stage1_cpu.sh`, `stage2_cpu.sh` | CPU-only `0.6B` runners for Stage 1 and Stage 2 (`P/T/N`). Stage 1 passed all 6 runs on 2026-12-23; Stage 2 was superseded by `see_spot_run_cpu.sh`. |
+| `see_spot_run_cpu.sh` | CPU-only 24-run **Pretrained vs. Blank-slate (`--noPretrain`)** runner on `q1` and `q3` (`T` and `P`, 3 seeds, `EVAL_ROWS=4000`). |
 | `PROTOCOL_DRAFT.md` | Draft protocol with the owner decisions marked. Not frozen. |
 
 ## Questions (proposed, to be frozen in the written protocol)
 
-- **q1:** did the agency's total this fiscal year exceed the prior year's? Answer comes from `view_agency_year_events.csv`.
+- **q1:** did the agency's total this fiscal year exceed the prior year's? Answer comes from `view_agency_year_events.csv` (includes real `agency` names).
 - **q2:** does the vendor have rows in the next fiscal year? Derived from the vendor rows in `view_vendor_year_survival.csv`. The view's own `present_next_year` column is not used as the label: on the current run it behaves as "any later fiscal year", not "next fiscal year" (see `PROTOCOL_DRAFT.md` §2).
+- **q3:** does the agency still buy this commodity class (`nigp_class_3digit`) in the next fiscal year? Derived from `view_agency_class_year_mix.csv` (includes real `agency` names; train `96,637` / val `21,407` / test `43,522`).
 
 ## Arms
 

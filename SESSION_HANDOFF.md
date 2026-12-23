@@ -1,4 +1,24 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-23 14:22:49 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Stage 1 CPU passed; pivoted unattended Mac run to Pretrained vs. Blank-slate ("See Spot Run") on `q1` and `q3`
+
+**Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Read `tracks/D-experiment/encoding/` files, `docs/AIM_TWO_TESTS_AND_CCP_SEPARATION.md`, `docs/tds-evidence/paper-2-rev1-ledger-lab/01-three-model-experiment-design.md`, and committed view headers under `~/workspace/va_fresh_root/enriched_full_20261216_r2/report/run/`.
+
+**Stage 1 CPU (`0.6B`) results (`observed`, `~/enc-stage1/gate/gate.csv`).** All 6 runs (`stage1_cpu.sh`) completed `rc=0` and passed all three `analyze.py gate` checks (`loss_falls=True`, `beats_base=True`, `numbers_matter=True`):
+- `q2` (`77,529` train, `1,000` val): `P` AUC `0.7980` (`q_shuf 0.5455`, `16.57s/step`), `N` AUC `0.7909` (`q_shuf 0.5128`, `9.95s/step`), `T` AUC `0.7855` (`q_shuf 0.5396`, `12.08s/step`).
+- `q1` (`821` train, `201` val): `T` AUC `1.0000` (`q_shuf 0.5368`, `12.18s/step`), `P` AUC `1.0000` (`q_shuf 0.5443`, `13.73s/step`), `N` AUC `0.5739` (`q_shuf 0.5461`, `6.67s/step`, small-sample cold-start of `NumEnc`).
+
+**Pivot (`owner`, 2026-12-23):** Because the primary "See Spot Run" question is whether internet pretraining on text/labels contaminates business predictions (rather than numeric encoding alone), stopped the `P/T/N` Stage 2 run (`PID 6610`, which had just started `small_q1_P_s1`) and pivoted the 2.5-day unattended Mac window to **Pretrained vs. Blank-slate (`--noPretrain`)**.
+
+**Built (`observed`):**
+- `build_dataset.py`: added optional `q3.csv` from `view_agency_class_year_mix.csv` (`96,637` train / `21,407` val / `43,522` test, real `agency` names + `nigp_class_3digit`, dropping `'ERR'` classes).
+- `encodings_lab.py`: added `Q3_FIELDS` and `shuffle_text()` (`agency` permutation with numbers fixed).
+- `train.py`: added `q3`, `--noPretrain` (`--scratchLayers`, `--scratchHidden`, full weights without LoRA), and `val_text_shuffle` / `test_text_shuffle` (`predictions_text_q.csv`).
+- `stage2_cpu.sh` (retained for `P/T/N` if needed later) and `see_spot_run_cpu.sh` (24-run Pretrained `0.6B` vs. Blank-slate `4L/512d` on `q1` and `q3`, arms `T` and `P`, 3 seeds, `EVAL_ROWS=4000`, ~1.8 days).
+- **Verified:** 21 unit tests pass (`0.767s`); `build_dataset.py` rebuilt `~/enc-data`; 5-step `--noPretrain` smoke test on `q3` passed (`1.60s/step`); `see_spot_run_cpu.sh` `DRY_RUN=1` listed 24 jobs.
+
+**Launched:** `caffeinate -i bash tracks/D-experiment/encoding/see_spot_run_cpu.sh ~/enc-data ~/enc-seespot ~/enc-venv/bin/python` (`PID 17305`). Monitor with `cat ~/enc-seespot/status.txt`.
+
+
 ## 2026-12-23 05:30 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Stage 1 learnability started on the Intel Mac CPU (0.6B only); branch `milm-encoding-local`
 
 **Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Read `RESEARCH_ORIENTATION.md`, `STATUS.md`, this handoff, and the files in `tracks/D-experiment/encoding/`. The timestamp is approximate; I did not read the clock in `America/Phoenix`.

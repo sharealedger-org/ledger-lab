@@ -1,6 +1,8 @@
 # Encoding test: protocol DRAFT (not frozen)
 
-**2026-12-17 AZT — Bob, mode 2 (Learn). Status: DRAFT. Nothing here is frozen, and no score may be read against it.** The open decisions are marked **[OWNER]**. This file fixes nothing until the owner replaces this line with a freeze statement, a timestamp and the hash of the data manifest. Sources: committed view CSVs, `docs/AIM_VIEW_CONTRACT.md` and the code in this directory only. No generator, truth or restricted file was read for it.
+**2026-12-17 AZT (updated 2026-12-23 AZT) — Bob, mode 2 (Learn). Status: DRAFT. Nothing here is frozen, and no score may be read against it.** The open decisions are marked **[OWNER]**. This file fixes nothing until the owner replaces this line with a freeze statement, a timestamp and the hash of the data manifest. Sources: committed view CSVs, `docs/AIM_VIEW_CONTRACT.md` and the code in this directory only. No generator, truth or restricted file was read for it.
+
+> **2026-12-23 Pivot Note (owner decision, Mac-only run):** Because no cloud GPU environment is available yet and the primary "See Spot Run" question is whether internet pretraining on text/labels contaminates business predictions, the 2.5-day unattended Mac run was pivoted from `P/T/N` on `q1`/`q2` (`stage2_cpu.sh`) to **Pretrained (`Qwen3-0.6B-Base`) vs. Blank-slate (`--noPretrain --scratchLayers 4 --scratchHidden 512`)** on `q1` and `q3` (`view_agency_class_year_mix.csv`, which carries real English `agency` names), scoring both `Q_num` (number shuffle) and `Q_text` (`agency` name shuffle) in `see_spot_run_cpu.sh`.
 
 ## 1. Claim under test
 

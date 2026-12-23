@@ -39,8 +39,18 @@ Q2_FIELDS = [
     ("prior_total", "amt", "prior_year_total", "The prior year total was {prior_total} dollars"),
     ("prior_po_count", "int", "prior_year_orders", "across {prior_po_count} prior-year order lines"),
 ]
-FIELDS = {"q1": Q1_FIELDS, "q2": Q2_FIELDS}
-HEAD = {"q1": "Agency", "q2": "Vendor"}
+Q3_FIELDS = [
+    ("fy", "int", "fiscal_year", "In fiscal year {fy}"),
+    ("nigp_class", "int", "commodity_class", "in commodity class {nigp_class}"),
+    ("total", "amt", "total_committed", "its total committed amount was {total} dollars"),
+    ("events", "int", "events", "across {events} commitment events"),
+    ("active_vendors", "int", "active_vendors", "involving {active_vendors} active vendors"),
+    ("prior_total", "amt", "prior_year_total", "The prior year total was {prior_total} dollars"),
+    ("prior_events", "int", "prior_year_events", "across {prior_events} prior-year events"),
+    ("prior_active_vendors", "int", "prior_year_vendors", "with {prior_active_vendors} prior-year vendors"),
+]
+FIELDS = {"q1": Q1_FIELDS, "q2": Q2_FIELDS, "q3": Q3_FIELDS}
+HEAD = {"q1": "Agency", "q2": "Vendor", "q3": "Agency"}
 
 
 def _fmt(v, kind):
@@ -61,7 +71,7 @@ def numbers_of(row, q):
 def render(row, q, arm):
     fields = FIELDS[q]
     nums = numbers_of(row, q)
-    head = row["agency"] if q == "q1" else None
+    head = row.get("agency") if q in ("q1", "q3") else None
     if arm == "P":
         parts = []
         for (name, kind, _l, phrase), v in zip(fields, nums):
@@ -133,4 +143,17 @@ def shuffle_numbers(rows, q, seed):
         rng.shuffle(col)
         for r, v in zip(out, col):
             r[name] = v
+    return out
+
+
+def shuffle_text(rows, seed):
+    """Text ablation: permute the agency name across rows while keeping all numbers fixed."""
+    if not rows or "agency" not in rows[0]:
+        return rows
+    rng = random.Random(seed)
+    out = [dict(r) for r in rows]
+    col = [r["agency"] for r in rows]
+    rng.shuffle(col)
+    for r, v in zip(out, col):
+        r["agency"] = v
     return out

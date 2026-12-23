@@ -84,9 +84,15 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--data", required=True)
     ap.add_argument("--out", required=True)
-    ap.add_argument("--q", required=True, choices=["q1", "q2"])
+    ap.add_argument("--q", required=True, choices=["q1", "q2", "q3"])
     ap.add_argument("--arm", required=True, choices=["P", "T", "N"])
     ap.add_argument("--model", default="Qwen/Qwen3-0.6B-Base")
+    ap.add_argument("--noPretrain", action="store_true",
+                    help="initialize Qwen architecture from random weights (zero language prior)")
+    ap.add_argument("--scratchLayers", type=int, default=0,
+                    help="override num_hidden_layers when --noPretrain is set (0 = keep config)")
+    ap.add_argument("--scratchHidden", type=int, default=0,
+                    help="override hidden_size when --noPretrain is set (0 = keep config)")
     ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--maxSteps", type=int, default=200)
     ap.add_argument("--batch", type=int, default=16)
@@ -121,7 +127,7 @@ def main(argv=None):
     import torch.nn as nn
     import transformers
     import peft
-    from transformers import AutoModelForSequenceClassification, AutoTokenizer
+    from transformers import AutoConfig, AutoModelForSequenceClassification, AutoTokenizer
 
     random.seed(a.seed)
     torch.manual_seed(a.seed)
@@ -134,25 +140,42 @@ def main(argv=None):
     num_id = tok.convert_tokens_to_ids(enc.NUM_TOKEN)
 
     # bf16 on GPU; float32 on CPU (this CPU has no native bf16, so bf16 would be emulated and slow)
-    kw = {"num_labels": 2, "torch_dtype": torch.bfloat16 if dev == "cuda" else torch.float32}
-    if a.load4bit:
-        from transformers import BitsAndBytesConfig
-        kw["quantization_config"] = BitsAndBytesConfig(
-            load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16)
-        kw["device_map"] = {"": 0}
-    model = AutoModelForSequenceClassification.from_pretrained(a.model, **kw)
+    dtype = torch.bfloat16 if dev == "cuda" else torch.float32
+    if a.noPretrain:
+        mcfg = AutoConfig.from_pretrained(a.model)
+        mcfg.num_labels = 2
+        if a.scratchLayers > 0:
+            mcfg.num_hidden_layers = a.scratchLayers
+        if a.scratchHidden > 0:
+            ratio = mcfg.intermediate_size / mcfg.hidden_size
+            head_dim = mcfg.hidden_size // mcfg.num_attention_heads
+            kv_ratio = mcfg.num_attention_heads // mcfg.num_key_value_heads
+            mcfg.hidden_size = a.scratchHidden
+            mcfg.intermediate_size = int(round(a.scratchHidden * ratio))
+            mcfg.num_attention_heads = max(1, a.scratchHidden // head_dim)
+            mcfg.num_key_value_heads = max(1, mcfg.num_attention_heads // kv_ratio)
+        model = AutoModelForSequenceClassification.from_config(mcfg).to(dtype)
+    else:
+        kw = {"num_labels": 2, "torch_dtype": dtype}
+        if a.load4bit:
+            from transformers import BitsAndBytesConfig
+            kw["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True, bnb_4bit_quant_type="nf4", bnb_4bit_compute_dtype=torch.bfloat16)
+            kw["device_map"] = {"": 0}
+        model = AutoModelForSequenceClassification.from_pretrained(a.model, **kw)
     model.config.pad_token_id = tok.pad_token_id
     if len(tok) > model.get_input_embeddings().weight.shape[0]:
         model.resize_token_embeddings(len(tok))
-    if a.load4bit:
-        model = peft.prepare_model_for_kbit_training(model, use_gradient_checkpointing=a.gradCheckpoint)
-    elif a.gradCheckpoint:
-        model.gradient_checkpointing_enable()
-        model.enable_input_require_grads()
-    cfg = peft.LoraConfig(task_type="SEQ_CLS", r=a.loraR, lora_alpha=2 * a.loraR, lora_dropout=0.05,
-                          target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
-                                          "gate_proj", "up_proj", "down_proj"])
-    model = peft.get_peft_model(model, cfg)
+    if not a.noPretrain:
+        if a.load4bit:
+            model = peft.prepare_model_for_kbit_training(model, use_gradient_checkpointing=a.gradCheckpoint)
+        elif a.gradCheckpoint:
+            model.gradient_checkpointing_enable()
+            model.enable_input_require_grads()
+        cfg = peft.LoraConfig(task_type="SEQ_CLS", r=a.loraR, lora_alpha=2 * a.loraR, lora_dropout=0.05,
+                              target_modules=["q_proj", "k_proj", "v_proj", "o_proj",
+                                              "gate_proj", "up_proj", "down_proj"])
+        model = peft.get_peft_model(model, cfg)
     if not a.load4bit:
         model.to(dev)
     hidden = model.get_input_embeddings().weight.shape[1]
@@ -240,7 +263,8 @@ def main(argv=None):
                         "transformers": transformers.__version__, "peft": peft.__version__,
                         "cuda": torch.version.cuda,
                         "gpu": torch.cuda.get_device_name(0) if dev == "cuda" else None},
-           "data_sha256": {q: sha256(os.path.join(a.data, q + ".csv")) for q in ("q1", "q2")},
+           "data_sha256": {q: sha256(os.path.join(a.data, q + ".csv"))
+                           for q in ("q1", "q2", "q3") if os.path.exists(os.path.join(a.data, q + ".csv"))},
            "rows": {"train": len(train), "val": len(val), "test": len(test)},
            "train_rate": base_p, "train_seconds": train_s,
            "step_seconds_median": sorted(step_s)[len(step_s) // 2] if step_s else None,
@@ -257,8 +281,15 @@ def main(argv=None):
         res[name] = metrics(ps, ys, base_p)
         psq = score(enc.shuffle_numbers(rs, a.q, a.shuffleSeed))
         res[name + "_q_shuffle"] = metrics(psq, ys, base_p)
+        pst = None
+        if "agency" in rs[0]:
+            pst = score(enc.shuffle_text(rs, a.shuffleSeed))
+            res[name + "_text_shuffle"] = metrics(pst, ys, base_p)
         if name == "test":
-            for fn, pp in (("predictions.csv", ps), ("predictions_q.csv", psq)):
+            items = [("predictions.csv", ps), ("predictions_q.csv", psq)]
+            if pst is not None:
+                items.append(("predictions_text_q.csv", pst))
+            for fn, pp in items:
                 with open(os.path.join(a.out, fn), "w", newline="") as f:
                     w = csv.writer(f)
                     w.writerow(["row_id", "cluster", "label", "p"])
