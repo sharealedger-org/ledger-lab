@@ -1,4 +1,22 @@
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
+## 2026-12-23 05:30 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Stage 1 learnability started on the Intel Mac CPU (0.6B only); branch `milm-encoding-local`
+
+**Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Read `RESEARCH_ORIENTATION.md`, `STATUS.md`, this handoff, and the files in `tracks/D-experiment/encoding/`. The timestamp is approximate; I did not read the clock in `America/Phoenix`.
+
+**Owner direction (`owner`, 2026-12-23):** the cloud environment has not appeared; the Mac can run for days; advance the work even if it is thrown away. The owner has no opinion on the q2 label, so the code default (next fiscal year) stands, unfrozen. This supersedes "no laptop work" for **Stage 1 learnability only**.
+
+**Git (`observed`).** `origin/main` has the identical tree to `milm-reporting-views` (tree `c2b416a`) but 98 commits with different hashes and dates 2026-12-21: the same history replayed. Nothing to merge. Work is on new branch `milm-encoding-local`, created from `origin/main`. Not pushed.
+
+**Environment (`observed`).** i7-5557U, 4 cores, 16 GB, no CUDA or MPS. venv `~/enc-venv` (Python 3.10.13, torch 2.2.2, transformers 4.51.3, peft 0.15.2, numpy 1.26.4; `sentencepiece` omitted, it failed to build and the Qwen tokenizer does not need it). Data built from `~/workspace/va_fresh_root/enriched_full_20261216_r2/report/run/` into `~/enc-data` (q1 821/201/616; q2 77,529/22,801/52,851 train/val/test, matching the earlier entry). 21 unit tests pass.
+
+**Code change (`observed`).** `train.py` loaded in bf16 always; on CPU it now loads float32 (this CPU has no native bf16). `stage1_cpu.sh` runs q2 then q1, arms T, N, P, small model only, sequential, resumable, `--skipTest`. Commit `36baf9f`.
+
+**Measured (`observed`, one smoke run).** The real `Qwen/Qwen3-0.6B-Base` loads and trains on CPU. Median 21.7 s per step at batch 8 (T, q1, 5 steps). That puts a 300-step run near 1.8 h plus scoring, so the six runs are about 12 to 15 h (arithmetic from one smoke run, not a measurement). The 8B model does not fit in 16 GB and is not attempted.
+
+**Launched.** `caffeinate -i bash stage1_cpu.sh ~/enc-data ~/enc-stage1 ~/enc-venv/bin/python` (STEPS=300, BATCH=8, EVALROWS=1000). Outputs and `stage1_status.txt` under `~/enc-stage1`. Resume: rerun the same command; finished runs are skipped. **Next:** `python analyze.py gate --runs ~/enc-stage1 --out ~/enc-stage1/gate`. A failed gate means "not learnable, inconclusive", not a null result.
+
+**Limits.** 300 steps at batch 8 is 2,400 rows, 3% of q2 train and about three passes of q1. Nothing here is a finding about encodings; the protocol is not frozen; the test split is not scored.
+
 ## 2026-12-17 14:08 AZT (UTC−07:00) — Bob: Mode 2 (Learn): pre-cloud preparation; the `present_next_year` mismatch is explained by the data; analysis, grid and draft protocol written
 
 **Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Read: the committed view CSVs, `docs/AIM_VIEW_CONTRACT.md` (one line), public Hugging Face model pages. The one closed-file leak of the earlier entries stands. Python is within the owner's 2026-12-17 approval for the Encoding work; the checks of the committed vendor view below were `awk`.
