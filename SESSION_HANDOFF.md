@@ -1,3 +1,13 @@
+## 2026-12-30 04:11:41 AZT (UTC−07:00) — Bob: Mode 2 (Learn): design note, what the See Spot Run does and does not say about arm `N`
+
+**Mode: mode 2 (Learn).** Opened no generator, truth sidecar or restricted file. Discussion with the owner; no new run.
+
+- **`N` cannot be tested on labels alone.** `N` differs from `T` only in how numbers are rendered (each number becomes a `<num>` token encoded by a small trained encoder). Labels (agency names, class codes) are rendered identically in both. With the numbers removed `N` has nothing to encode and is the same input as `T`, so a labels-only `N` arm has nothing to compare against.
+- **The See Spot Run did not test `N`.** It ran arms `T` and `P`, both with labels and numbers, and varied the model (Pretrained vs. Blank-slate). It says nothing about whether `N` is better. Stage 1 (one run per arm, `q2`) had `N` AUC `0.791` vs `P` `0.798` and `T` `0.786`: within noise. `q1` `N` was `0.574` (small-sample cold start, `observed` but not explained).
+- **The like-for-like encoding test is Stage 2:** `P`, `T`, `N` on the same model, labels and numbers, varying only the number encoding. At the pause, 4 of 18 runs are done (all `q1` `P` or `T`); no `N` run has finished. So there is no evidence yet that `N` is better.
+- **Possible controls (not run):** a labels-only `T`/`P` run would show how much signal the numbers add. The text-shuffle predictions already saved in the See Spot Run (labels permuted, numbers fixed) cover the nearby question and are not yet analyzed. No numbers-removed option is confirmed in `train.py`.
+
+
 ## 2026-12-30 04:01:45 AZT (UTC−07:00) — Bob: Mode 2 (Learn): See Spot Run finished (24/24); Stage 2 partly run and paused; results committed
 
 **Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Worked from `tracks/D-experiment/encoding/` and the run outputs under `~/enc-seespot` and `~/enc-stage2`.

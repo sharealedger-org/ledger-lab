@@ -1,4 +1,7 @@
 # Track D: Primary research experiment
+**2026-12-30 04:11:41 AZT — Mode 2 (Learn): design note on arm `N`.** Bob, with the owner. `N` differs from `T` only in how numbers are encoded, so it cannot be tested on labels alone (no numbers means the same input as `T`). The See Spot Run used `T` and `P` only and does not test `N`. The like-for-like test is Stage 2 (`P`, `T`, `N`, labels and numbers); 4 of 18 runs done, none for `N`, so no evidence yet that `N` is better. See the [handoff](../../SESSION_HANDOFF.md).
+
+
 **2026-12-30 04:01:45 AZT — Mode 2 (Learn): See Spot Run finished (24/24); Stage 2 4 of 18 done, paused.** Bob, with the owner. Pretrained `0.6B` vs. Blank-slate (4L/512d) on `q1` and `q3`, arms `T` and `P`, 3 seeds. `q1` (reading check): Pretrained AUC `1.00`, Blank-slate chance (`0.47` to `0.50`). `q3`: Pretrained `0.845` to `0.848`, Blank-slate `0.824` to `0.826`, intervals overlap; numbers carry the signal in both (shuffle drops AUC about `0.32` to `0.34`). Descriptive only; no paired contrast or text-shuffle analysis yet (new Python needs owner approval). Results: [`encoding/results/see_spot_run_20261230/RESULTS.md`](encoding/results/see_spot_run_20261230/RESULTS.md). See the [handoff](../../SESSION_HANDOFF.md).
 
 
