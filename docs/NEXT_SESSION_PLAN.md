@@ -1,4 +1,7 @@
 # Next session
+
+**2026-12-30 — Encoding / See Spot Run next-session priority (plan only).** Read the [expanded test and time budget](MILM_ENCODING_PLAN.md) and [latest handoff](../SESSION_HANDOFF.md). Preserve 24/24 See Spot results; first analyze retained text-shuffle/paired predictions (new Python needs owner approval) and finish Stage 2 4/18 completed, paused (~48–65 h remaining on the Mac). Then seek approval for a single-seed Q3 labels-only, text-numeric and native-numeric × pretrained/random-backbone pilot (~8–12 h new runs if T controls match); three-seed exploratory expansion ~25–36 h including pilot; matched causal comparison deferred pending benchmark and budget. Nothing new is authorized to launch.
+
 **2026-12-15 — Enriched Virginia full-corpus plan written (Phase 3 preparation).** Read [`ENRICHED_CORPUS_PLAN_20261215.md`](ENRICHED_CORPUS_PLAN_20261215.md) and the new AGENTS.md sections (enrichment model, two-mode AIM Blindness Rule). First work: review the 12-02 to 12-06 commits against every launch script, then make partitioned reporting the `run_full_corpus.sh` path. Nothing is authorized to launch.
 **2026-12-15 — Unattended full-run plan written.** See [`UNATTENDED_FULL_RUN_PLAN_20261215.md`](UNATTENDED_FULL_RUN_PLAN_20261215.md): one driver from downloaded data to reporting outputs (download stays separate), stage receipts, dashboard `VA_RUN_ROOT`. First work: item A, read the partition-commit contract. Nothing authorized to launch.
 

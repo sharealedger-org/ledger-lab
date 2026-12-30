@@ -1,3 +1,14 @@
+## 2026-12-30 05:07:13 AZT (UTC−07:00) — Codex: Mode 2 (Learn): expanded Encoding research plan and time budget; no new run
+
+**Mode: mode 2 (Learn).** Owner requested a more thorough test and an estimate from the current pause after five days of computation. Read the agent rules, research orientation, root and Track D status, Bob's December 30 handoff, Encoding plan/protocol, committed run/gate receipts, and the Encoding trainer, renderers, dataset builder and orchestration. Did not open generator/enrichment source, truth sidecars or restricted files. No code, financial logic, data processing or run state changed.
+
+**Plan:** [MILM_ENCODING_PLAN.md](docs/MILM_ENCODING_PLAN.md), December 30 addendum; also pointed the draft protocol, Track D and next-session plan to it. Keep the 24 completed See Spot runs and Stage 2's four results; analyze existing paired and text-shuffle predictions first (new Python requires approval), and complete Stage 2 before adding an exploratory Q3 pilot. The pilot separates pretrained vs random-initialized backbone from labels/context only, T text-quantities and N native-quantities; L is the shared no-quantity comparator within each initialization. Current Stage 2 T/N share a pretrained backbone; only the N numeric encoder is new. The prior See Spot models differ in architecture, learning rate and trainable-weight recipe, and the tokenizer is shared. Do not infer causal contamination or numerical superiority from those results. Matched full training and genuinely held-out confirmation are deferred pending benchmark, protocol and owner approval.
+
+**Budget (estimated from committed measured times, not new observations):** prediction analysis 0.5–1 h; Stage 2 remaining 14 runs ~48–65 h (training alone ~20 h; scoring dominates), assuming uninterrupted Mac compute. Q3 one-seed pilot ~8–12 h if exact T-control reuse is verified; three-seed pilot extension ~25–36 h total including pilot, not automatic; without T reuse ~18–20 h more for the three-seed grid. Reforecast after a Q2 completion and first new pilot; 0.6B matched full-training/GPU time unknown. No new launch, no spend, no new Python or detail pass authorized. Existing paused job state is only Bob's observed handoff, not independently inspected.
+
+**Next decision:** Owner approves the new analysis/renderer implementation, and run budget separately; finish existing numeric controls and read existing text-shuffle evidence before expanding. Preserve data/row/seed/recipe receipts; no repeat of completed runs unless comparability fails and explicitly approved. The complete proposed plan is in the linked addendum.
+
+
 ## 2026-12-30 04:11:41 AZT (UTC−07:00) — Bob: Mode 2 (Learn): design note, what the See Spot Run does and does not say about arm `N`
 
 **Mode: mode 2 (Learn).** Opened no generator, truth sidecar or restricted file. Discussion with the owner; no new run.
