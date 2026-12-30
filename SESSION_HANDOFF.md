@@ -1,3 +1,18 @@
+## 2026-12-30 04:01:45 AZT (UTC−07:00) — Bob: Mode 2 (Learn): See Spot Run finished (24/24); Stage 2 partly run and paused; results committed
+
+**Mode: mode 2 (Learn).** Opened no generator, enrichment source, truth sidecar or restricted file. Worked from `tracks/D-experiment/encoding/` and the run outputs under `~/enc-seespot` and `~/enc-stage2`.
+
+**Run (`observed`).** The Mac rebooted on 2026-12-29 and killed `see_spot_run_cpu.sh` after `pretrained_q3_P_s1`; rerunning the same command resumed it. All 24 runs ended `rc=0` (`SEE_SPOT_RUN_DONE 2026-12-30T04:29:38Z`). Pretrained `q3` runs took 6 to 7 h each; Blank-slate `q1` about 8 min and `q3` 20 to 23 min.
+
+**Results (`observed`, descriptive; full table in `tracks/D-experiment/encoding/results/see_spot_run_20261230/RESULTS.md`).** `q1` (a reading check: the label compares two numbers in the row): Pretrained AUC `1.000` (`T` and `P`); Blank-slate `0.50` and `0.47` (chance; gate `beats_base` in 1 of 6). `q3`: Pretrained `0.848` (`T`), `0.845` (`P`); Blank-slate `0.824` and `0.826`; per-kind intervals overlap. Shuffling the numbers drops `q3` AUC by about `0.32` to `0.34` in both kinds. `T` and `P` are indistinguishable within a kind.
+
+**Not done.** No paired Pretrained-minus-Blank-slate contrast (`analyze.py` cannot; a new Python script needs owner approval). The text-shuffle predictions (`predictions_text_q.csv`) are not analyzed. The Blank-slate model differs in size, learning rate and layers, so a gap is not only the language prior.
+
+**Orchestration (`observed`).** New `after_see_spot.sh` waits for the DONE marker, runs `analyze.py gate` and `contrast --pairs T-P` on symlinked per-kind subsets (the two kinds share one model name, so they cannot be pooled), then starts `stage2_cpu.sh`.
+
+**Stage 2 (P/T/N, `0.6B`).** Started 2026-12-30T04:35Z. 4 of 18 runs done (`small_q1_P_s1` to `s3`, `small_q1_T_s1`); all four pass the gate (`results/stage2_partial_20261230/gate.csv`). `small_q1_T_s2` was **paused with SIGSTOP at about step 80** (`kill -CONT <pid>` resumes it; the training process id is the `train.py` child of `stage2_cpu.sh`). If the process or the Mac is gone, rerun `caffeinate -i bash tracks/D-experiment/encoding/stage2_cpu.sh ~/enc-data ~/enc-stage2 ~/enc-venv/bin/python`; finished runs are skipped and the interrupted run restarts.
+
+
 Use the [next-session plan](docs/NEXT_SESSION_PLAN.md) for the current queue.
 ## 2026-12-23 14:22:49 AZT (UTC−07:00) — Bob: Mode 2 (Learn): Stage 1 CPU passed; pivoted unattended Mac run to Pretrained vs. Blank-slate ("See Spot Run") on `q1` and `q3`
 
